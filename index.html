@@ -1,0 +1,65 @@
+﻿<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hell Casino</title>
+<meta name="description">
+<link rel="preload" href="img/vestiaire-a.webp" as="image">
+<link rel="stylesheet" href="style.css">
+<script defer src="ambiance.js"></script>
+<script defer src="donnees.js"></script>
+<script defer src="jeu.js"></script>
+</head>
+<body data-ecran="accueil">
+
+<div id="vue"><div id="monde"></div></div>
+<div id="noir" aria-hidden="true"></div>
+
+<header id="etat">
+  <p id="solde"><span class="lu">Solde </span><b id="cash"></b><small>sur 100 000 €</small></p>
+  <p id="soupcons" role="img"></p>
+  <p id="temps"><span class="lu">Temps restant </span><b id="timer"></b></p>
+</header>
+<nav>
+  <button id="retour" hidden></button>
+  <button id="rules">Règles</button>
+  <button id="sound" aria-pressed="false">Son coupé</button>
+</nav>
+
+<main id="jeu"></main>
+
+<footer id="bas">
+  <button class="ticket" id="flip" hidden></button>
+  <div class="indic">
+    <p id="parole" aria-hidden="true"></p><p id="line" class="lu" aria-live="polite"></p>
+    <button id="listen">Écouter l’indic</button>
+  </div>
+  <div class="geste"><p id="notice" role="status"></p><div id="actions"></div></div>
+</footer>
+
+<section id="dette" aria-labelledby="titre">
+  <h1 id="titre">Hell Casino</h1>
+  <h2>Reconnaissance de dette</h2>
+  <p>Je dois au Patron <b>100 000 €</b>, payables ce soir, dans <b>trente minutes</b>.</p>
+  <p>J’entre avec 1 000 €. À défaut de paiement, la maison garde mon manteau, mes chaussures, et le reste.</p>
+  <div class="signature"><canvas id="encre" width="640" height="180" aria-hidden="true"></canvas><span id="invite">Signez ici, à la souris ou au doigt</span></div>
+  <button id="start">Signer d’une croix</button>
+</section>
+
+<dialog id="modal" aria-labelledby="heading">
+  <h2 id="heading">Règles de la maison</h2>
+  <p>Le Patron viendra chercher ses 100 000 € dans trente minutes. Vous en avez mille. Il faudra tricher.</p>
+  <p>Quelqu’un vous parle dans l’oreillette. Trouvez dans le vestiaire l’objet dont il a besoin, puis servez-vous-en à la table.</p>
+  <p>Chaque erreur jouée à une table ouvre un œil. Au troisième, c’est fini. Les indices sont gratuits, mais la montre continue de tourner, même pendant que vous lisez ceci.</p>
+  <p>À 60 000 €, la dernière machine s’ouvre. Réparée, elle paie neuf fois sur dix. Sinon, elle prend tout.</p>
+  <form method="dialog"><button class="etiquette">Refermer</button></form>
+</dialog>
+
+<dialog id="wager" aria-labelledby="last">
+  <h2 id="last">Un seul tirage</h2>
+  <p id="warning"></p>
+  <form method="dialog"><button id="pull" class="etiquette" value="oui">Tirer le levier</button><button class="lien" value="non">Pas encore</button></form>
+</dialog>
+</body>
+</html>
