@@ -1,0 +1,157 @@
+:root {
+  --petrole:#12343D; --fonce:#0B2229; --saumon:#E9705C; --brique:#A93A28; --blanc:#EADFCB; --noir:#14110F;
+  --titre:'Londrina Solid',Impact,sans-serif; --texte:'Atkinson Hyperlegible',Verdana,sans-serif; --craie:'Caveat Brush',cursive;
+  --bas:0px; --cote:0px;
+}
+* { box-sizing:border-box; margin:0 }
+[hidden] { display:none !important }
+html,body { height:100%; overflow:hidden; background:var(--fonce); color:var(--blanc); font:400 clamp(16px,1.25vw,21px)/1.45 var(--texte) }
+button { font:inherit; color:inherit; background:none; border:0; cursor:pointer }
+:focus-visible { outline:4px solid var(--blanc); outline-offset:4px; box-shadow:0 0 0 4px var(--noir) }
+
+/* Scène */
+#scene { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; overflow:hidden; opacity:0; transition:opacity .5s steps(6) }
+.charge #scene { opacity:1 }
+.plan { position:absolute; inset:0; pointer-events:none }
+.plan img,.pantin,canvas { position:absolute; user-select:none }
+.pantin { left:0; top:0 }
+.plan:is([data-nom=fond],[data-nom=gravier]) img { scale:1.03 }
+
+/* Objets : des équerres de papier apparaissent, jamais un halo. */
+.zone { position:absolute; pointer-events:auto; touch-action:none; -webkit-tap-highlight-color:transparent }
+.zone::before {
+  content:''; position:absolute; inset:0; opacity:0; --c:var(--blanc); --e:26px; --t:6px; --i:linear-gradient(var(--c) 0 0);
+  background:
+    var(--i) 0 0/var(--e) var(--t), var(--i) 0 0/var(--t) var(--e),
+    var(--i) 100% 0/var(--e) var(--t), var(--i) 100% 0/var(--t) var(--e),
+    var(--i) 0 100%/var(--e) var(--t), var(--i) 0 100%/var(--t) var(--e),
+    var(--i) 100% 100%/var(--e) var(--t), var(--i) 100% 100%/var(--t) var(--e);
+  background-repeat:no-repeat;
+}
+.zone::after {
+  content:attr(data-nom); position:absolute; left:50%; bottom:100%; translate:-50% -8px; rotate:-1.5deg; opacity:0;
+  white-space:nowrap; padding:4px 16px; background:var(--blanc); color:var(--noir); font:400 32px/1.2 var(--titre);
+  clip-path:polygon(0 6%,98% 0,100% 92%,2% 100%);
+}
+.zone:is(:hover,:focus-visible)::before,.reperes .zone::before,.sortie::before { opacity:1 }
+.zone:is(:hover,:focus-visible)::after,.sortie::after { opacity:1 }
+.zone.sortie::before { --c:var(--saumon) }
+.zone.sortie::after { background:var(--saumon) }
+#z-trappe::after { bottom:auto; top:100%; translate:-50% 10px }
+#z-loquet::after { bottom:auto; top:20%; left:100%; translate:14px 0 }
+
+.jauge { position:absolute; left:0; right:0; bottom:-30px; height:16px; background:var(--noir); opacity:min(1,calc(var(--k,0)*12)) }
+.jauge::before { content:''; position:absolute; inset:3px; background:var(--blanc); transform-origin:0 50%; scale:var(--k,0) 1 }
+.jauge::after { content:''; position:absolute; left:80%; top:-7px; bottom:-7px; width:5px; background:var(--saumon) }
+.pret .jauge::before { background:var(--saumon) }
+
+/* L'ardoise se lit à l'envers dans la vitre */
+.reflet,.craie { font-family:var(--craie); text-align:center; color:var(--blanc); transform:scaleX(-1) }
+.reflet > *,.craie > * { display:block; font-style:normal; font-weight:400 }
+.reflet { position:absolute; left:645px; top:185px; width:215px; height:185px; padding:20px 8px; opacity:.5; font-size:40px; line-height:1.05; background:#0B2229; outline:9px solid #E9705C66 }
+.reflet b { font-size:54px }
+.reflet em { font-size:26px; filter:blur(5px); opacity:.5 }
+
+/* Accueil : le bon de commande */
+#accueil { position:absolute; inset:0; display:grid; grid-template-columns:1.25fr 1fr; align-items:center; gap:4vw; padding:4vh max(6vw,var(--cote)); background:#0B222999; transition:translate .6s steps(7),opacity .6s steps(7) }
+body:not(.titre) #accueil { translate:0 -100%; opacity:0 }
+#nom-jeu { font:900 clamp(80px,min(15.5vw,27vh),330px)/.8 var(--titre); text-transform:uppercase; display:flex; flex-wrap:wrap; gap:.1em .16em; align-items:end }
+.mot { display:flex }
+.m-du { font-size:.45em }
+.lettre { display:block; padding:.07em .07em .05em; background:var(--blanc); color:var(--noir); animation:pose .34s steps(4) calc(var(--n)*83ms + .3s) both }
+.l0 { background:var(--saumon); rotate:-3deg; clip-path:polygon(0 3%,97% 0,100% 96%,4% 100%) }
+.l1 { rotate:2deg; translate:0 .04em; clip-path:polygon(3% 0,100% 4%,96% 100%,0 97%) }
+.l2 { background:var(--petrole); color:var(--blanc); rotate:-1deg; clip-path:polygon(0 0,100% 2%,98% 98%,2% 100%) }
+.l3 { rotate:4deg; translate:0 -.03em; clip-path:polygon(2% 4%,98% 0,100% 100%,0 95%) }
+.l4 { background:var(--saumon); rotate:1deg; clip-path:polygon(0 0,96% 3%,100% 98%,3% 100%) }
+@keyframes pose { from { scale:1.7; opacity:0 } }
+.bon { justify-self:start; max-width:25em; padding:2em 2em 2.6em; background:var(--blanc); color:var(--noir); rotate:2deg; clip-path:polygon(0 0,100% 0,100% 98%,95% 100%,90% 98%,85% 100%,80% 98%,75% 100%,70% 98%,65% 100%,60% 98%,55% 100%,50% 98%,45% 100%,40% 98%,35% 100%,30% 98%,25% 100%,20% 98%,15% 100%,10% 98%,5% 100%,0 98%) }
+.bon-tete { border-bottom:3px dashed var(--noir); padding-bottom:.5em; margin-bottom:.6em }
+.bon-table { font:900 3.4em/1 var(--titre) }
+.bon-plat { font:400 1.7em/1.2 var(--titre); margin-bottom:.5em; color:var(--brique) }
+.bon-note { font-size:.85em; margin-top:1em }
+.bouton { display:inline-block; margin-top:.8em; padding:.35em 1em .4em; min-height:48px; background:var(--noir); color:var(--blanc); font:400 1.6em/1.2 var(--titre); clip-path:polygon(0 5%,98% 0,100% 94%,2% 100%) }
+.bouton:hover { background:var(--brique) }
+.lien { text-decoration:underline; text-underline-offset:.2em; padding:.8em 0; margin-left:.6em }
+.bouton:focus-visible,#outils button:focus-visible,#suite:focus-visible { clip-path:none; outline-color:var(--saumon) }
+
+/* Outils et paroles */
+#outils { position:fixed; left:calc(var(--cote) + 1.2vw); top:calc(var(--bas) + 1.6vh); display:flex; gap:.5em; z-index:5 }
+#outils button { min-height:44px; padding:.25em .8em; background:var(--noir); font:400 1.15em/1.2 var(--titre); clip-path:polygon(0 4%,98% 0,100% 96%,2% 100%) }
+#outils button:first-child { background:var(--saumon); color:var(--noir) }
+#outils button:hover { background:var(--blanc); color:var(--noir) }
+#parole { position:fixed; z-index:6; left:50%; bottom:calc(var(--bas) + 2.6vh); translate:-50% 0; width:min(46em,92vw); display:grid; grid-template-columns:1fr auto; gap:.1em 1.4em; align-items:end; padding:.9em 1.2em 1em 1.5em; background:var(--blanc); color:var(--noir); clip-path:polygon(0 4%,99% 0,100% 95%,1% 100%) }
+#parole.entre { animation:glisse .3s steps(4) }
+@keyframes glisse { from { transform:translateY(60%) rotate(-2deg); opacity:0 } }
+#qui { grid-column:1/-1; font:900 1.15em/1.1 var(--titre); color:var(--brique) }
+#dit { font-size:1.12em; text-wrap:pretty }
+#suite { min-height:44px; padding:.2em .9em; background:var(--noir); color:var(--blanc); font:400 1.2em/1.2 var(--titre) }
+#suite:hover { background:var(--brique) }
+#bruit { position:fixed; right:calc(var(--cote) + 2vw); bottom:calc(var(--bas) + 3vh); z-index:4; padding:.1em .6em; background:var(--noir); opacity:0 }
+#bruit.la { opacity:1 }
+
+/* Gros plans */
+dialog { margin:auto; border:0; padding:1.6em 1.8em; max-width:min(60em,92vw); max-height:94vh; overflow:auto; background:var(--blanc); color:var(--noir) }
+dialog::backdrop { background:#0B2229dd }
+dialog h2 { font:900 2em/1 var(--titre); margin-bottom:.5em }
+#zoom { width:min(60em,92vw,112vh) }
+#zoom img { display:block; width:100% }
+#reglages { max-width:34em }
+#reglages label { display:flex; gap:.8em; padding:.7em 0; border-top:2px solid var(--noir); cursor:pointer }
+#reglages input { width:1.5em; height:1.5em; flex:none; accent-color:var(--brique) }
+#reglages .lien { display:block; margin-left:0 }
+.ardoise { position:relative; aspect-ratio:900/560; background:var(--fonce); border:16px solid var(--brique); overflow:hidden; container-type:inline-size }
+.craie { padding-top:5cqw; font-size:12cqw; line-height:1.02 }
+.craie b { font-size:13cqw }
+.craie em { font-size:8.5cqw; margin-top:1.2cqw; opacity:.8 }
+.ardoise svg { position:absolute; inset:0; width:100%; height:100% }
+.ardoise path { fill:var(--saumon) }
+.ardoise .chant { fill:none; stroke:var(--blanc); stroke-width:5 }
+
+/* Rideau : une vague de papier monte entre deux salles */
+body::after { content:''; position:fixed; inset:-10% -20%; z-index:5; pointer-events:none; background:var(--petrole); translate:0 120%; transition:translate .8s steps(9); clip-path:polygon(0 6%,8% 2%,16% 6%,25% 1%,34% 6%,42% 2%,50% 6%,59% 1%,67% 6%,76% 2%,84% 6%,92% 1%,100% 6%,100% 100%,0 100%) }
+.rideau::after { translate:0 0 }
+
+.calme * { animation-duration:.01s !important; animation-delay:0s !important; transition-duration:.01s !important }
+@media (max-width:900px) {
+  #accueil { grid-template-columns:1fr; overflow:auto; align-content:center; gap:3vh }
+  .bon { font-size:.9em }
+}
+
+/* Salles 3 à 6 */
+.ticket { position:absolute; text-align:center; color:var(--noir); font:400 19px/1.1 var(--craie) }
+.ticket b { display:block; font:900 46px/1 var(--titre); color:var(--brique) }
+.trajet path:first-child { fill:none; stroke:var(--blanc); stroke-width:7; stroke-dasharray:4 24; stroke-linecap:round }
+.trajet g { fill:var(--saumon); stroke:var(--noir); stroke-width:4 }
+.plan > svg { position:absolute; inset:0; width:1920px; height:1080px }
+.conduite path { fill:none; stroke-width:62 }
+.conduite .ombre { stroke:var(--fonce) }
+.conduite .flot { stroke:#2E6874 }
+.conduite .reflets { stroke:#EADFCB66; stroke-width:8 }
+#z-chaut::after { bottom:auto; top:100%; translate:-50% 10px }
+.note { max-width:22em; margin:auto; padding:9em 2em 2em; font:400 1.5em/1.3 var(--craie); background:#EADFCB url(/img/s3/note_zoom.webp) top/cover; color:var(--noir) }
+.note p + p { margin-top:.5em }
+.note b { font-weight:400; text-decoration:underline }
+.finale { position:absolute; left:520px; top:210px; width:880px; text-align:center; color:var(--blanc); font:400 118px/1.08 var(--craie) }
+.finale > * { display:block; font-style:normal; font-weight:400 }
+.finale em { color:var(--saumon) }
+
+/* Mémoire de poisson */
+#memoire { width:min(72em,94vw,108vh); max-width:none }
+#memoire-salles { display:flex; gap:.5em; margin:.8em 0 }
+#memoire-salles button { min-height:44px; padding:.2em .9em; font:400 1.2em/1.2 var(--titre); border:3px solid var(--noir) }
+#memoire-salles [aria-pressed=true] { background:var(--noir); color:var(--blanc) }
+#memoire-corps { position:relative }
+#memoire-corps img { display:block; width:100%; filter:saturate(.75) }
+.souvenir { position:absolute }
+.souvenir:hover { outline:5px solid var(--blanc) }
+
+/* Générique */
+#generique { position:fixed; z-index:7; left:50%; top:50%; translate:-50% -50%; min-width:min(24em,90vw); padding:2em 2.4em 2.4em; text-align:center; background:var(--blanc); color:var(--noir); rotate:-1.5deg; clip-path:polygon(0 2%,99% 0,100% 97%,1% 100%) }
+#generique h2 { font:900 6em/.9 var(--titre); color:var(--brique) }
+#equipe { margin:1em 0 }
+#z-plaque::after { bottom:auto; top:100%; translate:-50% 14px }
+
+/* Dans l'évier, le robinet est en haut à gauche : les outils passent à droite. */
+[data-salle='4'] #outils { left:auto; right:calc(var(--cote) + 1.2vw) }
+#z-robinet::after { bottom:auto; top:8%; left:100%; translate:10px 0 }
