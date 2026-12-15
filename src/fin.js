@@ -1,4 +1,4 @@
-import { plan } from './scene.js'
+import { plan, ancres } from './scene.js'
 import { charger, creerHeros, creerHomard, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
 import { anime, pause, sortie } from './temps.js'
@@ -29,10 +29,14 @@ export async function mer() {
       sons.plouf(); bruitage('[PLOUF]'); b.eclater(420, 700, 30)
       await anime(1.5, (k) => { homard.x = 150 + 560 * k; homard.pied = 850 + 90 * k; homard.rot = -14 * (1 - k) }, sortie)
       await parler([H, 'Pas mal. Un peu humide.'], [P, 'Vous ! Mais vos pinces ?'], [H, "J'ai scié l'élastique sur la grille que tu as si gentiment choisie."], [P, 'Vous auriez pu me dire que vous veniez.'], [H, "Tu n'as jamais lu la dernière ligne de l'ardoise, hein ?"])
+      // L'ardoise couvre la scène : pendant qu'elle est affichée, on parle dans la boîte du bas,
+      // pour qu'aucune bulle ne cache « Homard grillé ».
+      const cachees = new Map(ancres); ancres.clear()
       sons.papier(); await anime(0.6, (k) => { ardoise.style.opacity = k })
       await pause(1.4)
       await parler([P, "C'était vous, le plat du jour."], [H, "Huit ans que j'attends quelqu'un d'assez petit pour ouvrir le chemin, et d'assez inquiet pour ne pas poser de questions."], [H, 'Merci, gamin. Viens. Je connais un coin sans restaurant.'])
       await anime(0.4, (k) => { ardoise.style.opacity = 1 - k })
+      for (const [nom, ancre] of cachees) ancres.set(nom, ancre)
       generique()
     }
   }
