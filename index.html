@@ -27,6 +27,11 @@
     </section>
   </main>
 
+  <div id="chrono" role="timer" aria-label="Temps avant le service" hidden>
+    <span>Table 7 · service dans</span>
+    <b>15:00</b>
+  </div>
+
   <nav id="outils" aria-label="Aide et réglages" hidden>
     <button id="b-aide" type="button">Demander au homard</button>
     <button id="b-memoire" type="button" hidden>Mémoire de poisson</button>
@@ -66,8 +71,18 @@
   <section id="generique" aria-labelledby="fin-titre" hidden>
     <h2 id="fin-titre">Fin</h2>
     <p>La table 7 a pris la soupe.</p>
+    <p id="fin-temps"></p>
     <div id="equipe"></div>
     <button id="rejouer" class="bouton" type="button">Rejouer</button>
+  </section>
+  <section id="perdu" aria-labelledby="perdu-titre" hidden>
+    <img src="/img/sfin/assiette.webp" alt="">
+    <div class="perdu-ticket">
+      <p class="bon-tete">Table 7 · servi</p>
+      <h2 id="perdu-titre">Trop tard.</h2>
+      <p>Le chef a retrouvé son épuisette. Le plat du jour est servi, avec un quartier de citron.</p>
+      <button id="rejouer-perdu" class="bouton" type="button">Recommencer</button>
+    </div>
   </section>
   <noscript>Ce jeu a besoin de JavaScript.</noscript>
 </body>

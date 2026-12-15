@@ -1,5 +1,5 @@
 import { plan, image, zone } from './scene.js'
-import { charger, creerHeros, creerHomard, creerChef, indices, voir, touche, HOMARD as H, VOUS as P } from './monde.js'
+import { charger, creerHeros, creerHomard, creerChef, indices, voir, touche, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
 import { chaqueImage, anime, pause, entree } from './temps.js'
 import { etat, sauver, marquer, vu } from './etat.js'
@@ -28,6 +28,10 @@ export async function salle1(finir) {
   poser('ruine', 30, 4)
   const couvercles = [poser('couvercle', 24, 5), poser('couvercle_ouvert', 24, 5)]
   const loquets = [0, 1, 2, 3].map((i) => poser('loquet_' + i, 24, 6))
+  // Trois crans de papier collés sur la vitre, à gauche du loquet : on voit ce qu'il reste à faire.
+  const pCrans = plan('crans', 24, 6)
+  pCrans.innerHTML = '<div class="crans" aria-hidden="true"><i></i><i></i><i></i></div>'
+  const marques = [...pCrans.querySelectorAll('i')]
   const b = bulles(7, { x: 1370, y: 838, haut: 205 }, 24)
   const surface = plan('surface', 20, 4)
   const vagues = [-20, 1900, 3820].map((x) => image(surface, '/img/s1/surface.webp', [x, m.surface[1], 1921, m.surface[3]]))
@@ -48,8 +52,10 @@ export async function salle1(finir) {
 
     // Tuyau pincé : il gonfle, il tremble, et les petites bulles s'arrêtent.
     if (jeu.pince) { jeu.k = Math.min(1, jeu.k + dt / 1.5); tendre(jeu.k); heros.tremble = jeu.k } else jeu.k = Math.max(0, jeu.k - dt * 5)
-    b.debit = jeu.pince || jeu.crans === 3 ? 0 : 1
-    tuyaux[1].style.opacity = jeu.k < 0.08 ? 0 : Math.round(jeu.k * 5) / 5
+    b.debit = jeu.pince || jeu.crans === 3 || jeu.coupe ? 0 : 1
+    // Tant qu'on n'y a pas touché, le tuyau respire au rythme des bulles : l'air vient de là.
+    const souffle = !jeu.mordu && !jeu.pince && jeu.crans < 3 && t % 1.8 < 0.34 ? 0.4 : 0
+    tuyaux[1].style.opacity = jeu.k < 0.08 ? souffle : Math.round(jeu.k * 5) / 5
     const tr = jeu.k > 0.7 && !etat.reglages.calme ? (Math.random() - 0.5) * 9 : 0
     tuyaux.forEach((e) => { e.firstChild.style.transform = `translate(${tr}px,${tr / 2}px)` })
     tuyau.style.setProperty('--k', jeu.k); tuyau.classList.toggle('pret', jeu.k > SEUIL)
@@ -60,6 +66,7 @@ export async function salle1(finir) {
   function montrerCrans() {
     const ouvert = jeu.crans === 3
     loquets.forEach((e, i) => { voir(e, i === jeu.crans) })
+    marques.forEach((m, i) => m.classList.toggle('fait', i < jeu.crans))
     voir(couvercles[0], !ouvert)
     voir(couvercles[1], ouvert)
     trappe.setAttribute('aria-label', ouvert ? 'La trappe est ouverte : sauter' : 'La trappe du couvercle, fermée')
@@ -85,13 +92,25 @@ export async function salle1(finir) {
   gag('ruine', 'Une ruine antique', [100, 510, 350, 330], [[P, 'Un passage secret ?'], [H, "Du plâtre. Fabriqué près d'un parking. Comme nous tous."]], () => b.eclater(280, 640, 9))
   gag('plante', 'Une plante', [1640, 150, 240, 560], [[P, 'Elle a un goût de bouchon.'], [H, "Elle est en plastique. C'est la plus ancienne ici. On la respecte."]], () => { sons.papier(); b.eclater(1740, 420, 7) })
 
+  // --- Fausses pistes ---
+  piste(touches, 'pompe', 'La pompe à air', [1290, 836, 150, 126], () => {
+    jeu.coupe = true; sons.cran(); bruitage('[clic : la pompe se tait]')
+    parler([P, 'Et si je coupais la pompe ? Plus de bulles, plus de bruit. Le chef ne nous entendrait plus.'], [H, "Plus d'air non plus, génie. Rallume ça avant qu'on finisse en conserve."])
+    setTimeout(() => { jeu.coupe = false; sons.cran(); bruitage('[la pompe repart]') }, 4000)
+  }, [P, "La pompe. Elle fait les bulles. Le reste, c'est à moi de le faire."])
+  piste(touches, 'gravier', 'Le gravier', [150, 950, 1130, 125], () => {
+    heros.cible = [heros.x, 900, 70]; sons.papier(); b.eclater(heros.x, 900, 10)
+    setTimeout(() => { heros.cible = null }, 900)
+    parler([P, 'Il y a quelque chose sous le gravier !'], [P, "Une clé ! Une petite clé en métal !"], [H, "Une clé de boîte de sardines. Garde-la en souvenir de la famille."])
+  }, [P, 'Du gravier. Toujours du gravier. Plus de clé.'])
+
   // --- Ce qui agit ---
   zone(touches, 'homard', 'Le homard', [560, 660, 640, 230], () => aider())
   const zLoquet = zone(touches, 'loquet', 'Le loquet', [1285, 78, 170, 140], () => parler([P, jeu.crans
     ? `Il reste ${3 - jeu.crans} cran${jeu.crans === 2 ? '' : 's'}.`
     : "Un loquet à trois crans, avec une coupelle retournée. Les petites bulles s'y cognent sans rien bouger."]))
   const tuyau = zone(touches, 'tuyau', "Le tuyau d'air. Maintenir pour le mordre, relâcher pour envoyer la bulle", [1440, 770, 175, 165])
-  tuyau.dataset.nom = "Le tuyau d'air"
+  tuyau.dataset.nom = 'Mordre le tuyau (maintenir)'
   tuyau.insertAdjacentHTML('beforeend', '<span class="jauge" aria-hidden="true"></span>')
   const trappe = zone(touches, 'trappe', 'La trappe', [1180, 0, 380, 76], () => {
     if (jeu.crans === 3) sauter(); else parler([P, 'Fermée. Le loquet est juste dessous.'])
@@ -100,7 +119,7 @@ export async function salle1(finir) {
   // --- Le tuyau : pincer, laisser gonfler, lâcher ---
   function pincer() {
     if (jeu.occupe || jeu.pince || jeu.crans === 3) return
-    jeu.pince = true; jeu.k = 0; heros.cible = [1383, 824, 50]; heros.vigueur = 1; sons.papier(); bruitage('[le tuyau grince]')
+    jeu.pince = jeu.mordu = true; jeu.k = 0; heros.cible = [1383, 824, 50]; heros.vigueur = 1; sons.papier(); bruitage('[le tuyau grince]')
   }
   async function lacher() {
     if (!jeu.pince) return
@@ -119,7 +138,7 @@ export async function salle1(finir) {
     const bulle = await b.grosse(62, 225)
     sons.cran(); bruitage('[CLAC]'); b.eclater(bulle.x, 200); jeu.secousse = 26
     const clavier = tuyau.matches(':focus-visible')
-    jeu.crans++; etat.crans = jeu.crans; sauver(); montrerCrans(); chef.place = PLACES[jeu.crans]
+    jeu.crans++; etat.crans = jeu.crans; sauver(); montrerCrans(); marques[jeu.crans - 1].classList.add('saute'); chef.place = PLACES[jeu.crans]
     jeu.occupe = false
     if (jeu.crans === 3) return ouvrir(clavier)
     sons.pas()

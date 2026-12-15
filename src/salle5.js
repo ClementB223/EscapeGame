@@ -41,6 +41,8 @@ export async function salle5(finir) {
     g.fillStyle = `rgba(6,16,20,${0.988 - jour})`; g.fillRect(0, 0, L, HT)
     g.globalCompositeOperation = 'destination-out'
     trou(heros.x, heros.y, 250, 0.85)
+    // Les trois bouches se devinent à peine : un courant d'air froid les fait respirer.
+    Object.values(CONDUITS).forEach((c, i) => trou(c.x, c.y, 175, (sonde[Object.keys(CONDUITS)[i]] ? 0.34 : 0.2) + 0.07 * Math.sin(t * 1.4 + i * 2.1)))
     for (const o of ondes) if (o.t > 0) trou(o.x, o.y, 190, 0.42)
     g.globalCompositeOperation = 'source-over'
     for (const o of ondes) {

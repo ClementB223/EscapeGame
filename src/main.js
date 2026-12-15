@@ -12,12 +12,14 @@ import { salle1 } from './salle1.js'
 import { salle2 } from './salle2.js'
 import { salle3 } from './salle3.js'
 import { salle4 } from './salle4.js'
+import { graisse } from './graisse.js'
 import { salle5 } from './salle5.js'
 import { salle6 } from './salle6.js'
 import { mer, assiette } from './fin.js'
 import { imagesPretes } from './monde.js'
 import { vider } from './scene.js'
 import { seSouvenir } from './memoire.js'
+import { demarrer, arreter, ecoule } from './chrono.js'
 const $ = (s) => document.querySelector(s)
 
 // Titre en lettres découpées, posées une par une.
@@ -51,8 +53,9 @@ $('#r-zero').addEventListener('click', () => { remettreAZero(); location.reload(
 appliquer()
 
 // Déroulé : les salles s'enchaînent derrière un rideau de papier.
-const SALLES = [null, salle1, salle2, salle3, salle4, salle5, salle6, mer]
-const SON = [0, 420, 900, 1600, 900, 300, 500, 1400]
+const SALLES = [null, salle1, salle2, salle3, salle4, graisse, salle5, salle6, mer]
+const SON = [0, 420, 900, 1600, 900, 380, 300, 500, 1400]
+const FIN = SALLES.length - 1
 if (import.meta.env.DEV) { // en développement : /?salle=3 pour aller droit à une salle
   const n = +new URLSearchParams(location.search).get('salle')
   if (n) { etat.salle = n; etat.crans = etat.sel = 0; etat.ticket = false }
@@ -61,13 +64,13 @@ let salle
 async function ouvrir(n) {
   vider()
   salle = await SALLES[n](() => passer(n + 1), assiette)
-  $('#b-memoire').hidden = n < 2 || n > 6
+  $('#b-memoire').hidden = n < 2 || n >= FIN
   await Promise.race([imagesPretes(), pause(6)])
   document.body.dataset.salle = n
 }
 async function passer(n) {
   $('#scene').inert = true; document.body.classList.add('rideau'); sons.papier()
-  etat.salle = n; sauver()
+  etat.salle = n; if (n === FIN) arreter(); sauver()
   await pause(0.9); await ouvrir(n); etouffer(SON[n])
   document.body.classList.remove('rideau'); $('#scene').inert = false
   await pause(0.7); salle.debut()
@@ -80,6 +83,7 @@ async function lancer() {
   document.body.classList.remove('titre')
   $('#accueil').inert = true; $('#outils').hidden = false; $('#scene').inert = false
   await pause(0.7); $('#accueil').hidden = true
+  if (etat.salle < FIN) demarrer(servi)
   salle.debut()
 }
 if (partieEnCours()) { $('#reprendre').hidden = false; $('#jouer').textContent = 'Nouvelle partie' }
@@ -90,5 +94,13 @@ $('#jouer').addEventListener('click', () => {
 $('#reprendre').addEventListener('click', lancer)
 if (sessionStorage.getItem('go')) { sessionStorage.removeItem('go'); pret.then(lancer) }
 $('#b-aide').addEventListener('click', () => salle.aider())
+
+// Le temps est écoulé : la table 7 est servie.
+function servi() {
+  $('#scene').inert = true; $('#outils').hidden = true; $('#parole').hidden = true
+  for (const d of document.querySelectorAll('dialog[open]')) d.close()
+  document.body.classList.add('servi'); sons.cran(); $('#perdu').hidden = false; $('#rejouer-perdu').focus()
+}
+$('#rejouer-perdu').addEventListener('click', () => { remettreAZero(); sessionStorage.setItem('go', 1); location.reload() })
 $('#b-memoire').addEventListener('click', seSouvenir)
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('dialog[open]')) suite() })

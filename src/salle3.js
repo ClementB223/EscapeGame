@@ -1,5 +1,5 @@
 import { plan, zone, souris } from './scene.js'
-import { charger, creerHeros, creerHomard, creerChef, indices, voir, HOMARD as H, VOUS as P, CHEF as C } from './monde.js'
+import { charger, creerHeros, creerHomard, creerChef, indices, voir, piste, HOMARD as H, VOUS as P, CHEF as C } from './monde.js'
 import { bulles } from './eau.js'
 import { eau, particules } from './liquide.js'
 import { chaqueImage, anime, pause, entree } from './temps.js'
@@ -65,6 +65,18 @@ export async function salle3(finir) {
   const gag = (id, nom, r, lignes) => { const z = zone(touches, id, nom, r, () => { sons.papier(); z.hidden = true; parler(...lignes) }) }
   gag('citron', 'Un demi-citron', [555, 575, 100, 80], [[P, "Je n'aime pas la façon dont il me regarde."]])
   gag('gants', 'Des maniques', [1495, 325, 70, 150], [[P, 'Des mains de rechange. Pour des gens qui en ont déjà deux.']])
+  // Faire du bruit ? Le chef se retourne, puis revient à son ticket : ce n'est pas lui qu'il faut distraire.
+  piste(touches, 'poeles', 'Les poêles suspendues', [336, 110, 290, 265], async () => {
+    if (jeu.fini) return parler([P, "Les poêles. Plus besoin de faire du bruit."])
+    heros.vy = -260; sons.bulle(0.6); await pause(0.5); sons.cran(); sons.cran(); bruitage('[GLONG]')
+    chef.dos = true; await parler([C, 'Qui est là ?'])
+    chef.dos = false
+    parler([C, 'Personne. ... Sept. Le plat du jour pour la sept.'], [P, "Il a regardé, puis il est revenu à son ticket. Tant qu'il pourra le lire, il ne bougera pas."])
+  }, [P, "Le bruit ne sert à rien. Il revient toujours à son ticket."])
+  piste(touches, 'four', 'Les boutons du four', [780, 745, 690, 60], () => parler(
+    [P, "Les boutons du four ! Si je l'allumais, il serait obligé d'aller voir ?"],
+    [P, "Je ne les atteins pas. Et un four allumé dans une pièce où je me trouve, c'est une idée à moi que je n'aime pas."]
+  ), [P, 'Le four. Non. Vraiment non.'])
   const zPlaque = zone(touches, 'plaque', 'La plaque brûlante. Flèches gauche et droite pour viser, Entrée pour cracher', [770, 520, 700, 215], (e) => { if (e.detail) viser(); cracher() })
   zPlaque.dataset.nom = 'La plaque brûlante'
   const zRigole = zone(touches, 'rigole', 'La rigole', [690, 880, 800, 110], () => jeu.fini ? glisser() : parler([P, "Elle mène droit à l'évier. Mais le chef me verrait passer."]))
@@ -94,8 +106,10 @@ export async function salle3(finir) {
     const clavier = document.activeElement === zPlaque
     jeu.fini = etat.ticket = true; sauver(); montrer(); bruitage('[le ticket noircit]')
     await parler([C, "Qu'est-ce que c'est que ce ticket ? On ne lit plus rien !"], [C, "La sept ! Qu'est-ce qu'elle voulait, la sept ?"])
-    sons.pas(); chef.vite = 0.07; chef.place = [1680, 750, 0.95]
-    await pause(1.3); chef.place = [1680, 750, 0]
+    // Il se retourne, file vers la porte du fond et disparaît dans la salle.
+    chef.dos = true; await pause(0.35)
+    sons.pas(); chef.vite = 0.08; chef.place = [1700, 762, 1.02]
+    await pause(1.5); chef.place = [1700, 762, 0]
     await parler([H, 'Il est allé redemander. Tu as deux minutes. Trois, si le client est bavard.'], [P, "Qu'est-ce que vous faites dans l'évier ?"], [H, "On m'a déplacé. Ne pose pas de questions. Glisse."])
     jeu.occupe = false
     if (clavier) zRigole.focus()

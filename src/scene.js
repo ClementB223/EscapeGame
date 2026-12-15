@@ -4,6 +4,9 @@ import { etat } from './etat.js'
 export const L = 1920, H = 1080
 export const scene = document.querySelector('#scene')
 export const souris = { x: 960, y: 480, active: false }
+// Où se trouve la tête de chaque personnage visible : les bulles de dialogue s'y accrochent.
+// nom → () => { x, y } ou null s'il n'est pas à l'écran.
+export const ancres = new Map()
 let ech = 1, ox = 0, oy = 0
 function cadrer() {
   ech = Math.min(innerWidth / L, innerHeight / H); ox = (innerWidth - L * ech) / 2; oy = (innerHeight - H * ech) / 2
@@ -13,7 +16,7 @@ function cadrer() {
 addEventListener('resize', cadrer); cadrer()
 addEventListener('pointermove', (e) => { souris.x = (e.clientX - ox) / ech; souris.y = (e.clientY - oy) / ech; souris.active = true })
 let plans = []
-export function vider() { oublier(); plans = []; scene.replaceChildren() }
+export function vider() { oublier(); plans = []; ancres.clear(); scene.replaceChildren() }
 export function plan(nom, profondeur = 0, z = 0) {
   const el = document.createElement('div'); el.className = 'plan'; el.dataset.nom = nom; el.style.zIndex = z
   scene.append(el); plans.push({ el, profondeur }); return el

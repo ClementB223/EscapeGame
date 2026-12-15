@@ -49,6 +49,6 @@ export function particules(z, prof) {
     gerbe: (x, y, n = 16, haut = 420) => { for (let i = 0; i < n; i++) un({ x: x + R(-40, 40), y, vx: R(-190, 190), vy: -R(haut * 0.5, haut), g: 1100, vie: R(0.5, 0.9), r: R(5, 13), c: Math.random() < 0.6 ? '#EADFCB' : '#3B7480' }) },
     sel: (x, y, bas) => { for (let i = 0; i < 70; i++) setTimeout(() => un({ x: x + R(-30, 70), y, vx: R(-30, 110), vy: 40, g: 260, vie: 2.4, r: R(3, 8), cotes: 4, bas }), i * 16) },
     // La hotte aspire : toute vapeur dérive vers la droite.
-    vapeur: (x, y, n = 1, r = 20) => { for (let i = 0; i < n; i++) un({ x: x + R(-16, 16), y: y + R(-8, 8), vx: 20, vent: 62, vy: -R(170, 215), vie: R(1.6, 1.9), r: R(r * 0.7, r), enfle: 1.3, cotes: 9, c: '#EADFCB', ombre: true, bord: '#C9BCA5' }) }
+    vapeur: (x, y, n = 1, r = 20) => { for (let i = 0; i < n; i++) un({ x: x + R(-16, 16), y: y + R(-8, 8), vx: 20, vent: 62, vy: -R(170, 215), vie: R(1.6, 1.9), r: R(r * 0.8, r * 1.3), enfle: 2.4, cotes: 11, c: 'rgba(234,223,203,.22)', bord: 'rgba(234,223,203,.35)' }) }
   }
 }

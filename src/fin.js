@@ -4,7 +4,7 @@ import { bulles } from './eau.js'
 import { anime, pause, sortie } from './temps.js'
 import { sons } from './son.js'
 import { parler, bruitage } from './parole.js'
-import { remettreAZero } from './etat.js'
+import { remettreAZero, etat } from './etat.js'
 import { EQUIPE } from './equipe.js'
 const $ = (s) => document.querySelector(s)
 
@@ -44,7 +44,9 @@ function generique() {
     const p = document.createElement('p'), q = document.createElement('b')
     q.textContent = role + ' : '; p.append(q, noms.join(', ')); $('#equipe').append(p)
   }
-  $('#generique').hidden = false; $('#outils').hidden = true
+  const s = Math.round(15 * 60 - etat.temps)
+  $('#fin-temps').textContent = `Évadé en ${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s.`
+  $('#generique').hidden = false; $('#outils').hidden = true; $('#chrono').hidden = true
   $('#rejouer').onclick = () => { remettreAZero(); location.reload() }
   $('#rejouer').focus()
 }

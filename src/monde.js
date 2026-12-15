@@ -1,13 +1,20 @@
 // Ce que toutes les salles partagent : chargement, calques, héros, chef, homard.
-import { plan, image, souris } from './scene.js'
+import { plan, image, souris, zone, ancres } from './scene.js'
 import { pantin } from './pantin.js'
 import { chaqueImage } from './temps.js'
 import { parleEnCours } from './parole.js'
 import { etat, sauver } from './etat.js'
 import { parler } from './parole.js'
-export const HOMARD = 'Le homard', VOUS = 'Vous', CHEF = 'Le chef'
+export const HOMARD = 'Le homard', VOUS = 'Vous', CHEF = 'Le chef', CREVETTE = 'La crevette'
 export const voir = (el, oui) => { el.style.visibility = oui ? 'visible' : 'hidden' }
 export const touche = (e) => e.key === ' ' || e.key === 'Enter'
+
+// Fausse piste : une idée qui a l'air bonne. La première fois, on essaie pour de vrai ;
+// ensuite, le poisson s'en souvient en une phrase.
+export function piste(parent, id, nom, rect, essai, rappel) {
+  let n = 0
+  return zone(parent, id, nom, rect, () => { if (n++ === 0) essai(); else parler(rappel) })
+}
 
 let persos
 export async function charger(n) {
@@ -21,6 +28,7 @@ export const imagesPretes = () => Promise.all([...document.querySelectorAll('#sc
 export function creerHeros(z, prof, bornes, [x, y], bulle) {
   const p = pantin(plan('poisson', prof, z), persos, 'poisson', 0.82)
   const h = { x, y, vx: 0, vy: 0, sens: 1, rot: 0, fixe: false, cible: null, tremble: 0, vigueur: 0, el: p.el }
+  ancres.set(VOUS, () => ({ x: h.x, y: h.y - 70 }))
   let clin = 2
   chaqueImage((t, dt) => {
     if (h.cible) {
@@ -48,6 +56,7 @@ export function creerHeros(z, prof, bornes, [x, y], bulle) {
 export function creerHomard(z, prof, x, pied, echelle = 1) {
   const p = pantin(plan('homard', prof, z), persos, 'homard', echelle)
   Object.assign(p, { x, pied, rot: 0, libre: false })
+  ancres.set(HOMARD, () => p.x > 80 && p.x < 1840 ? { x: p.x - p.w * 0.15, y: p.pied - p.h - 10 } : null)
   chaqueImage((t) => {
     const parle = parleEnCours(HOMARD)
     // Dès qu'il parle de ses pinces, il tire dessus. L'élastique tient bon.
@@ -65,16 +74,31 @@ export function creerHomard(z, prof, x, pied, echelle = 1) {
   return p
 }
 
-// « place » = [x, y des pieds, taille]. Taille 0 : absent.
+// « place » = [x, y des pieds, taille]. Taille 0 : absent. Il entre et sort en fondu, à sa place,
+// au lieu de grandir depuis rien. Quand il s'éloigne (ou si « dos » est vrai), on le voit de dos.
 export function creerChef(z, prof, place) {
-  const el = plan('chef', prof, z), p = pantin(el, persos, 'chef'), c = { place, vite: 0.12 }
-  let s = place.slice()
-  chaqueImage((t) => {
-    s = s.map((a, i) => a + (c.place[i] - a) * c.vite)
-    const marche = Math.abs(c.place[2] - s[2]) > 0.04 || Math.abs(c.place[0] - s[0]) > 12, b = marche ? 9 : 2, w = marche ? 7 : 1
-    p.poser(s[0], s[1] - p.h * s[2] / 2, marche ? Math.sin(t * 7) * 2 : 0, 1, s[2])
-    p.tourner('bras_g', Math.sin(t * w) * b); p.tourner('bras_d', -Math.sin(t * w) * b)
-    voir(el, s[2] > 0.5)
+  const el = plan('chef', prof, z), p = pantin(el, persos, 'chef'), c = { place, vite: 0.12, dos: false }
+  const dos = image(p.el, '/img/perso/chef_dos.webp', [46, 0, 155.5, 431]); dos.style.zIndex = 1
+  let s = place.slice(), vis = place[2] > 0 ? 1 : 0, pas = 0, deDos = false
+  ancres.set(CHEF, () => vis > 0.5 ? { x: s[0], y: s[1] - p.h * s[2] - 10 } : null)
+  chaqueImage((t, dt) => {
+    const cible = c.place, la = cible[2] > 0
+    if (la && vis === 0) s = cible.slice()
+    if (la) s = s.map((a, i) => a + (cible[i] - a) * c.vite)
+    vis = Math.max(0, Math.min(1, vis + (la ? dt / 0.6 : -dt / 0.5)))
+    const avance = la && (Math.abs(cible[2] - s[2]) > 0.04 || Math.abs(cible[0] - s[0]) > 12)
+    const marche = avance || (vis > 0 && vis < 1)
+    if (avance) deDos = cible[2] < s[2] - 0.02
+    if (marche) pas += dt
+    const vu = c.dos || deDos || (!la && vis < 1)
+    // Le pas : il tangue d'un pied sur l'autre et rebondit à chaque appui.
+    const appui = Math.sin(pas * 6.5), saut = marche ? Math.abs(appui) * 9 * s[2] : 0
+    p.poser(s[0], s[1] - p.h * s[2] / 2 - saut, marche ? appui * 2.4 : Math.sin(t * 0.8) * 0.4, 1, s[2])
+    const b = marche ? 11 : 2, w = marche ? 6.5 : 1, ph = marche ? pas : t
+    p.tourner('bras_g', Math.sin(ph * w) * b); p.tourner('bras_d', -Math.sin(ph * w) * b)
+    p.montrer('corps', !vu); dos.style.visibility = vu ? 'visible' : 'hidden'
+    el.style.opacity = Math.round(vis * 6) / 6
+    voir(el, vis > 0)
   })
   return c
 }

@@ -155,3 +155,84 @@ body::after { content:''; position:fixed; inset:-10% -20%; z-index:5; pointer-ev
 /* Dans l'évier, le robinet est en haut à gauche : les outils passent à droite. */
 [data-salle='4'] #outils { left:auto; right:calc(var(--cote) + 1.2vw) }
 #z-robinet::after { bottom:auto; top:8%; left:100%; translate:10px 0 }
+
+/* Aquarium : les trois crans du loquet, en papier collé sur la vitre */
+.crans { position:absolute; left:1196px; top:96px; display:flex; flex-direction:column; gap:10px }
+.crans i { display:block; width:30px; height:22px; background:#0B2229; outline:4px solid var(--blanc); outline-offset:-4px; opacity:.75; clip-path:polygon(0 8%,96% 0,100% 90%,5% 100%) }
+.crans i:nth-child(2) { rotate:3deg } .crans i:nth-child(3) { rotate:-2deg }
+.crans i.fait { background:var(--saumon); opacity:1 }
+.crans i.saute { animation:pose .34s steps(4) }
+
+/* Bar : l'ombre de l'épuisette sur l'eau */
+.ombre-net { position:absolute; left:0; top:600px; width:320px; height:60px; border-radius:50%; background:#0B2229; opacity:0; clip-path:polygon(4% 40%,20% 8%,50% 0,80% 6%,97% 38%,92% 80%,60% 100%,25% 96%,3% 70%) }
+
+/* Vanne : le filtre où la crevette est coincée */
+.filtre path { stroke:#EADFCB; stroke-width:7; stroke-linecap:round; opacity:.85 }
+.filtre .cadre { fill:#0B222955; stroke:#12343D; stroke-width:22 }
+.filtre .bord { fill:none; stroke:#EADFCB; stroke-width:6 }
+
+/* Chrono : un ticket de cuisine épinglé en haut à droite */
+#chrono { position:fixed; z-index:5; right:calc(var(--cote) + 1.2vw); top:calc(var(--bas) + 1.2vh); display:grid; justify-items:center; padding:.35em 1em .45em; background:var(--blanc); color:var(--noir); rotate:2deg; clip-path:polygon(0 0,100% 0,100% 90%,94% 100%,88% 90%,82% 100%,76% 90%,70% 100%,64% 90%,58% 100%,52% 90%,46% 100%,40% 90%,34% 100%,28% 90%,22% 100%,16% 90%,10% 100%,4% 90%,0 100%); transition:background .3s steps(3) }
+#chrono::before { content:''; position:absolute; top:5px; width:14px; height:14px; border-radius:50%; background:var(--brique); box-shadow:inset -3px -3px 0 #0003 }
+#chrono span { margin-top:1.15em; font:400 .78em/1 var(--texte); letter-spacing:.06em; text-transform:uppercase }
+#chrono b { font:900 2.5em/1 var(--titre); font-variant-numeric:tabular-nums; letter-spacing:.02em; padding-bottom:.15em }
+#chrono.presse { background:var(--saumon) }
+#chrono.presse b { color:var(--noir) }
+#chrono.urgent { background:var(--brique); color:var(--blanc) }
+#chrono.urgent b { color:var(--blanc) }
+#chrono.tic { animation:tic .5s steps(3) }
+@keyframes tic { 30% { rotate:-3deg; scale:1.08 } 60% { rotate:3deg } }
+.calme #chrono.tic { animation:none }
+[data-salle='4'] #outils { top:calc(var(--bas) + 1.6vh + 96px) }
+
+/* Temps écoulé */
+#perdu { position:fixed; inset:0; z-index:8; display:grid; place-items:center; background:var(--fonce) }
+#perdu img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:brightness(.55) }
+.perdu-ticket { position:relative; max-width:24em; padding:1.8em 2em 2.2em; background:var(--blanc); color:var(--noir); rotate:-2deg; clip-path:polygon(0 2%,99% 0,100% 97%,1% 100%); animation:pose .4s steps(4) }
+.perdu-ticket h2 { font:900 4.4em/.95 var(--titre); color:var(--brique); margin-bottom:.2em }
+
+/* La bulle laisse passer les clics vers la scène : seul « Suite » l'arrête. Une jauge montre le temps de lecture. */
+#parole { pointer-events:none }
+#suite { pointer-events:auto }
+#parole::after { content:''; position:absolute; left:1.5em; right:1.2em; bottom:.45em; height:4px; background:var(--brique); opacity:.5; transform-origin:0 50%; scale:0 1 }
+#parole.entre::after { animation:lire var(--lecture,4s) linear forwards }
+@keyframes lire { from { scale:1 1 } to { scale:0 1 } }
+
+/* Vanne : le graffiti de Gérard, gratté dans la brique */
+.graffiti { position:absolute; left:40px; top:905px; width:470px; rotate:-4deg; font:400 34px/1.05 var(--craie); color:#EADFCBaa; text-align:center }
+.graffiti b { font-weight:400; color:#E9705Ccc; font-size:30px }
+.zone::after { pointer-events:none }
+
+/* ===== Fluidité : bulles de pensée, boîte de dialogue plus discrète, survol en bulle ===== */
+.pensee { position:absolute; z-index:30; max-width:560px; width:max-content; padding:14px 26px 16px; translate:-50% calc(-100% - 34px); background:var(--blanc); color:var(--noir); font:400 30px/1.25 var(--texte); text-align:center; border-radius:46px; box-shadow:5px 6px 0 #0B222980; pointer-events:none; opacity:0; scale:.6; transition:opacity .2s steps(3),scale .25s steps(3) }
+.pensee::before,.pensee::after { content:''; position:absolute; left:50%; border-radius:50%; background:var(--blanc); box-shadow:3px 4px 0 #0B222980 }
+.pensee::before { width:22px; height:22px; bottom:-26px; translate:-30% 0 }
+.pensee::after { width:12px; height:12px; bottom:-44px; translate:10% 0 }
+.pensee.la { opacity:1; scale:1 }
+.pensee.bas { translate:-50% 150px }
+.pensee.bas::before { bottom:auto; top:-26px } .pensee.bas::after { bottom:auto; top:-44px }
+
+#parole { width:min(38em,90vw); padding:.6em 1em .75em 1.2em; gap:0 1em; font-size:.94em; bottom:calc(var(--bas) + 1.8vh) }
+#suite { min-height:38px; font-size:1.05em; padding:.15em .8em }
+
+/* Survol : une bulle de papier autour de l'objet, et l'étiquette en bulle arrondie. */
+.zone::before { inset:-10px; border-radius:50%; --c:var(--blanc); background:radial-gradient(circle at 28% 26%,#EADFCB99 0 6%,transparent 7%),radial-gradient(circle at 36% 18%,#EADFCB55 0 3%,transparent 4%),#EADFCB14; border:5px solid var(--c); box-shadow:4px 6px 0 #0B222966,inset -6px -8px 0 #0B22291f; scale:.82; transition:opacity .15s steps(2),scale .25s steps(3) }
+.zone:is(:hover,:focus-visible)::before,.reperes .zone::before,.sortie::before { scale:1 }
+.reperes .zone:not(:hover,:focus-visible,.sortie)::before { opacity:.5; border-style:dashed }
+.zone::after { clip-path:none; border-radius:999px; padding:5px 22px 7px; box-shadow:3px 5px 0 #0B222980; rotate:0deg; translate:-50% -14px; scale:.8; transition:opacity .15s steps(2),scale .2s steps(2) }
+.zone:is(:hover,:focus-visible)::after,.sortie::after { scale:1 }
+.zone.sortie::before { --c:var(--saumon); background:radial-gradient(circle at 28% 26%,#E9705C99 0 6%,transparent 7%),#E9705C1f }
+
+/* Bulles : chacun sa couleur */
+.pensee[data-qui='Le homard'] { background:var(--saumon) }
+.pensee[data-qui='Le homard']::before,.pensee[data-qui='Le homard']::after { background:var(--saumon) }
+.pensee[data-qui='Le chef'] { background:var(--noir); color:var(--blanc); font-family:var(--titre); letter-spacing:.02em }
+.pensee[data-qui='Le chef']::before,.pensee[data-qui='Le chef']::after { background:var(--noir) }
+.pensee[data-qui='La crevette'] { outline:5px solid var(--saumon); outline-offset:-5px }
+
+/* Sorties : l'étiquette est un vrai bouton, avec une flèche, et la bulle appelle doucement. */
+.zone.sortie::after { content:attr(data-nom) '  ➜'; pointer-events:auto; cursor:pointer; font-size:36px; padding:6px 26px 8px }
+.zone.sortie:hover::after { background:var(--blanc) }
+.zone.sortie::before { animation:appel 1.4s steps(4) infinite }
+@keyframes appel { 50% { scale:1.07; opacity:.75 } }
+.calme .zone.sortie::before { animation:none }

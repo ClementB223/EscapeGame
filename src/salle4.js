@@ -1,5 +1,5 @@
 import { plan, zone } from './scene.js'
-import { charger, creerHeros, creerHomard, indices, voir, tirer, touche, HOMARD as H, VOUS as P } from './monde.js'
+import { charger, creerHeros, creerHomard, indices, voir, tirer, touche, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
 import { eau, particules } from './liquide.js'
 import { chaqueImage, anime, pause, entree } from './temps.js'
@@ -55,6 +55,18 @@ export async function salle4(finir) {
   zone(touches, 'bosse', 'La bosse du tuyau', [1270, 375, 300, 180], () => parler([P, "Le tuyau remonte avant de redescendre. Tout en haut de la bosse, il n'y a que de l'air."]))
   const ep = zone(touches, 'eponge', 'Une vieille éponge', [195, 145, 160, 85], () => { ep.hidden = true; eponge.firstChild.style.transform = 'rotate(-4deg) translateY(6px)'; sons.papier(); parler([P, 'Encore une ? Elles sont combien ?'], [H, 'Une famille. On ne parle pas du bar.']) })
   zone(touches, 'homard', 'Le homard', [930, 440, 290, 180], () => aider())
+  piste(touches, 'tropplein', 'Un petit trou en haut de l\'évier', [1190, 250, 85, 80], () => parler(
+    [P, "Un petit trou, en haut de l'évier. Une sortie secrète ?"],
+    [P, "Le trop-plein. Il se jette dans le même tuyau, juste après la bonde. Et je n'y passe même pas la tête."]
+  ), [P, "Le trop-plein. Trop petit, et il mène au même endroit."])
+  piste(touches, 'bidon', 'Les bidons de produit', [1600, 630, 250, 370], () => parler(
+    [P, "Du produit vaisselle ! Ça glisse, ça mousse. Ça pousserait l'eau dans le tuyau ?"],
+    [H, "Ça pique les yeux, surtout. Et pour dévisser un bouchon, il faut des doigts. Montre-moi tes doigts."]
+  ), [P, 'Les bidons. Pas de doigts, pas de bouchon.'])
+  piste(touches, 'seau', 'Un seau', [140, 720, 440, 310], () => parler(
+    [P, "Un seau ! Si je saute dedans, on m'emportera dehors ?"],
+    [H, "On t'emportera en cuisine. Le seau, c'est l'aquarium des gens pressés."]
+  ), [P, 'Le seau. Un aquarium, en plus moche.'])
   const zRob = zone(touches, 'robinet', "Le robinet. Maintenir pour faire couler l'eau", [235, 20, 410, 310])
   zRob.dataset.nom = 'Le robinet'
   touches.append(ep) // l'éponge passe devant le robinet
