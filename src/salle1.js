@@ -8,6 +8,7 @@ import { sons, tendre } from './son.js'
 import { parler, bruitage } from './parole.js'
 import { zoomer } from './zoom.js'
 import { diorama } from './trois.js'
+import { decor1, REGLAGES, zoneEn } from './decor1.js'
 
 const SEUIL = 0.8
 const INDICES = [
@@ -21,13 +22,13 @@ const PLACES = [[1190, 640, 0], [1190, 628, 0.92], [1150, 720, 1.25], [1060, 860
 export async function salle1(finir) {
   const { m } = await charger(1) // les pantins
 
-  // --- Décor : l'aquarium modélisé dans Blender (outils/blender/salle1.py → public/3d/salle1.glb) ---
-  const d = await diorama(1), n = d.n
+  // --- Décor : vu de face comme le jeu 2D, en volumes de papier (decor1.js) ---
+  const d = await diorama(1, REGLAGES), n = d.n, decor = await decor1(d)
   d.toile(await refletArdoise(), 1)
-  await d.image('/img/s1/carte.webp', m.carte, -3.94) // scotchée sur la vitre du fond
+  await d.image('/img/s1/carte.webp', m.carte, 'fond') // épinglée au mur
   const chef = creerChef(2, 14, PLACES[etat.crans])
   const b = bulles(7, { x: 1370, y: 838, haut: 205 }, 24)
-  creerHomard(9, 34, 850, 925, 0.8)
+  creerHomard(9, 34, 850, 925)
   const heros = creerHeros(14, 34, [130, 190, 1790, 720], [760, 420], b.souffler)
   const touches = plan('touches', 0, 20) // fixe : en 3D, c'est la caméra qui bouge
   // Les trois crans gravés sur le couvercle : ils rougissent un à un.
@@ -38,6 +39,7 @@ export async function salle1(finir) {
 
   // --- Vie de la scène ---
   chaqueImage((t, dt) => {
+    decor.vivre(t, etat.reglages.calme)
     if (!etat.reglages.calme) n.surface.position.y = n.surface.userData.base.position.y + Math.sin(t * 1.3) * 0.04
 
     // Tuyau pincé : il gonfle, il tremble, et les petites bulles s'arrêtent.
@@ -52,7 +54,7 @@ export async function salle1(finir) {
     for (const o of [n.tuyau, n.tuyau_gonfle]) { const p0 = o.userData.base.position; o.position.set(p0.x + tr, p0.y + tr / 2, p0.z) }
     tuyau.style.setProperty('--k', jeu.k); tuyau.classList.toggle('pret', jeu.k > SEUIL)
     jeu.secousse *= 0.7
-    n.loquet.rotation.z = -jeu.crans * 0.35 - jeu.secousse * 0.006
+    n.loquet.position.x += (jeu.crans * 0.16 + jeu.secousse * 0.004 - n.loquet.position.x) * 0.4 // la crémaillère recule d'une dent
     n.coupelle.position.y = n.coupelle.userData.base.position.y + jeu.secousse * 0.004
     n.trappe.rotation.x += ((jeu.crans === 3 ? -1.1 : 0) - n.trappe.rotation.x) * 0.25
   })
@@ -74,9 +76,9 @@ export async function salle1(finir) {
     parler([P, '« Plat du jour, table 7 ». Et dessous ?'], [H, 'Dessous ? Rien. Le prix. Tu ne veux pas connaître ton prix.'])
   })
   zone(touches, 'dos', 'Une ardoise, vue de dos', [880, 410, 170, 250], () => parler([P, "L'ardoise du menu. D'ici, je ne vois que le dos."], [H, 'Et la nuit, une vitre, ça fait quoi ?']))
-  zone(touches, 'carte', 'Une carte postale', [235, 215, 180, 140], () => zoomer('carte')).dataset.z = -3.94
-  document.querySelector('#z-reflet').dataset.z = -3.94 // sur la vitre du fond
-  document.querySelector('#z-dos').dataset.z = -6.5 // dans le restaurant
+  zone(touches, 'carte', 'Une carte postale', [235, 215, 180, 140], () => zoomer('carte')).dataset.z = 'fond'
+  document.querySelector('#z-reflet').dataset.z = 'fond'
+  document.querySelector('#z-dos').dataset.z = 'fond' // dans le restaurant
 
   // --- Petits gags : une seule fois chacun ---
   const gag = (id, nom, r, lignes, effet) => {
@@ -84,6 +86,8 @@ export async function salle1(finir) {
   }
   gag('ruine', 'Une ruine antique', [100, 510, 350, 330], [[P, 'Un passage secret ?'], [H, "Du plâtre. Fabriqué près d'un parking. Comme nous tous."]], () => b.eclater(280, 640, 9))
   gag('plante', 'Une plante', [1640, 150, 240, 560], [[P, 'Elle a un goût de bouchon.'], [H, "Elle est en plastique. C'est la plus ancienne ici. On la respecte."]], () => { sons.papier(); b.eclater(1740, 420, 7) })
+
+  zoneEn(-1.9, document.querySelector('#z-ruine')); zoneEn(-0.9, document.querySelector('#z-plante'))
 
   // --- Fausses pistes ---
   piste(touches, 'pompe', 'La pompe à air', [1290, 836, 150, 126], () => {

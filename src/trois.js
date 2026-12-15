@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { plan, souris, scene, ancres, L, H } from './scene.js'
 import { chaqueImage } from './temps.js'
 import { etat } from './etat.js'
+import { gonfler, matierePerso } from './relief.js'
 
 const M = 0.01
 const couleur = (nom) => getComputedStyle(document.documentElement).getPropertyValue('--' + nom).trim() || '#3B7480'
@@ -19,7 +20,10 @@ const DEFAUT = {
   camera: { position: [5.2, 2.6, 17], cible: [0.2, -0.4, -0.8], fov: 40 }, // vue de trois quarts, en légère plongée
   fond: { z: -12, k: 1.75, x: 1.2, y: 0.4 }, // le décor peint : profondeur, agrandissement, décalage
   calques: { 0: 'fond', 1: -3.94, 2: -6.5 }, // calques de l'ancien jeu 2D qui ne suivent pas la règle générale
-  bouge: [1.2, 0.6] // amplitude du mouvement de caméra avec la souris
+  bouge: [1.2, 0.6], // amplitude du mouvement de caméra avec la souris
+  modele: true, // charger salle<n>.glb et le décor peint ; sinon la salle construit tout elle-même
+  tons: true, // rendu « cinéma » (ACES) ; sinon les couleurs des dessins sortent telles quelles
+  relief: false // gonfler les pantins
 }
 let R = DEFAUT
 // Profondeur d'un calque de l'ancien jeu 2D : autour du plan de jeu, sauf exceptions de la salle.
@@ -56,7 +60,7 @@ export async function diorama(n, reglages = {}) {
   renderer.setPixelRatio(Math.min(2, devicePixelRatio))
   renderer.setSize(L, H, false)
   renderer.outputColorSpace = THREE.SRGBColorSpace
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMapping = R.tons ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping
   renderer.toneMappingExposure = 1.05
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
@@ -84,6 +88,8 @@ export async function diorama(n, reglages = {}) {
   chaude.position.set(1.5, 0, -7)
   monde.add(chaude)
 
+  const n3d = {}
+  if (R.modele) {
   // Le décor peint, loin derrière.
   const decor = await new THREE.TextureLoader().loadAsync(R.fond.src ?? `/img/s${n}/fond.webp`)
   decor.colorSpace = THREE.SRGBColorSpace
@@ -95,7 +101,6 @@ export async function diorama(n, reglages = {}) {
 
   // La salle modélisée.
   const gltf = await new GLTFLoader().loadAsync(`/3d/salle${n}.glb`)
-  const n3d = {}
   // Un objet à plusieurs matériaux arrive en groupe de plusieurs meshes : on garde le groupe sous son nom.
   gltf.scene.traverse((o) => {
     if (o === gltf.scene) return
@@ -105,6 +110,7 @@ export async function diorama(n, reglages = {}) {
     if (o.material.transparent) { o.material.depthWrite = false; o.renderOrder = 10 } else ombres(o)
   })
   monde.add(gltf.scene)
+  } else monde.fog = null
 
   // --- Souris : projetée sur le plan de jeu (z = 0), en px de l'ancien repère 2D ---
   const ecran = { x: 960, y: 540 }, rayon = new THREE.Raycaster(), planJeu = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), point = new THREE.Vector3()
@@ -276,19 +282,23 @@ function textureSvg(src, w, h) {
   c.width = Math.ceil(w * 2); c.height = Math.ceil(h * 2)
   const tex = new THREE.CanvasTexture(c)
   const img = new Image()
-  img.onload = () => { c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); tex.needsUpdate = true }
+  tex.userData.prete = new Promise((fini) => { img.onload = () => { c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); tex.needsUpdate = true; fini(img) } })
   img.src = src
   return (textures[src] = tex)
 }
 function pantin3d(monde, donnees, nom, z, echelle = 1) {
   const d = donnees[nom], racine = new THREE.Group(), pieces = {}
+  const bombe = R.relief ? { homard: 46, poisson: 15, chef: 12 }[nom] ?? 12 : 0 // épaisseur, en px
   if (ANCRES[nom]) profAncre[ANCRES[nom]] = z
   for (const p of d.pieces) {
     // Chaque pièce tourne autour de son pivot : un groupe placé au pivot, la pièce décalée dedans.
     const pivot = new THREE.Group()
-    pivot.position.set(p.x + p.pivot[0] - d.w / 2, -(p.y + p.pivot[1] - d.h / 2), p.z * 0.4)
+    pivot.position.set(p.x + p.pivot[0] - d.w / 2, -(p.y + p.pivot[1] - d.h / 2), p.z * 0.4 + (bombe && p.z > 3 ? bombe : 0))
     const map = textureSvg(`/img/perso/${p.fichier.replace('.png', '.webp')}`, p.w, p.h)
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.h), papier(map))
+    const gonfle = bombe && Math.min(p.w, p.h) > 24 && !/antenne|paupiere|bouche/.test(p.nom)
+    const geo = gonfle ? new THREE.PlaneGeometry(p.w, p.h, Math.ceil(p.w / 4), Math.ceil(p.h / 4)) : new THREE.PlaneGeometry(p.w, p.h)
+    const m = new THREE.Mesh(geo, bombe ? matierePerso(map) : papier(map))
+    if (gonfle) map.userData.prete.then((img) => gonfler(geo, img, p.w, p.h, { rayon: bombe * 1.5, haut: bombe }))
     m.position.set(p.w / 2 - p.pivot[0], -(p.h / 2 - p.pivot[1]), 0)
     ombreDecoupee(m, map)
     pivot.add(m)
