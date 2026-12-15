@@ -205,5 +205,5 @@ export async function salle2(finir) {
   }
   const aider = () => jeu.monte === 1 ? parler([H, "L'évacuation est ouverte. Plonge, avant que je change d'avis pour toi."]) : indices('s2', INDICES)
   montrer()
-  return { aider, debut: () => jeu.sel ? null : parler([P, "De l'eau du robinet. Fade."], [H, "Le bac du bar. L'évacuation au fond mène à la cuisine. Enfin, sous le bouchon."], [P, 'La cuisine ? Mais c\'est là que...'], [H, "La mer est derrière la cuisine, gamin. Je n'ai pas dessiné les plans."]) }
+  return { aider, debut: () => jeu.sel ? null : parler([P, "De l'eau du robinet. Fade. Zéro étoile."], [H, "Le bac du bar. L'évacuation au fond mène à la cuisine. Enfin, sous le bouchon."], [P, 'La cuisine ? Mais c\'est là que...'], [H, "La mer est derrière la cuisine, gamin. Je n'ai pas dessiné les plans."]) }
 }

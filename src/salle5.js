@@ -108,5 +108,5 @@ export async function salle5(finir) {
     const z = zone(touches, 'c' + id, c.nom + '. Envoyer une onde', [c.x - 60, c.y - 125, 620, 250], () => sonder(id))
     z.dataset.nom = c.nom; z.dataset.z = -0.8
   }
-  return { aider: () => indices('s5', INDICES), debut: () => parler([P, 'Il fait noir. Complètement noir.'], [P, "Trois courants d'air froid. Trois conduits. Si j'envoyais une onde, pour voir ?"]) }
+  return { aider: () => indices('s5', INDICES), debut: () => parler([P, 'Il fait noir. Complètement noir. Même mes écailles ont peur.'], [P, "Trois courants d'air froid. Trois conduits. Si j'envoyais une onde, pour voir ?"]) }
 }

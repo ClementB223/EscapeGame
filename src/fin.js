@@ -70,6 +70,6 @@ export async function assiette() {
   const p = poser('assiette', 0, 30), h = creerHeros(31, 0, [0, 0, 1, 1], [960, 550], null, true) // par-dessus la 3D, en papier
   Object.assign(h, { fixe: true, rot: 4, vigueur: 0.2 }); h.el.parentElement.style.scale = 1.9; h.el.parentElement.style.transformOrigin = '960px 550px'
   sons.tinte(); bruitage('[cling]')
-  await parler([P, "Retour en cuisine. C'est tiède, ici. Ça sent le persil."], [P, 'Mauvais réglage. Je redescends, et on oublie ça.'])
+  await parler([P, "Retour en cuisine. C'est tiède, ici. Ça sent le persil."], [P, 'Mauvais réglage. Je redescends, et on ne le dit à personne.'])
   p.remove(); h.el.parentElement.remove(); sons.plouf(); bruitage('[retour au collecteur]')
 }

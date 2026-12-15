@@ -9,7 +9,7 @@ const FOND = -12
 const face = (z) => (DISTANCE - z) / DISTANCE
 export const REGLAGES = {
   modele: false, tons: false, relief: true,
-  camera: { position: [3.4, 0.9, DISTANCE - 0.3], cible: [0.35, 0, 0], // un peu de côté, pour voir l'épaisseur des choses
+  camera: { position: [3.6, 1.3, DISTANCE + 3.6], cible: [0.3, -0.25, 0], // reculée : on voit le bac entier, ses vitres et son cadre // un peu de côté, pour voir l'épaisseur des choses
     fov: 2 * Math.atan(5.4 / DISTANCE) * 180 / Math.PI },
   fond: { z: FOND, k: face(FOND), x: 0, y: 0 },
   calques: { 0: 'fond', 1: 'fond', 2: 'fond' },
@@ -65,6 +65,7 @@ export async function decor1(d) {
   ajoute(pose(P, [1620, 119, 280, 842], -0.9), 'plante')
 
   gravier(d, mat)
+  bac(d, mat)
 
   // --- La pompe et le tuyau ---
   const PT = -0.28
@@ -79,8 +80,8 @@ export async function decor1(d) {
 
   // --- Le couvercle, la trappe et la cuisine qu'on devine dessus ---
   const bois = mat(C.noir), z0 = -0.45
-  for (const [a, b] of [[-600, 1180], [1560, 2500]]) ajoute(boite(a, -60, b, 40, z0, 0.9, bois))
-  for (const [a, b] of [[-600, 1180], [1560, 2500]]) ajoute(boite(a, 40, b, 46, z0, 0.96, mat('#2C5F69')))
+  for (const [a, b] of [[-15, 1180], [1560, 1935]]) ajoute(boite(a, -60, b, 40, z0, 0.9, bois))
+  for (const [a, b] of [[-15, 1180], [1560, 1935]]) ajoute(boite(a, 40, b, 46, z0, 0.96, mat('#2C5F69')))
   const lueur = boite(1190, -60, 1550, 74, -0.9, 0.02, new THREE.MeshBasicMaterial({ color: '#FFD9A6' })); lueur.userData.plat = true; ajoute(lueur)
   const trappe = new THREE.Group(); trappe.position.set(X(1370), 5.4, -0.85)
   const dans = (o) => { o.position.sub(trappe.position); trappe.add(o) }
@@ -123,7 +124,8 @@ export async function decor1(d) {
   for (const [z, dy, teinte, v] of [[-4.5, 26, '#6F8C90', 9], [-2.6, 12, '#A9BFC0', -16], [-1, 0, '#FFFFFF', 26]]) {
     const t = vague.clone(); t.repeat.x = 1.3; t.needsUpdate = true
     const m = new THREE.Mesh(new THREE.PlaneGeometry(24.96, 1.1), new THREE.MeshStandardMaterial({ map: t, color: teinte, alphaTest: 0.5, alphaToCoverage: true, roughness: 1, emissive: '#16343B', emissiveIntensity: 0.4 }))
-    pose(m, [960 - 1248, dy, 2496, 110], z); surface.add(m); surface.vagues.push({ t, v })
+    pose(m, [960 - 1248, dy, 2496, 110], z); m.position.x = 0; m.scale.x = (BAC.x1 - BAC.x0 - 0.2) / 24.96; t.repeat.x = 1.3 * m.scale.x / face(z) // dans le bac seulement
+    surface.add(m); surface.vagues.push({ t, v })
   }
   ajoute(surface, 'surface')
 
@@ -172,7 +174,7 @@ function restaurant(d, map) {
   for (const [x, y, w, hh] of [[514, 382, 48, 62], [1078, 396, 34, 52]]) { gris(138); g.beginPath(); g.ellipse(x, y, w, hh, 0, 0, 7); g.fill(); g.fillRect(x - w, y + hh * 0.6, w * 2, hh * 1.65) }
   for (const [x, y, w, hh] of [[386, 184, 61, 30], [1109, 216, 49, 28]]) { gris(96); g.fillRect(x - 3, 0, 6, y); g.beginPath(); g.ellipse(x, y, w, hh, 0, 0, 7); g.fill() }
   // L'image est prolongée en miroir autour d'elle-même : la caméra de côté ne voit jamais son bord.
-  const MARGE = 1.32, dans = (i, N) => { const q = Math.abs((i / N - 0.5) * MARGE + 0.5); return Math.round((q > 1 ? 2 - q : q) * N) }
+  const MARGE = 1.9, dans = (i, N) => { const q = Math.abs((i / N - 0.5) * MARGE + 0.5); return Math.round((q > 1 ? 2 - q : q) * N) }
   // Contours adoucis : sans ça, les bords de la porte et de la fenêtre font des dents de scie.
   const doux = document.createElement('canvas'); doux.width = NX + 1; doux.height = NY + 1
   const gd = doux.getContext('2d', { willReadFrequently: true }); gd.drawImage(c, 0, 0); gd.filter = 'blur(2.2px)'; gd.drawImage(c, 0, 0)
@@ -200,7 +202,7 @@ function gravier(d, mat) {
     g.computeVertexNormals(); g.setAttribute('bord', g.attributes.uv.clone()); lots.push({ g, m: [] })
   }
   const o = new THREE.Object3D()
-  for (let z = -4.2; z < 7; z += 0.56) for (let x = -18; x < 16; x += 0.74) {
+  for (let z = -4.6; z < BAC.z1 - 0.25; z += 0.56) for (let x = BAC.x0 + 0.3; x < BAC.x1 - 0.2; x += 0.74) {
     const s = h(0.36, 0.56), creux = Math.max(Math.abs(x - 4.1) < 1.15 && Math.abs(z - 0.5) < 1.5 ? 0.42 : 0, Math.abs(x - 7.9) < 0.9 && Math.abs(z) < 1.4 ? 0.36 : 0) // dégager la pompe et le pot
     o.position.set(x + h(-0.3, 0.3), -4.0 - creux + h(-0.1, 0.16) + Math.sin(x * 0.9 + z) * 0.08, z + h(-0.22, 0.22))
     o.rotation.set(h(-0.15, 0.65), h(0, 6.3), h(-0.4, 0.4)); o.scale.set(s * 1.2, s * 0.9, s); o.updateMatrix()
@@ -218,5 +220,36 @@ function gravier(d, mat) {
     liste.forEach((mm, k) => { i.setMatrixAt(k, mm); i.setColorAt(k, teintes[Math.floor(h(0, teintes.length - 0.01))]) })
     i.castShadow = i.receiveShadow = true; i.frustumCulled = false; d.ajouter(i)
   }
-  const sol = new THREE.Mesh(new THREE.PlaneGeometry(40, 14).rotateX(-Math.PI / 2), mat('#0A1A1F')); sol.position.set(0, -4.2, 1); d.ajouter(sol)
+  const sol = new THREE.Mesh(new THREE.PlaneGeometry(BAC.x1 - BAC.x0, BAC.z1 - BAC.z0).rotateX(-Math.PI / 2), mat('#0A1A1F')); sol.position.set(0, -4.2, (BAC.z0 + BAC.z1) / 2); d.ajouter(sol)
+}
+
+// --- Le bac : vitres, cadre noir, socle. Vu de trois quarts, on voit qu'on est enfermé ---
+const BAC = { x0: -9.75, x1: 9.75, y0: -4.75, y1: 5.45, z0: -5.4, z1: 1.6 }
+function bac(d, mat) {
+  const { x0, x1, y0, y1, z0, z1 } = BAC, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, Hh = y1 - y0, P = z1 - z0
+  const noir = mat('#15130F', { roughness: 0.7 }), e = 0.22
+  const barre = (w, h, p, x, y, z, m = noir) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, p), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; d.ajouter(b); return b }
+  // Les arêtes du bac : cadre de devant, cadre du fond, et les quatre longerons qui les relient.
+  for (const z of [z1, z0]) {
+    barre(W + e, e * 1.6, e, cx, y1, z); barre(W + e, e * 1.4, e, cx, y0, z)
+    barre(e, Hh + e, e, x0, cy, z); barre(e, Hh + e, e, x1, cy, z)
+  }
+  for (const [x, y] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) barre(e, e, P, x, y, cz)
+  // Un filet crème sur le cadre de devant, comme le carton du jeu 2D.
+  const creme = new THREE.MeshBasicMaterial({ color: '#D9CBB2', transparent: true, opacity: 0.55 })
+  barre(W - e, 0.035, 0.02, cx, y1 - e * 0.8, z1 + e / 2 + 0.01, creme); barre(W - e, 0.035, 0.02, cx, y0 + e * 0.7, z1 + e / 2 + 0.01, creme)
+  barre(0.035, Hh - e * 1.4, 0.02, x0 + e * 0.6, cy, z1 + e / 2 + 0.01, creme); barre(0.035, Hh - e * 1.4, 0.02, x1 - e * 0.6, cy, z1 + e / 2 + 0.01, creme)
+  // Le socle en bois sombre sous le bac.
+  barre(W + 0.9, 1.1, P + 0.9, cx, y0 - 0.66, cz, mat('#2A1F19', { roughness: 0.9 }))
+  barre(W + 1.1, 0.14, P + 1.1, cx, y0 - 0.1, cz, mat('#3A2B22'))
+  // Les vitres : un voile bleuté sur les côtés, à peine visible devant, et des reflets.
+  const vitre = (opacite) => new THREE.MeshStandardMaterial({ color: '#9FD0DA', transparent: true, opacity: opacite, roughness: 0.05, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide })
+  const pan = (w, h, m, x, y, z, ry) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.rotation.y = ry; o.renderOrder = 12; d.ajouter(o); return o }
+  pan(P, Hh, vitre(0.16), x0, cy, cz, Math.PI / 2); pan(P, Hh, vitre(0.16), x1, cy, cz, Math.PI / 2)
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256
+  const g = c.getContext('2d'), traits = [[0.16, 0.07, 0.10], [0.24, 0.025, 0.06], [0.63, 0.05, 0.07], [0.71, 0.015, 0.05]]
+  for (const [x, l, a] of traits) { g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.moveTo(x * 512, 256); g.lineTo((x + l) * 512, 256); g.lineTo((x + l + 0.12) * 512, 0); g.lineTo((x + 0.12) * 512, 0); g.fill() }
+  const reflets = new THREE.CanvasTexture(c); reflets.colorSpace = THREE.SRGBColorSpace
+  pan(W, Hh, new THREE.MeshBasicMaterial({ map: reflets, transparent: true, depthWrite: false, color: '#E8F4F2' }), cx, cy, z1, 0)
+  pan(W, Hh, vitre(0.04), cx, cy, z1 - 0.01, 0)
 }

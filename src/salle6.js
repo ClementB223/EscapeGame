@@ -112,7 +112,7 @@ export async function salle6(finir, perdre) {
     if (Object.keys(ROUES).every((id) => pos[id] === ROUES[id].bon)) return finir()
     await perdre(); baisse = false
   }
-  return { aider: () => k.aide ? indices('s6', INDICES) : parler(SEUL), debut: () => parler([P, 'La dernière vanne. Trois roues, et pas une étiquette.'], [P, 'Un mauvais réglage, et je remonte en cuisine.'], [P, "J'ai déjà vu ces signes quelque part. Dans les salles d'avant."], [K, 'Psst...']) }
+  return { aider: () => k.aide ? indices('s6', INDICES) : parler(SEUL), debut: () => parler([P, 'La dernière vanne. Trois roues, et pas une étiquette. Merci les plombiers.'], [P, 'Un mauvais réglage, et je remonte en cuisine.'], [P, "J'ai déjà vu ces signes quelque part. Dans les salles d'avant."], [K, 'Psst...']) }
 }
 
 // « Gérard est passé ici » : gratté sur le mur, comme .graffiti dans style.css.

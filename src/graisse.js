@@ -130,7 +130,7 @@ export async function graisse(finir) {
     heros.cible = [BONDE[0], BONDE[1] - 70, 80]; sons.bouchon(); bruitage('[glou... glou.]'); o.agite = 0.6
     setTimeout(() => { heros.cible = null }, 1100)
     parler([P, "Une bonde, au fond ! Si je vide le bac, la croûte descendra avec l'eau."], [P, "Elle s'entrouvre et se rebouche aussitôt. La graisse a tout colmaté, même en bas."])
-  }, [P, 'La bonde est collée. La graisse est partout.'])
+  }, [P, 'La bonde est collée. La graisse est partout. Même dans mes pensées.'])
   piste(touches, 'trappe', 'Une trappe de visite, sur le bac', [880, 392, 300, 48], () => parler(
     [P, "Une trappe de visite, sur le dessus du bac !"],
     [P, "Boulonnée. De l'autre côté, évidemment. Les trappes s'ouvrent toujours de l'autre côté."]

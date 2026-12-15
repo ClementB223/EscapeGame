@@ -8,6 +8,8 @@ export const souris = { x: 960, y: 480, active: false }
 // nom → () => { x, y } ou null s'il n'est pas à l'écran.
 export const ancres = new Map()
 let ech = 1, ox = 0, oy = 0
+// Les bandes autour de la scène (écran plus large ou plus haut que 16:9), en px de scène : la 3D peut s'y prolonger.
+export const marges = () => ({ x: ox / ech, y: oy / ech })
 function cadrer() {
   ech = Math.min(innerWidth / L, innerHeight / H); ox = (innerWidth - L * ech) / 2; oy = (innerHeight - H * ech) / 2
   scene.style.transform = `translate(${ox}px,${oy}px) scale(${ech})`

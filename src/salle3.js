@@ -97,7 +97,7 @@ export async function salle3(finir) {
   const zPlaque = zone(touches, 'plaque', 'La plaque brûlante. Flèches gauche et droite pour viser, Entrée pour cracher', [770, 520, 700, 215], (e) => { if (e.detail) viser(); cracher() })
   zPlaque.dataset.nom = 'La plaque brûlante'
   for (const [id, z] of [['note', -2.35], ['noir', -1.95], ['t7', -1.95], ['chef', -1.4], ['homard', -0.42], ['citron', -0.3], ['gants', -2.35], ['poeles', -2.2], ['four', -0.2], ['plaque', -1.0]]) enProf(id, z)
-  const zRigole = zone(touches, 'rigole', 'La rigole', [690, 880, 800, 110], () => jeu.fini ? glisser() : parler([P, "Elle mène droit à l'évier. Mais le chef me verrait passer."]))
+  const zRigole = zone(touches, 'rigole', 'La rigole', [690, 880, 800, 110], () => jeu.fini ? glisser() : parler([P, "Elle mène droit à l'évier. Mais le chef me verrait passer. Je suis rose, ça se remarque."]))
 
   const borner = (x) => Math.max(800, Math.min(1450, x))
   const viser = () => { if (!jeu.occupe) jeu.x = borner(souris.x) }
@@ -148,7 +148,7 @@ export async function salle3(finir) {
   }
   const aider = () => jeu.fini ? parler([H, "La voie est libre. La rigole, gamin. C'est le truc qui descend."]) : indices('s3', INDICES)
   montrer()
-  return { aider, debut: () => jeu.fini ? null : parler([P, "Une cuisine. Des couteaux. Du citron."], [C, 'Table 7, plat du jour... Où est passée mon épuisette ?'], [P, "L'évier est de l'autre côté. Il faut qu'il s'en aille."]) }
+  return { aider, debut: () => jeu.fini ? null : parler([P, "Une cuisine. Des couteaux. Du citron. Je n'aime pas cette recette."], [C, 'Table 7, plat du jour... Où est passée mon épuisette ?'], [P, "L'évier est de l'autre côté. Il faut qu'il s'en aille."]) }
 }
 
 // Un ticket de commande : le papier découpé, et ce qui est écrit dessus (comme .ticket dans style.css).

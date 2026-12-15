@@ -6,7 +6,7 @@
 // et les zones cliquables suivent les objets à l'écran.
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { plan, souris, scene, ancres, L, H } from './scene.js'
+import { plan, souris, scene, ancres, marges, L, H } from './scene.js'
 import { chaqueImage } from './temps.js'
 import { etat } from './etat.js'
 import { gonfler, matierePerso } from './relief.js'
@@ -57,13 +57,13 @@ export async function diorama(n, reglages = {}) {
   R = { ...DEFAUT, ...reglages, calques: { ...DEFAUT.calques, ...reglages.calques } }
   const CAMERA = { ...R.camera, position: new THREE.Vector3(...R.camera.position), cible: new THREE.Vector3(...R.camera.cible) }
   const renderer = new THREE.WebGLRenderer({ antialias: true })
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio))
+  renderer.setPixelRatio(Math.min(1.25, devicePixelRatio)) // au-delà, la carte graphique rame pour presque rien
   renderer.setSize(L, H, false)
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = R.tons ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping
   renderer.toneMappingExposure = 1.05
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.shadowMap.type = THREE.PCFShadowMap
   Object.assign(renderer.domElement.style, { width: L + 'px', height: H + 'px' })
   plan('trois', 0, 0).append(renderer.domElement)
 
@@ -72,6 +72,18 @@ export async function diorama(n, reglages = {}) {
   monde.background = fond
   monde.fog = new THREE.Fog(new THREE.Color(couleur('petrole')).lerp(fond, 0.5), 20, 42) // l'eau trouble au loin
   const camera = new THREE.PerspectiveCamera(CAMERA.fov, L / H, 0.5, 80)
+  // La vue déborde dans les bandes de l'écran : à gauche et à droite, on voit la suite de la salle plutôt que du vide.
+  const vue = { W: L, H, bx: 0, by: 0 }
+  const recadrer = () => {
+    const m = marges(); vue.bx = Math.max(0, Math.ceil(m.x)); vue.by = Math.max(0, Math.ceil(m.y)); vue.W = L + 2 * vue.bx; vue.H = H + 2 * vue.by
+    renderer.setSize(vue.W, vue.H, false)
+    Object.assign(renderer.domElement.style, { position: 'absolute', left: -vue.bx + 'px', top: -vue.by + 'px', width: vue.W + 'px', height: vue.H + 'px' })
+    camera.aspect = vue.W / vue.H
+    camera.fov = 2 * Math.atan(Math.tan(CAMERA.fov * Math.PI / 360) * vue.H / H) * 180 / Math.PI
+    camera.updateProjectionMatrix()
+  }
+  scene.style.overflow = 'visible'
+  addEventListener('resize', recadrer); recadrer()
   camera.position.copy(CAMERA.position)
 
   // Lumière : le ciel d'eau, et la lampe du restaurant qui tombe à travers la surface.
@@ -81,7 +93,7 @@ export async function diorama(n, reglages = {}) {
   lampe.position.set(3, 14, 8)
   lampe.castShadow = true
   Object.assign(lampe.shadow.camera, { left: -12, right: 12, top: 10, bottom: -10, near: 1, far: 40 })
-  lampe.shadow.mapSize.set(2048, 2048)
+  lampe.shadow.mapSize.set(1024, 1024)
   lampe.shadow.bias = -0.0005
   monde.add(lampe)
   const chaude = new THREE.PointLight(new THREE.Color(couleur('saumon')), 30, 30) // la porte de la cuisine, au fond
@@ -116,16 +128,16 @@ export async function diorama(n, reglages = {}) {
   const ecran = { x: 960, y: 540 }, rayon = new THREE.Raycaster(), planJeu = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), point = new THREE.Vector3()
   const suivre = (e) => {
     const r = renderer.domElement.getBoundingClientRect()
-    ecran.x = (e.clientX - r.left) / r.width * L
-    ecran.y = (e.clientY - r.top) / r.height * H
-    rayon.setFromCamera(new THREE.Vector2(ecran.x / L * 2 - 1, 1 - ecran.y / H * 2), camera)
+    ecran.x = (e.clientX - r.left) / r.width * vue.W - vue.bx
+    ecran.y = (e.clientY - r.top) / r.height * vue.H - vue.by
+    rayon.setFromCamera(new THREE.Vector2((ecran.x + vue.bx) / vue.W * 2 - 1, 1 - (ecran.y + vue.by) / vue.H * 2), camera)
     if (rayon.ray.intersectPlane(planJeu, point)) { souris.x = point.x / M + 960; souris.y = -point.y / M + 540 }
   }
   addEventListener('pointermove', suivre)
 
   // --- Zones cliquables : on projette leur rectangle (px, sur le plan de profondeur data-z) à l'écran ---
   const coin = new THREE.Vector3()
-  const projeter = (x, y, z) => { coin.copy(versMonde(x, y, z)).project(camera); return [(coin.x + 1) / 2 * L, (1 - coin.y) / 2 * H] }
+  const projeter = (x, y, z) => { coin.copy(versMonde(x, y, z)).project(camera); return [(coin.x + 1) / 2 * vue.W - vue.bx, (1 - coin.y) / 2 * vue.H - vue.by] }
   function placerZones() {
     for (const b of scene.querySelectorAll('.zone')) {
       b.dataset.r ??= [b.style.left, b.style.top, b.style.width, b.style.height].map(parseFloat).join(',')
@@ -144,7 +156,7 @@ export async function diorama(n, reglages = {}) {
   }
 
   // --- Boucle de rendu ---
-  let enCours = true
+  let enCours = true, tour = 0
   const rendre = () => {
     if (!enCours) return
     const k = etat.reglages.calme ? 0 : 1
@@ -152,7 +164,7 @@ export async function diorama(n, reglages = {}) {
     camera.position.x += (bx - camera.position.x) * 0.05
     camera.position.y += (by - camera.position.y) * 0.05
     camera.lookAt(CAMERA.cible)
-    placerZones()
+    if (++tour % 3 === 0) placerZones() // écrire le style des zones à chaque image force la page à tout recalculer
     renderer.render(monde, camera)
     requestAnimationFrame(rendre)
   }
@@ -162,15 +174,26 @@ export async function diorama(n, reglages = {}) {
   actif = {
     n: n3d, // les objets de la salle, par nom (tuyau, trappe, loquet…)
     // Une toile 2D plein cadre (bulles, texte), posée dans le plan du calque z.
+    // Fluidité : la toile est recopiée en demi-taille, et seulement quand on y a dessiné.
     toile(canvas, z) {
-      const tex = new THREE.CanvasTexture(canvas)
+      const copie = document.createElement('canvas'); copie.width = canvas.width / 2; copie.height = canvas.height / 2
+      const gc = copie.getContext('2d', { willReadFrequently: true }), g = canvas.getContext('2d', { willReadFrequently: true })
+      let dessine = true, vide = false
+      for (const f of ['fill', 'stroke', 'drawImage', 'fillRect', 'strokeRect', 'fillText', 'strokeText', 'putImageData']) {
+        const orig = g[f]; g[f] = function (...a) { dessine = true; return orig.apply(this, a) }
+      }
+      const tex = new THREE.CanvasTexture(copie)
       tex.colorSpace = THREE.SRGBColorSpace
       const m = new THREE.Mesh(new THREE.PlaneGeometry(L * M, H * M), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }))
       const prof = profondeur(z)
       m.position.copy(versMonde(960, 540, prof)); m.scale.setScalar(echelleDe(prof))
       m.renderOrder = 20
       monde.add(m)
-      chaqueImage(() => { tex.needsUpdate = true })
+      chaqueImage(() => {
+        if (!dessine && vide) return
+        gc.clearRect(0, 0, copie.width, copie.height); gc.drawImage(canvas, 0, 0, copie.width, copie.height)
+        tex.needsUpdate = true; vide = !dessine; dessine = false
+      })
       return m
     },
     // Une image plate (une carte postale…), rect en px, posée à la profondeur prof (mètres ou 'fond').
@@ -239,7 +262,7 @@ export async function diorama(n, reglages = {}) {
     pantin: (nom, z, echelle, donnees) => pantin3d(monde, donnees, nom, profondeur(z), echelle),
     detruire() {
       enCours = false
-      removeEventListener('pointermove', suivre)
+      removeEventListener('pointermove', suivre); removeEventListener('resize', recadrer); scene.style.overflow = ''
       delete ancres.get
       for (const k in profAncre) delete profAncre[k]
       renderer.dispose()

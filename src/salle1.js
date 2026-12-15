@@ -99,7 +99,7 @@ export async function salle1(finir) {
     heros.cible = [heros.x, 900, 70]; sons.papier(); b.eclater(heros.x, 900, 10)
     setTimeout(() => { heros.cible = null }, 900)
     parler([P, 'Il y a quelque chose sous le gravier !'], [P, "Une clé ! Une petite clé en métal !"], [H, "Une clé de boîte de sardines. Garde-la en souvenir de la famille."])
-  }, [P, 'Du gravier. Toujours du gravier. Plus de clé.'])
+  }, [P, 'Du gravier. Toujours du gravier. Le décorateur manquait d\'ambition.'])
 
   // --- Ce qui agit ---
   zone(touches, 'homard', 'Le homard', [560, 660, 640, 230], () => aider())
@@ -110,7 +110,7 @@ export async function salle1(finir) {
   tuyau.dataset.nom = 'Mordre le tuyau (maintenir)'
   tuyau.insertAdjacentHTML('beforeend', '<span class="jauge" aria-hidden="true"></span>')
   const trappe = zone(touches, 'trappe', 'La trappe', [1180, 0, 380, 76], () => {
-    if (jeu.crans === 3) sauter(); else parler([P, 'Fermée. Le loquet est juste dessous.'])
+    if (jeu.crans === 3) sauter(); else parler([P, 'Fermée. Le loquet est juste dessous. Évidemment.'])
   })
 
   // --- Le tuyau : pincer, laisser gonfler, lâcher ---

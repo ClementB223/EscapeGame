@@ -89,7 +89,7 @@ export async function salle4(finir) {
 
   const zBonde = zone(touches, 'bonde', 'La chaînette de la bonde. Tirer vers le haut', [735, 275, 130, 130])
   zBonde.dataset.nom = 'La chaînette'
-  tirer(zBonde, -1, (d) => { if (!jeu.occupe) jeu.tire = d }, vider, () => parler([P, 'Il faut tirer dessus, vers le haut.']))
+  tirer(zBonde, -1, (d) => { if (!jeu.occupe) jeu.tire = d }, vider, () => parler([P, 'Il faut tirer dessus, vers le haut. Avec des nageoires. Facile.']))
 
   async function vider() {
     if (jeu.occupe || jeu.parti) return
