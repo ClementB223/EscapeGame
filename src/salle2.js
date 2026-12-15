@@ -9,6 +9,7 @@ import { sons } from './son.js'
 import { parler, bruitage, suite } from './parole.js'
 import { zoomer } from './zoom.js'
 import { diorama, profondeur } from './trois.js'
+import { decor2, REGLAGES } from './decor2.js'
 
 // L'épuisette : boîte de l'image, et centre du cercle (en coordonnées de scène, position de départ).
 const NET = { boite: [0, 0, 760, 498], cercle: [150, 300] }
@@ -20,19 +21,13 @@ const INDICES = [
 export async function salle2(finir) {
   await charger(2) // les pantins
 
-  // --- Décor : le bac du bar modélisé dans Blender (outils/blender/salle2.py → public/3d/salle2.glb) ---
-  // Le mur du bar (étagères, horloge, aquarium du homard) reste peint, au fond.
-  const d = await diorama(2, {
-    camera: { position: [-3.2, 3.4, 15.5], cible: [0.3, -1.4, -1.5], fov: 42 },
-    fond: { z: -16, k: 1.9, x: 1.4, y: -1.5 },
-    calques: { 1: 'fond' } // le homard, dans son aquarium peint
-  })
-  const n = d.n
+  // --- Décor : le bar et son bac vitré, en volumes (decor2.js) ---
+  const d = await diorama(2, REGLAGES), n = d.n, decor = await decor2(d)
   creerHomard(1, 8, 215, 455, 0.36)
   const b = bulles(5, { x: 0, y: 0, haut: 640, plafond: 640 }, 18); b.debit = 0
   const heros = creerHeros(6, 18, [380, 720, 1540, 890], [1000, 800], b.souffler)
   const PH = profondeur(6) // le poisson ; les cachettes sont juste derrière (salle2.py : PF = -0.9)
-  const o = d.eau([262, 622, 1396, 362], -2.2, 1.4); o.centre = 510
+  const o = d.eau([262, 622, 1396, 362], -2.2, 1.4, '#2B7F92'); o.centre = 510
   const pa = particules(8, 18)
   // L'épuisette : une image plate qui plonge juste devant le poisson, et son ombre sur l'eau.
   const net = await d.image('/img/s2/epuisette.webp', NET.boite, PH + 0.15, NET.cercle)
@@ -46,6 +41,7 @@ export async function salle2(finir) {
   const jeu = { cache: null, peche: false, prevenu: false, sel: etat.sel, monte: etat.sel >= 3 ? 1 : 0, elan: 0, parti: false, essais: 0, occupe: false }
   o.sel = jeu.monte
   chaqueImage((t) => {
+    decor.vivre(t, etat.reglages.calme)
     // Le bouchon remonte avec la densité, puis danse à la surface.
     const flotte = jeu.monte * (-265 + Math.sin(t * 1.7) * 6), p0 = n.bouchon.userData.base.position
     n.bouchon.position.set(p0.x + (jeu.monte * -40 + (jeu.choc || 0)) / 100, p0.y - flotte / 100, p0.z)
@@ -58,7 +54,8 @@ export async function salle2(finir) {
     // La soucoupe glisse vers le bord à chaque vague, puis bascule son sel dans l'eau.
     const etape = Math.min(3, jeu.sel), p0 = n.soucoupe.userData.base.position
     n.soucoupe.position.x = p0.x + [0, 0.12, 0.4, 0.4][etape]
-    n.soucoupe.rotation.z = n.soucoupe.userData.base.rotation.z + [0, -0.08, -0.3, 0][etape]
+    n.soucoupe.position.y = p0.y + [0, 0, 0.05, 0.38][etape] // vidée, elle finit retournée
+    n.soucoupe.rotation.z = n.soucoupe.userData.base.rotation.z + [0, -0.08, -0.3, Math.PI][etape]
     n.sel_tas.position.x = n.sel_tas.userData.base.position.x + [0, 0.12, 0.45, 0][etape]
     n.sel_tas.rotation.z = n.sel_tas.userData.base.rotation.z + [0, -0.08, -0.3, 0][etape]
     n.sel_tas.visible = etape < 3
