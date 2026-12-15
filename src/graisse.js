@@ -2,6 +2,8 @@
 import * as THREE from 'three'
 import { plan, zone } from './scene.js'
 import { diorama } from './trois.js'
+import { decorg, REGLAGES } from './decorg.js'
+import { grain } from './decor1.js'
 import { charger, creerHeros, indices, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
 import { particules } from './liquide.js'
@@ -25,11 +27,9 @@ const INDICES = [
 
 export async function graisse(finir) {
   await charger('g')
-  // --- Décor : le bac modélisé dans Blender (outils/blender/salleg.py) devant le mur de briques peint ---
-  const d = await diorama('g', {
-    camera: { position: [-3.4, 1.8, 14], cible: [0.2, -0.6, -1], fov: 44 },
-    fond: { z: -2.4, k: 1, x: 0, y: 0 }, piece: {}
-  })
+  // --- Décor : le dessin 2D du bac à graisse, en volume, au cadrage de l'aquarium (decorg.js) ---
+  const d = await diorama('g', REGLAGES)
+  await decorg(d)
   const n = d.n
   const b = bulles(3, { x: 0, y: 0, haut: CROUTE.haut + CROUTE.epais, plafond: CROUTE.haut + CROUTE.epais }, 8); b.debit = 0
   const o = d.eau([BAC.x, CROUTE.haut + 20, BAC.w, BAC.y + BAC.h - CROUTE.haut - 20], -1.25, 0.95, '#3E6B5E'); o.centre = ARRIVEE[0] + 100
@@ -42,18 +42,62 @@ export async function graisse(finir) {
   const jeu = { robinet: null, chaleur: 0, dur: 0, ouvert: false, parti: false, dit: {} }
   const largeur = BAC.w / N
   // Fausses pistes dessinées : une fourchette plantée dans la croûte, une bonde au fond du bac.
-  const fourchette = { x: 1185, y: CROUTE.haut + 40, vy: 0, rot: 0.38, tombe: false }
+  const fourchette = { x: 1185, y: CROUTE.haut + 70, vy: 0, rot: 0.38, tombe: false }
   const BONDE = [BAC.x + BAC.w * 0.5, BAC.y + BAC.h - 22]
   const coups = { n: 0 }
   // La croûte en 3D : une colonne par tranche, sur toute la profondeur du bac.
-  const graisseMat = new THREE.MeshStandardMaterial({ color: '#E6D39A', roughness: 0.7 })
-  const blocs = cols.map(() => { const m = d.ajouter(new THREE.Mesh(new THREE.BoxGeometry(largeur * 0.0102, 1, 2.2), graisseMat)); m.castShadow = m.receiveShadow = true; return m })
+  const fibre = grain(); fibre.repeat.set(2, 2) // du papier, comme le reste du décor
+  const graisseMat = new THREE.MeshStandardMaterial({ color: '#E6D39A', roughness: 0.85, map: fibre, bumpMap: fibre, bumpScale: 1.2 })
+  // Une seule surface continue, refaite à chaque image : des blocs côte à côte avaient des faces
+  // dans le même plan, et la carte graphique les faisait clignoter (z-fighting).
+  const MAX = (N * 2 + 4) * 6 * 3 + 64 * 3
+  const forme = new THREE.BufferGeometry()
+  forme.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX * 3), 3))
+  forme.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(MAX * 2), 2))
+  const croute = d.ajouter(new THREE.Mesh(forme, graisseMat)); croute.castShadow = croute.receiveShadow = true; croute.frustumCulled = false
+  const PROF = 1.05 // demi-profondeur du bac (un peu en retrait du cadre, pour ne pas se confondre avec lui)
+  const tracer = (morceaux) => {
+    const pos = forme.attributes.position, uv = forme.attributes.uv; let v = 0
+    const pt = (a, z, u, w) => { pos.setXYZ(v, a.x, a.y, a.z + z); uv.setXY(v, u, w); v++ }
+    const quad = (a, b, c, e, za, zb, zc, ze, u0, u1, w0, w1) => { pt(a, za, u0, w0); pt(b, zb, u1, w0); pt(c, zc, u1, w1); pt(a, za, u0, w0); pt(c, zc, u1, w1); pt(e, ze, u0, w1) }
+    for (const m of morceaux) {
+      if (!m.length) continue
+      // On prolonge d'une demi-colonne de chaque côté, comme les anciens blocs.
+      const l = [{ ...m[0], x: m[0].x - largeur / 2 }, ...m, { ...m.at(-1), x: m.at(-1).x + largeur / 2 }]
+      const h = l.map((p) => d.versMonde(p.x, p.haut, -0.15)), b = l.map((p) => d.versMonde(p.x, p.bas, -0.15)), u = l.map((p) => p.x / 300)
+      for (let i = 0; i + 1 < l.length; i++) {
+        quad(b[i], b[i + 1], h[i + 1], h[i], PROF, PROF, PROF, PROF, u[i], u[i + 1], 0, 0.4) // face avant
+        quad(h[i], h[i + 1], h[i + 1], h[i], PROF, PROF, -PROF, -PROF, u[i], u[i + 1], 0.4, 1) // dessus
+        quad(b[i + 1], b[i], b[i], b[i + 1], PROF, PROF, -PROF, -PROF, u[i + 1], u[i], 0.4, 1) // dessous
+      }
+      const k = l.length - 1
+      quad(b[0], b[0], h[0], h[0], -PROF, PROF, PROF, -PROF, 0, 0.4, 0, 1) // bords
+      quad(b[k], b[k], h[k], h[k], PROF, -PROF, -PROF, PROF, 0, 0.4, 0, 1)
+    }
+    forme.setDrawRange(0, v); pos.needsUpdate = uv.needsUpdate = true; forme.computeVertexNormals()
+  }
   // La fourchette plantée dans la croûte
   const fourche = new THREE.Group(), metal = new THREE.MeshStandardMaterial({ color: '#B9C4C2', metalness: 0.6, roughness: 0.25 })
-  const manche = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.5, 10), metal); manche.position.y = 0.45; fourche.add(manche)
-  for (const dx of [-0.14, 0, 0.14]) { const dent = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 8), metal); dent.position.set(dx, -0.5, 0); fourche.add(dent) }
-  const pont = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.06), metal); pont.position.y = -0.27; fourche.add(pont)
+  // Elle penche vers nous : le manche sort de la croûte, les dents restent dedans.
+  const manche = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 1.6, 10), metal); manche.position.y = 0.5; fourche.add(manche)
+  for (const dx of [-0.15, 0, 0.15]) { const dent = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.55, 8), metal); dent.position.set(dx, -0.5, 0); fourche.add(dent) }
+  const pont = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.08), metal); pont.position.y = -0.26; fourche.add(pont)
+  fourche.traverse((m) => { if (m.isMesh) m.castShadow = true }); fourche.scale.setScalar(1.3)
   d.ajouter(fourche)
+  // La bonde, au fond du bac : une grille ronde contre la paroi du fond, en bas.
+  const fonte = new THREE.MeshStandardMaterial({ color: '#5E6B66', metalness: 0.4, roughness: 0.5 })
+  const bonde = new THREE.Group(); bonde.position.copy(d.versMonde(BONDE[0], BONDE[1] - 55, -1.2))
+  bonde.add(new THREE.Mesh(new THREE.CircleGeometry(0.42, 28), new THREE.MeshStandardMaterial({ color: '#0E1A18', roughness: 1 })))
+  const anneau = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.07, 8, 28), fonte); bonde.add(anneau)
+  for (const a of [0, Math.PI / 2]) { const barre = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.07, 0.06), fonte); barre.rotation.z = a; barre.position.z = 0.03; bonde.add(barre) }
+  const chaine = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.025, 6, 12), fonte); chaine.position.set(0.5, 0.35, 0.05); bonde.add(chaine)
+  bonde.traverse((m) => { if (m.isMesh) m.receiveShadow = true }); d.ajouter(bonde)
+  // La trappe de visite : une plaque boulonnée sur le dessus du cadre.
+  const trappe = new THREE.Group(); trappe.position.set((1030 - 960) / 100, (540 - 408) / 100, 1.08)
+  const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.46, 0.08), new THREE.MeshStandardMaterial({ color: '#6F7C74', metalness: 0.3, roughness: 0.55 })); trappe.add(plaque)
+  for (const x of [-1.32, 1.32]) for (const y of [-0.14, 0.14]) { const boulon = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 8), fonte); boulon.rotation.x = Math.PI / 2; boulon.position.set(x, y, 0.06); trappe.add(boulon) }
+  const poignee = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.035, 6, 14, Math.PI), fonte); poignee.position.set(0, -0.02, 0.06); trappe.add(poignee)
+  trappe.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true }); d.ajouter(trappe)
   const tourne = new THREE.Quaternion(), axe = new THREE.Vector3(0, 0, 1)
   const roue = (o, a) => o.quaternion.copy(o.userData.q ??= o.quaternion.clone()).premultiply(tourne.setFromAxisAngle(axe, a))
 
@@ -73,18 +117,14 @@ export async function graisse(finir) {
       if (e < 6) { if (morceaux.at(-1).length) morceaux.push([]); return }
       morceaux.at(-1).push({ x: BAC.x + (i + 0.5) * largeur, haut: CROUTE.haut + Math.sin(i * 3.1) * 5 + k.f * 10 + Math.sin(t * 2 + i) * k.f * 5, bas: CROUTE.haut + e + Math.sin(i * 2.3) * 7, i })
     })
-    blocs.forEach((m) => { m.visible = false })
-    for (const m of morceaux) for (const p of m) {
-      const bloc = blocs[p.i]
-      bloc.visible = true; bloc.scale.y = (p.bas - p.haut) * 0.01
-      bloc.position.copy(d.versMonde(p.x, (p.haut + p.bas) / 2, -0.15))
-    }
+    tracer(morceaux)
     graisseMat.color.setRGB((blanc + 16) / 255, (blanc - 8) / 255, (150 + jeu.dur * 60) / 255).convertSRGBToLinear()
     // La fourchette tombe au fond quand la graisse qui la tenait a fondu.
     const fi = Math.floor((fourchette.x - BAC.x) / largeur)
     if (!fourchette.tombe && cols[fi]?.f > 0.6) fourchette.tombe = true
     if (fourchette.tombe && fourchette.y < BAC.y + BAC.h - 40) { fourchette.vy += 500 * dt; fourchette.y = Math.min(BAC.y + BAC.h - 40, fourchette.y + fourchette.vy * dt); fourchette.rot += 2.6 * dt }
-    fourche.position.copy(d.versMonde(fourchette.x, fourchette.y, -0.2)); fourche.rotation.z = -fourchette.rot
+    fourche.position.copy(d.versMonde(fourchette.x, fourchette.y, fourchette.tombe ? 0.2 : 0.95)); fourche.rotation.z = -fourchette.rot
+    fourche.rotation.x += ((fourchette.tombe ? 0 : 0.35) - fourche.rotation.x) * 0.1
     // Les volants des vannes tournent quand l'eau coule.
     if (jeu.robinet) { const v = n['vanne_' + jeu.robinet]; v.userData.a = (v.userData.a || 0) - dt * 4; roue(v, v.userData.a) }
     if (jeu.robinet) {

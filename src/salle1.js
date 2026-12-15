@@ -82,7 +82,7 @@ export async function salle1(finir) {
 
   // --- Petits gags : une seule fois chacun ---
   const gag = (id, nom, r, lignes, effet) => {
-    const z = zone(touches, id, nom, r, () => { effet(); parler(...lignes); z.hidden = true })
+    const z = zone(touches, id, nom, r, () => { marquer('?' + id); effet(); parler(...lignes); z.hidden = true })
   }
   gag('ruine', 'Une ruine antique', [100, 510, 350, 330], [[P, 'Un passage secret ?'], [H, "Du plâtre. Fabriqué près d'un parking. Comme nous tous."]], () => b.eclater(280, 640, 9))
   gag('plante', 'Une plante', [1640, 150, 240, 560], [[P, 'Elle a un goût de bouchon.'], [H, "Elle est en plastique. C'est la plus ancienne ici. On la respecte."]], () => { sons.papier(); b.eclater(1740, 420, 7) })

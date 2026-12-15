@@ -5,7 +5,7 @@ import { charger, creerHeros, creerHomard, creerChef, indices, piste, HOMARD as 
 import { bulles } from './eau.js'
 import { particules } from './liquide.js'
 import { chaqueImage, anime, pause, entree } from './temps.js'
-import { etat, sauver } from './etat.js'
+import { etat, sauver, marquer } from './etat.js'
 import { sons } from './son.js'
 import { parler, bruitage } from './parole.js'
 import { zoomer } from './zoom.js'
@@ -76,7 +76,7 @@ export async function salle3(finir) {
   zone(touches, 't7', 'Le ticket à la pince rouge', [1260, 300, 120, 200], () => parler(jeu.fini ? [P, 'Tout noir. Comme l\'avenir de la table 7.'] : [P, '« Table 7, un plat du jour ». Tant qu\'il peut lire ça, il reste planté là.']))
   const zChef = zone(touches, 'chef', 'Le chef', [1520, 250, 230, 440], () => parler([C, 'Sept... sept... le plat du jour pour la sept.'], [P, 'Il relit le même ticket depuis cinq minutes.']))
   zone(touches, 'homard', 'Le homard, dans l\'évier', [1540, 775, 320, 125], () => aider())
-  const gag = (id, nom, r, lignes) => { const z = zone(touches, id, nom, r, () => { sons.papier(); z.hidden = true; parler(...lignes) }) }
+  const gag = (id, nom, r, lignes) => { const z = zone(touches, id, nom, r, () => { marquer('?' + id); sons.papier(); z.hidden = true; parler(...lignes) }) }
   gag('citron', 'Un demi-citron', [555, 575, 100, 80], [[P, "Je n'aime pas la façon dont il me regarde."]])
   gag('gants', 'Des maniques', [1495, 325, 70, 150], [[P, 'Des mains de rechange. Pour des gens qui en ont déjà deux.']])
   // Faire du bruit ? Le chef se retourne, puis revient à son ticket : ce n'est pas lui qu'il faut distraire.

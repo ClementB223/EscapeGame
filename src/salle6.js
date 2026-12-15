@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { plan, zone, ancres } from './scene.js'
 import { diorama } from './trois.js'
+import { decor6, REGLAGES } from './decor6.js'
 import { charger, creerHeros, indices, tirer, piste, HOMARD as H, VOUS as P, CREVETTE as K } from './monde.js'
 import { bulles } from './eau.js'
 import { chaqueImage, pause, anime, rebond } from './temps.js'
@@ -22,11 +23,9 @@ const INDICES = [
 ]
 export async function salle6(finir, perdre) {
   const { m } = await charger(6)
-  // --- Décor : la vanne modélisée dans Blender (outils/blender/salle6.py) devant le mur peint ---
-  const d = await diorama(6, {
-    camera: { position: [-3, 1.2, 14.5], cible: [0.3, -0.4, -1.2], fov: 46 },
-    fond: { z: -2.4, k: 1, x: 0, y: 0 }, piece: {}
-  })
+  // --- Décor : le dessin 2D de la vanne, en volume, au cadrage de l'aquarium (decor6.js) ---
+  const d = await diorama(6, REGLAGES)
+  await decor6(d, FILTRE)
   const n = d.n
   const pos = { grille: 0, temp: 0, sens: 0 }, calques = {}, saut = {}
   // Les symboles des roues, posés dans les hublots ; un seul visible par roue.

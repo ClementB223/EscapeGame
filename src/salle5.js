@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { plan, zone } from './scene.js'
 import { diorama } from './trois.js'
+import { decor5, REGLAGES } from './decor5.js'
 import { charger, creerHeros, indices, HOMARD as H, VOUS as P } from './monde.js'
 import { chaqueImage, anime, pause, entree } from './temps.js'
 import { sons } from './son.js'
@@ -19,11 +20,9 @@ const INDICES = [
 ]
 export async function salle5(finir) {
   await charger(5)
-  // --- Décor : les trois conduits modélisés dans Blender (outils/blender/salle5.py), dans le noir ---
-  const d = await diorama(5, {
-    camera: { position: [-2.6, 1.3, 14], cible: [0.6, 0, -1], fov: 46 },
-    fond: { z: -2.4, k: 1, x: 0, y: 0 }, piece: {}
-  })
+  // --- Décor : le dessin 2D des conduits, en volume, au cadrage de l'aquarium (decor5.js) ---
+  const d = await diorama(5, REGLAGES)
+  await decor5(d)
   const { hemi, lampe, chaude } = d.lumieres
   lampe.intensity = 0; chaude.intensity = 0
   const heros = creerHeros(3, 8, [330, 380, 620, 720], [X0, Y0])

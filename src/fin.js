@@ -3,6 +3,7 @@ import { charger, creerHeros, creerHomard, HOMARD as H, VOUS as P } from './mond
 import { bulles } from './eau.js'
 import { anime, pause, sortie, chaqueImage } from './temps.js'
 import { diorama } from './trois.js'
+import { decorfin, REGLAGES } from './decorfin.js'
 import { sons } from './son.js'
 import { parler, bruitage } from './parole.js'
 import { remettreAZero, etat } from './etat.js'
@@ -11,12 +12,9 @@ const $ = (s) => document.querySelector(s)
 
 export async function mer() {
   const { poser } = await charger('fin')
-  // --- Décor : le fond marin modélisé dans Blender (outils/blender/sallefin.py), la côte peinte au loin ---
-  const d = await diorama('fin', {
-    camera: { position: [2.5, 2.6, 16], cible: [0, -0.6, -3], fov: 46 },
-    fond: { src: '/img/sfin/mer.webp', z: -14, k: 2.1, x: -2, y: 1.5 }
-  })
-  d.lumieres.chaude.position.set(-6, 6, -10); d.lumieres.lampe.color.set('#CFE2F0') // la lune
+  // --- Décor : le dessin 2D de la mer, en volume, au cadrage de l'aquarium (decorfin.js) ---
+  const d = await diorama('fin', REGLAGES)
+  await decorfin(d)
   const algues = Object.entries(d.n).filter(([nom]) => nom.startsWith('algue')).map(([, o]) => o)
   chaqueImage((t) => algues.forEach((a, i) => { a.rotation.z = a.userData.base.rotation.z + Math.sin(t * 1.1 + i) * 0.05 }))
   const b = bulles(3, { x: 0, y: 0, haut: 440, plafond: 440 }, 24); b.debit = 0
@@ -26,6 +24,21 @@ export async function mer() {
   Object.assign(heros, { fixe: true, sens: 1 })
   const ardoise = poser('ardoise', 0, 8); ardoise.style.opacity = 0
   ardoise.insertAdjacentHTML('beforeend', '<div class="finale"><i>Plat du jour</i><b>Table 7</b><em>Homard grillé</em></div>')
+  // Travelling final : les deux évadés nagent vers le large, la caméra les suit en plongeant vers le phare.
+  async function travelling() {
+    const cam = d.camera, p0 = cam.position.clone(), c0 = cam.cible.clone()
+    const hx = heros.x, hy = heros.y, mx = homard.x, mp = homard.pied
+    heros.fixe = true; heros.sens = 1; homard.libre = true; b.debit = 2
+    sons.plouf(); bruitage('[ils nagent vers le large]')
+    await anime(4.5, (k) => {
+      heros.x = hx + 2000 * k; heros.y = hy - 260 * k + Math.sin(k * 14) * 18; heros.rot = -6 + Math.sin(k * 14) * 6
+      homard.x = mx + 2200 * k - 120 * Math.max(0, 0.3 - k); homard.pied = mp - 200 * k
+      cam.position.set(p0.x + 2.4 * k, p0.y - 0.3 * k, p0.z - 6 * k)
+      cam.cible.set(c0.x + 2.8 * k, c0.y + 0.5 * k, c0.z)
+      if (k > 0.55) b.eclater(300 + 1500 * k, 300 + Math.random() * 500, 1)
+    }, (t) => t * t * (3 - 2 * t))
+    b.debit = 0
+  }
   return {
     aider: () => parler([H, "Tu n'as plus besoin de moi. C'est vexant."]),
     async debut() {
@@ -46,19 +59,33 @@ export async function mer() {
       await parler([P, "C'était vous, le plat du jour."], [H, "Huit ans que j'attends quelqu'un d'assez petit pour ouvrir le chemin, et d'assez inquiet pour ne pas poser de questions."], [H, 'Merci, gamin. Viens. Je connais un coin sans restaurant.'])
       await anime(0.4, (k) => { ardoise.style.opacity = 1 - k })
       for (const [nom, ancre] of cachees) ancres.set(nom, ancre)
+      await travelling()
       generique()
     }
   }
 }
+// Le générique : un ticket de caisse, avec ce que la partie a coûté.
+const CURIOSITES = 17 // les « pistes » et petits gags des salles (marquer('?' + id))
 function generique() {
+  const s = Math.round(15 * 60 - etat.temps), indices = Object.values(etat.indices).reduce((a, n) => a + n, 0)
+  const curieux = etat.vus.filter((v) => v.startsWith('?')).length
+  const lignes = [
+    ['Évasion, 8 salles', `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`],
+    ['Conseils du homard', indices ? `${indices} × 0,00 €` : 'aucun'],
+    ['Curiosités goûtées', `${Math.min(curieux, CURIOSITES)} / ${CURIOSITES}`],
+    ['Homard grillé', 'annulé'],
+    ['Pourboire', 'une pince']
+  ]
+  $('#recu-lignes').replaceChildren(...lignes.map(([a, b]) => {
+    const div = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd')
+    dt.textContent = a; dd.textContent = b; div.append(dt, dd); return div
+  }))
   $('#equipe').innerHTML = ''
   for (const [role, noms] of Object.entries(EQUIPE)) {
     if (!noms.length) continue
     const p = document.createElement('p'), q = document.createElement('b')
     q.textContent = role + ' : '; p.append(q, noms.join(', ')); $('#equipe').append(p)
   }
-  const s = Math.round(15 * 60 - etat.temps)
-  $('#fin-temps').textContent = `Évadé en ${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s.`
   $('#generique').hidden = false; $('#outils').hidden = true; $('#chrono').hidden = true
   $('#rejouer').onclick = () => { remettreAZero(); location.reload() }
   $('#rejouer').focus()

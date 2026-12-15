@@ -4,7 +4,7 @@ import { pantin } from './pantin.js'
 import { rendu3d } from './trois.js'
 import { chaqueImage } from './temps.js'
 import { parleEnCours } from './parole.js'
-import { etat, sauver } from './etat.js'
+import { etat, sauver, marquer } from './etat.js'
 import { parler } from './parole.js'
 export const HOMARD = 'Le homard', VOUS = 'Vous', CHEF = 'Le chef', CREVETTE = 'La crevette'
 export const voir = (el, oui) => { el.style.visibility = oui ? 'visible' : 'hidden' }
@@ -14,7 +14,7 @@ export const touche = (e) => e.key === ' ' || e.key === 'Enter'
 // ensuite, le poisson s'en souvient en une phrase.
 export function piste(parent, id, nom, rect, essai, rappel) {
   let n = 0
-  return zone(parent, id, nom, rect, () => { if (n++ === 0) essai(); else parler(rappel) })
+  return zone(parent, id, nom, rect, () => { marquer('?' + id); if (n++ === 0) essai(); else parler(rappel) })
 }
 
 let persos

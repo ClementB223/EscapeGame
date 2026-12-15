@@ -41,7 +41,8 @@ function appliquer() {
   document.body.classList.toggle('calme', r.calme)
   document.body.classList.toggle('reperes', r.reperes)
   $('#b-son').setAttribute('aria-pressed', r.son)
-  $('#b-son').textContent = r.son ? 'Couper le son' : 'Remettre le son'
+  const nom = r.son ? 'Couper le son' : 'Remettre le son'
+  $('#b-son').setAttribute('aria-label', nom); $('#b-son').title = nom
   couper(!r.son); sauver()
 }
 for (const k of ['simple', 'calme', 'reperes']) {

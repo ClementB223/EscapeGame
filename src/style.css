@@ -80,6 +80,9 @@ body:not(.titre) #accueil { translate:0 -100%; opacity:0 }
 #outils button { min-height:44px; padding:.25em .8em; background:var(--noir); font:400 1.15em/1.2 var(--titre); clip-path:polygon(0 4%,98% 0,100% 96%,2% 100%) }
 #outils button:first-child { background:var(--saumon); color:var(--noir) }
 #outils button:hover { background:var(--blanc); color:var(--noir) }
+#outils .icone { width:48px; padding:0; display:grid; place-items:center }
+#outils .icone svg { width:30px; height:30px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
+#b-son[aria-pressed='true'] .muet, #b-son[aria-pressed='false'] .ondes { display:none }
 #parole { position:fixed; z-index:6; left:50%; bottom:calc(var(--bas) + 2.6vh); translate:-50% 0; width:min(46em,92vw); display:grid; grid-template-columns:1fr auto; gap:.1em 1.4em; align-items:end; padding:.9em 1.2em 1em 1.5em; background:var(--blanc); color:var(--noir); clip-path:polygon(0 4%,99% 0,100% 95%,1% 100%) }
 #parole.entre { animation:glisse .3s steps(4) }
 @keyframes glisse { from { transform:translateY(60%) rotate(-2deg); opacity:0 } }
@@ -147,9 +150,25 @@ body::after { content:''; position:fixed; inset:-10% -20%; z-index:5; pointer-ev
 .souvenir:hover { outline:5px solid var(--blanc) }
 
 /* Générique */
-#generique { position:fixed; z-index:7; left:50%; top:50%; translate:-50% -50%; min-width:min(24em,90vw); padding:2em 2.4em 2.4em; text-align:center; background:var(--blanc); color:var(--noir); rotate:-1.5deg; clip-path:polygon(0 2%,99% 0,100% 97%,1% 100%) }
-#generique h2 { font:900 6em/.9 var(--titre); color:var(--brique) }
-#equipe { margin:1em 0 }
+/* Le générique est un ticket de caisse : il sort de la machine, déchiré en haut et en bas. */
+#generique { position:fixed; z-index:7; left:50%; top:50%; translate:-50% -50%; width:min(22em,92vw); max-height:94vh; overflow:auto; padding:2.2em 2em 2.6em; text-align:center; background:var(--blanc); color:var(--noir); rotate:-1.5deg; font-family:'Courier New',monospace; animation:recu 1.6s steps(12) both;
+  clip-path:polygon(0 2%,5% 0,10% 2%,15% 0,20% 2%,25% 0,30% 2%,35% 0,40% 2%,45% 0,50% 2%,55% 0,60% 2%,65% 0,70% 2%,75% 0,80% 2%,85% 0,90% 2%,95% 0,100% 2%,100% 98%,95% 100%,90% 98%,85% 100%,80% 98%,75% 100%,70% 98%,65% 100%,60% 98%,55% 100%,50% 98%,45% 100%,40% 98%,35% 100%,30% 98%,25% 100%,20% 98%,15% 100%,10% 98%,5% 100%,0 98%) }
+@keyframes recu { from { max-height:0; padding-block:0 } }
+#generique h2 { font:900 5em/.9 var(--titre); color:var(--brique); margin:.15em 0 }
+.recu-tete { font-size:.8em; text-transform:uppercase; letter-spacing:.08em }
+.recu-sous, .recu-note, .recu-merci { font-size:.85em }
+#recu-lignes { margin:1em 0 .6em; padding:.6em 0; border-block:2px dashed var(--noir); text-align:left }
+#recu-lignes div { display:flex; gap:.5em; align-items:baseline }
+#recu-lignes dt::after { content:''; flex:1 }
+#recu-lignes dt { flex:1; display:flex; gap:.3em }
+#recu-lignes dt::after { border-bottom:2px dotted currentColor; translate:0 -.3em }
+#recu-lignes dd { margin:0; font-weight:700; white-space:nowrap }
+.recu-total { display:flex; justify-content:space-between; font:900 1.3em/1.2 var(--titre); text-transform:uppercase; margin-bottom:.6em }
+.recu-total b { color:var(--brique) }
+#equipe { margin:1em 0; padding-top:.6em; border-top:2px dashed var(--noir); font-size:.9em }
+#equipe:empty { display:none }
+.recu-merci { margin-top:.8em; font-weight:700 }
+@media (prefers-reduced-motion:reduce) { #generique { animation:none } }
 #z-plaque::after { bottom:auto; top:100%; translate:-50% 14px }
 
 /* Dans l'évier, le robinet est en haut à gauche : les outils passent à droite. */

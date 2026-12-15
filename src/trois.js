@@ -85,6 +85,9 @@ export async function diorama(n, reglages = {}) {
   scene.style.overflow = 'visible'
   addEventListener('resize', recadrer); recadrer()
   camera.position.copy(CAMERA.position)
+  // À l'accueil, la caméra flotte en retrait devant l'aquarium ; au lancement, elle glisse jusqu'au cadrage du jeu.
+  const accueil = () => document.body.classList.contains('titre')
+  if (accueil()) camera.position.z += 3.5
 
   // Lumière : le ciel d'eau, et la lampe du restaurant qui tombe à travers la surface.
   const hemi = new THREE.HemisphereLight(0xd8eeee, new THREE.Color(couleur('fonce')), 1.6)
@@ -159,10 +162,13 @@ export async function diorama(n, reglages = {}) {
   let enCours = true, tour = 0
   const rendre = () => {
     if (!enCours) return
-    const k = etat.reglages.calme ? 0 : 1
-    const bx = CAMERA.position.x + ((ecran.x - 960) / 960) * R.bouge[0] * k, by = CAMERA.position.y - ((ecran.y - 540) / 540) * R.bouge[1] * k
-    camera.position.x += (bx - camera.position.x) * 0.05
-    camera.position.y += (by - camera.position.y) * 0.05
+    const k = etat.reglages.calme ? 0 : 1, t = performance.now() / 1000, titre = accueil()
+    let bx = CAMERA.position.x + ((ecran.x - 960) / 960) * R.bouge[0] * k, by = CAMERA.position.y - ((ecran.y - 540) / 540) * R.bouge[1] * k, bz = CAMERA.position.z
+    if (titre) { bx += Math.sin(t * 0.13) * 2.2 * k; by += Math.sin(t * 0.21) * 0.5 * k; bz += 3.5 }
+    const v = titre ? 0.02 : 0.05
+    camera.position.x += (bx - camera.position.x) * v
+    camera.position.y += (by - camera.position.y) * v
+    camera.position.z += (bz - camera.position.z) * (titre ? 0.05 : 0.035)
     camera.lookAt(CAMERA.cible)
     if (++tour % 3 === 0) placerZones() // écrire le style des zones à chaque image force la page à tout recalculer
     renderer.render(monde, camera)
@@ -172,6 +178,7 @@ export async function diorama(n, reglages = {}) {
   requestAnimationFrame(rendre)
 
   actif = {
+    camera: CAMERA, // position et cible visées : la caméra les rejoint en douceur (travelling de fin)
     n: n3d, // les objets de la salle, par nom (tuyau, trappe, loquet…)
     // Une toile 2D plein cadre (bulles, texte), posée dans le plan du calque z.
     // Fluidité : la toile est recopiée en demi-taille, et seulement quand on y a dessiné.
