@@ -321,6 +321,7 @@ function pantin3d(monde, donnees, nom, z, echelle = 1) {
     const gonfle = bombe && Math.min(p.w, p.h) > 24 && !/antenne|paupiere|bouche/.test(p.nom)
     const geo = gonfle ? new THREE.PlaneGeometry(p.w, p.h, Math.ceil(p.w / 4), Math.ceil(p.h / 4)) : new THREE.PlaneGeometry(p.w, p.h)
     const m = new THREE.Mesh(geo, bombe ? matierePerso(map) : papier(map))
+    if (bombe) m.renderOrder = 5.5 // après le volume d'eau : l'eau ne ternit pas les personnages
     if (gonfle) map.userData.prete.then((img) => gonfler(geo, img, p.w, p.h, { rayon: bombe * 1.5, haut: bombe }))
     m.position.set(p.w / 2 - p.pivot[0], -(p.h / 2 - p.pivot[1]), 0)
     ombreDecoupee(m, map)

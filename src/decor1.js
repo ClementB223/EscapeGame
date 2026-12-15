@@ -22,7 +22,7 @@ const h = (a = 0, b = 1) => { graine = (graine * 16807) % 2147483647; return a +
 const X = (px, z = 0) => (px - 960) / 100 * face(z), Y = (py, z = 0) => (540 - py) / 100 * face(z)
 
 // Le grain du papier : des fibres et des taches, presque blanches, multipliées par la couleur.
-function grain() {
+export function grain() {
   const c = document.createElement('canvas'); c.width = c.height = 256
   const g = c.getContext('2d'); g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, 256, 256)
   for (let i = 0; i < 2600; i++) { g.fillStyle = h() < 0.5 ? `rgba(0,0,0,${h(0.02, 0.1)})` : `rgba(255,255,255,${h(0.05, 0.3)})`; g.fillRect(h(0, 256), h(0, 256), h(1, 22), h(0.6, 1.8)) }
