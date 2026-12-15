@@ -1,5 +1,6 @@
 import { plan, zone } from './scene.js'
 import { diorama } from './trois.js'
+import { decor4, REGLAGES } from './decor4.js'
 import { charger, creerHeros, creerHomard, indices, tirer, touche, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
 import { particules } from './liquide.js'
@@ -17,18 +18,15 @@ const INDICES = [
 export async function salle4(finir) {
   await charger(4)
 
-  // --- Décor : l'évier modélisé dans Blender (outils/blender/salle4.py) devant le placard peint ---
-  const d = await diorama(4, {
-    camera: { position: [3.4, 2.4, 15.5], cible: [0.2, 0.3, -1], fov: 46 },
-    fond: { z: -2.4, k: 1, x: 0, y: 0 }, piece: {}
-  })
+  // --- Décor : le dessin 2D de l'évier, en volume, au cadrage de l'aquarium (decor4.js) ---
+  const d = await diorama(4, REGLAGES)
+  await decor4(d)
   const n = d.n
   // Le chemin du siphon : un tracé SVG caché, qui sert à placer le tuyau 3D, l'eau dedans, et le poisson.
   const pEau = plan('conduite', 0, 1); pEau.style.visibility = 'hidden'
   pEau.innerHTML = '<svg viewBox="0 0 1920 1080" aria-hidden="true"><path d="M800 620V840A60 60 0 0 0 860 900H1270A60 60 0 0 0 1330 840V490A60 60 0 0 1 1390 430H1450A60 60 0 0 1 1510 490V1090"/></svg>'
   const chemin = pEau.querySelector('path'), long = chemin.getTotalLength()
   const points = Array.from({ length: 90 }, (_, i) => { const q = chemin.getPointAtLength(long * i / 89); return [q.x, q.y] })
-  d.tube(points, 0.34, 0, '#9FB8BC', { opacite: 0.28 }) // le tuyau, translucide
   const flot = d.tube(points, 0.27, 0, '#2E6874'); flot.remplir(0) // l'eau qui y avance
   const niveau = [362, 505, 876, 114]
   const homard = creerHomard(3, 12, 1080, 622, 0.4)

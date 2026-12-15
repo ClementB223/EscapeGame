@@ -1,5 +1,6 @@
 import { plan, zone, souris } from './scene.js'
 import { diorama } from './trois.js'
+import { decor3, REGLAGES } from './decor3.js'
 import { charger, creerHeros, creerHomard, creerChef, indices, piste, HOMARD as H, VOUS as P, CHEF as C } from './monde.js'
 import { bulles } from './eau.js'
 import { particules } from './liquide.js'
@@ -19,13 +20,9 @@ const INDICES = [
 export async function salle3(finir) {
   const { m } = await charger(3)
 
-  // --- Décor : la cuisine modélisée dans Blender (outils/blender/salle3.py) devant le mur peint ---
-  const d = await diorama(3, {
-    camera: { position: [3.8, 1.4, 13], cible: [0.2, -0.6, -1.2], fov: 44 },
-    fond: { z: -2.4, k: 1, x: 0, y: 0 }, piece: {},
-    calques: { 1: -2.35, 3: -1.1, 4: -1.95, 5: -1.4, 6: -0.42, 7: -0.3, 12: -1.0, 13: -1.0 }
-  })
-  d.lumieres.chaude.position.set(6.5, 0, -1.5) // la porte du fond, rouge
+  // --- Décor : le dessin 2D de la cuisine, en volume, au cadrage de l'aquarium (decor3.js) ---
+  const d = await diorama(3, REGLAGES)
+  await decor3(d)
   const carte = (nom, prof) => d.image(`/img/s3/${nom}.webp`, m[nom], prof)
   await carte('note', -2.35); await carte('gants', -2.35)
   // Les tickets : papier découpé, avec leur texte écrit dessus, pendus à la barre par le haut.
@@ -96,7 +93,7 @@ export async function salle3(finir) {
   ), [P, 'Le four. Non. Vraiment non.'])
   const zPlaque = zone(touches, 'plaque', 'La plaque brûlante. Flèches gauche et droite pour viser, Entrée pour cracher', [770, 520, 700, 215], (e) => { if (e.detail) viser(); cracher() })
   zPlaque.dataset.nom = 'La plaque brûlante'
-  for (const [id, z] of [['note', -2.35], ['noir', -1.95], ['t7', -1.95], ['chef', -1.4], ['homard', -0.42], ['citron', -0.3], ['gants', -2.35], ['poeles', -2.2], ['four', -0.2], ['plaque', -1.0]]) enProf(id, z)
+  for (const [id, z] of [['note', -2.35], ['noir', -1.95], ['t7', -1.95], ['chef', -1.4], ['homard', -0.8], ['citron', -0.3], ['gants', -2.35], ['poeles', -2.2], ['four', -0.2], ['plaque', -1.0]]) enProf(id, z)
   const zRigole = zone(touches, 'rigole', 'La rigole', [690, 880, 800, 110], () => jeu.fini ? glisser() : parler([P, "Elle mène droit à l'évier. Mais le chef me verrait passer. Je suis rose, ça se remarque."]))
 
   const borner = (x) => Math.max(800, Math.min(1450, x))
