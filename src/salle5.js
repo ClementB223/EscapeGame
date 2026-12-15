@@ -1,4 +1,6 @@
-import { plan, zone, L, H as HT } from './scene.js'
+import * as THREE from 'three'
+import { plan, zone } from './scene.js'
+import { diorama } from './trois.js'
 import { charger, creerHeros, indices, HOMARD as H, VOUS as P } from './monde.js'
 import { chaqueImage, anime, pause, entree } from './temps.js'
 import { sons } from './son.js'
@@ -16,44 +18,47 @@ const INDICES = [
   [[H, 'Celui du bas, gamin. La houle vient de là.']]
 ]
 export async function salle5(finir) {
-  const { poser } = await charger(5)
-  poser('fond', 8, 0)
+  await charger(5)
+  // --- Décor : les trois conduits modélisés dans Blender (outils/blender/salle5.py), dans le noir ---
+  const d = await diorama(5, {
+    camera: { position: [-2.6, 1.3, 14], cible: [0.6, 0, -1], fov: 46 },
+    fond: { z: -2.4, k: 1, x: 0, y: 0 }, piece: {}
+  })
+  const { hemi, lampe, chaude } = d.lumieres
+  lampe.intensity = 0; chaude.intensity = 0
   const heros = creerHeros(3, 8, [330, 380, 620, 720], [X0, Y0])
-  const p = plan('noir', 8, 5), c = document.createElement('canvas')
-  c.width = L; c.height = HT; p.append(c)
-  const g = c.getContext('2d'), ondes = [], sonde = {}
-  const touches = plan('touches', 8, 20)
+  // La seule lumière : une lueur autour du poisson. Et un souffle bleuté à la bouche de chaque conduit.
+  const lueur = d.lueur('#D8EEEE', 26, 7)
+  const bouches = Object.values(CONDUITS).map((c) => { const l = d.lueur('#4B9AA9', 0, 6); l.placer(c.x + 60, c.y, -0.2); return l })
+  const ondes = [], sonde = {}
+  const touches = plan('touches', 0, 20)
   let occupe = false, parti = false, jour = 0
-  const trou = (x, y, r, a) => {
-    const d = g.createRadialGradient(x, y, r * 0.1, x, y, r)
-    d.addColorStop(0, `rgba(0,0,0,${a})`); d.addColorStop(1, 'rgba(0,0,0,0)')
-    g.fillStyle = d; g.fillRect(x - r, y - r, r * 2, r * 2)
+  const COULEURS = { houle: '#4B9AA9', retour: '#E9705C', onde: '#EADFCB' }
+  // Une onde : un, deux ou trois arcs, et une petite lumière qui voyage avec eux.
+  const dessinerOnde = (o) => {
+    const g = new THREE.Group(), coul = new THREE.Color(o.genre === 'houle' ? COULEURS.houle : o.retour ? COULEURS.retour : COULEURS.onde)
+    const n = { hache: 1, houle: 3 }[o.genre] || 2, ep = ({ sec: 16, houle: 9 }[o.genre] || 7) * 0.006
+    for (let j = 0; j < n; j++) g.add(new THREE.Mesh(new THREE.TorusGeometry((92 - j * 24) * 0.01, ep, 6, 24, 1.5), new THREE.MeshBasicMaterial({ color: coul })))
+    const l = new THREE.PointLight(coul, 8, 5, 1.6); g.add(l)
+    return d.ajouter(g)
   }
   chaqueImage((t, dt) => {
     // Avancer les ondes : du poisson vers le bout du conduit, ou l'inverse pour l'écho.
     for (let i = ondes.length - 1; i >= 0; i--) {
       const o = ondes[i]; o.t += dt
-      if (o.t >= o.duree) { ondes.splice(i, 1); o.fin(); continue }
-      const k = Math.max(0, o.t / o.duree), a = Math.hypot(o.c.x - X0, o.c.y - Y0), tot = a + o.c.bout - o.c.x, d = (o.retour ? 1 - k : k) * tot
-      if (d < a) { o.x = X0 + (o.c.x - X0) * d / a; o.y = Y0 + (o.c.y - Y0) * d / a; o.a = Math.atan2(o.c.y - Y0, o.c.x - X0) } else { o.x = o.c.x + d - a; o.y = o.c.y; o.a = 0 }
+      if (o.t >= o.duree) { ondes.splice(i, 1); o.g?.removeFromParent(); o.fin(); continue }
+      const k = Math.max(0, o.t / o.duree), a = Math.hypot(o.c.x - X0, o.c.y - Y0), tot = a + o.c.bout - o.c.x, dd = (o.retour ? 1 - k : k) * tot
+      if (dd < a) { o.x = X0 + (o.c.x - X0) * dd / a; o.y = Y0 + (o.c.y - Y0) * dd / a; o.a = Math.atan2(o.c.y - Y0, o.c.x - X0) } else { o.x = o.c.x + dd - a; o.y = o.c.y; o.a = 0 }
+      if (o.t > 0) {
+        o.g ??= dessinerOnde(o)
+        const s = o.a + (o.retour ? Math.PI : 0)
+        o.g.position.copy(d.versMonde(o.x - Math.cos(s) * 70, o.y - Math.sin(s) * 70, dd < a ? 0 : -0.8))
+        o.g.rotation.z = -s - 0.75
+      }
     }
-    g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, L, HT)
-    g.fillStyle = `rgba(6,16,20,${0.988 - jour})`; g.fillRect(0, 0, L, HT)
-    g.globalCompositeOperation = 'destination-out'
-    trou(heros.x, heros.y, 250, 0.85)
-    // Les trois bouches se devinent à peine : un courant d'air froid les fait respirer.
-    Object.values(CONDUITS).forEach((c, i) => trou(c.x, c.y, 175, (sonde[Object.keys(CONDUITS)[i]] ? 0.34 : 0.2) + 0.07 * Math.sin(t * 1.4 + i * 2.1)))
-    for (const o of ondes) if (o.t > 0) trou(o.x, o.y, 190, 0.42)
-    g.globalCompositeOperation = 'source-over'
-    for (const o of ondes) {
-      if (o.t <= 0) continue
-      const s = o.a + (o.retour ? Math.PI : 0)
-      g.strokeStyle = o.genre === 'houle' ? '#4B9AA9' : o.retour ? '#E9705C' : '#EADFCB'
-      g.lineWidth = { sec: 16, houle: 9 }[o.genre] || 7
-      g.setLineDash(o.genre === 'hache' ? [17, 17] : [])
-      for (let j = 0; j < ({ hache: 1, houle: 3 }[o.genre] || 2); j++) { g.beginPath(); g.arc(o.x - Math.cos(s) * 70, o.y - Math.sin(s) * 70, 92 - j * 24, s - 0.75, s + 0.75); g.stroke() }
-      g.setLineDash([])
-    }
+    lueur.placer(heros.x, heros.y, 1.6)
+    Object.keys(CONDUITS).forEach((id, i) => { bouches[i].intensity = (sonde[id] ? 6 : 3) + 1.6 * Math.sin(t * 1.4 + i * 2.1) })
+    hemi.intensity = 0.05 + jour * 1.4
   })
   const envoyer = (o) => new Promise((fin) => ondes.push({ t: 0, x: X0, y: Y0, a: 0, duree: 1, fin, ...o }))
 
@@ -100,7 +105,8 @@ export async function salle5(finir) {
   }
   for (const id in CONDUITS) {
     const c = CONDUITS[id]
-    zone(touches, 'c' + id, c.nom + '. Envoyer une onde', [c.x - 60, c.y - 125, 620, 250], () => sonder(id)).dataset.nom = c.nom
+    const z = zone(touches, 'c' + id, c.nom + '. Envoyer une onde', [c.x - 60, c.y - 125, 620, 250], () => sonder(id))
+    z.dataset.nom = c.nom; z.dataset.z = -0.8
   }
   return { aider: () => indices('s5', INDICES), debut: () => parler([P, 'Il fait noir. Complètement noir.'], [P, "Trois courants d'air froid. Trois conduits. Si j'envoyais une onde, pour voir ?"]) }
 }

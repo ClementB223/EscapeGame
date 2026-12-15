@@ -1,5 +1,7 @@
-import { plan, zone, image, ancres } from './scene.js'
-import { charger, creerHeros, indices, voir, tirer, piste, HOMARD as H, VOUS as P, CREVETTE as K } from './monde.js'
+import * as THREE from 'three'
+import { plan, zone, ancres } from './scene.js'
+import { diorama } from './trois.js'
+import { charger, creerHeros, indices, tirer, piste, HOMARD as H, VOUS as P, CREVETTE as K } from './monde.js'
 import { bulles } from './eau.js'
 import { chaqueImage, pause, anime, rebond } from './temps.js'
 import { sons } from './son.js'
@@ -19,37 +21,49 @@ const INDICES = [
   [[H, "Grille en losange, eau froide, marée descendante. Et baisse le levier. Vite, j'ai... froid."]]
 ]
 export async function salle6(finir, perdre) {
-  const { poser } = await charger(6)
-  poser('fond', 8, 0)
+  const { m } = await charger(6)
+  // --- Décor : la vanne modélisée dans Blender (outils/blender/salle6.py) devant le mur peint ---
+  const d = await diorama(6, {
+    camera: { position: [-3, 1.2, 14.5], cible: [0.3, -0.4, -1.2], fov: 46 },
+    fond: { z: -2.4, k: 1, x: 0, y: 0 }, piece: {}
+  })
+  const n = d.n
   const pos = { grille: 0, temp: 0, sens: 0 }, calques = {}, saut = {}
-  for (const id in ROUES) calques[id] = ROUES[id].choix.map(([f]) => poser(f, 8, 1))
-  const leviers = [poser('levier_0', 8, 2), poser('levier_1', 8, 2)]
+  // Les symboles des roues, posés dans les hublots ; un seul visible par roue.
+  for (const id in ROUES) calques[id] = await Promise.all(ROUES[id].choix.map(([f]) => d.image(`/img/s6/${f}.webp`, m[f], -1.15)))
   const b = bulles(5, { x: 0, y: 0, haut: 60 }, 14); b.debit = 0
   const heros = creerHeros(4, 14, [200, 780, 1500, 960], [300, 860], b.souffler)
   // --- La crevette, derrière les mailles du filtre ---
-  const pK = plan('crevette', 14, 3), kv = image(pK, '/img/s6/crevette.webp', [FILTRE.x - 95, FILTRE.y - 95, 190, 190])
-  const pF = plan('filtre', 14, 5)
-  const fils = []
-  for (let i = 0; i < 9; i++) { const d = -FILTRE.r + 12 + i * (FILTRE.r * 2 - 24) / 8; const h = Math.sqrt(FILTRE.r ** 2 - d ** 2); fils.push(`<path d="M${FILTRE.x + d} ${FILTRE.y - h}V${FILTRE.y + h}"/>`, `<path d="M${FILTRE.x - h} ${FILTRE.y + d}H${FILTRE.x + h}"/>`) }
-  pF.innerHTML = `<svg class="filtre" viewBox="0 0 1920 1080" aria-hidden="true"><circle cx="${FILTRE.x}" cy="${FILTRE.y}" r="${FILTRE.r + 14}" class="cadre"/><g>${fils.join('')}</g><circle cx="${FILTRE.x}" cy="${FILTRE.y}" r="${FILTRE.r}" class="bord"/></svg>`
-  const traits = [...pF.querySelectorAll('g path')]
+  const kv = await d.image('/img/s6/crevette.webp', [FILTRE.x - 95, FILTRE.y - 95, 190, 190], -0.85)
+  // Les mailles du filtre : des fils de métal, verticaux et horizontaux, qu'on ronge un par un.
+  const metal = new THREE.MeshStandardMaterial({ color: '#EADFCB', roughness: 0.35, metalness: 0.3 })
+  const traits = []
+  for (let i = 0; i < 9; i++) {
+    const dd = -FILTRE.r + 12 + i * (FILTRE.r * 2 - 24) / 8, h = Math.sqrt(FILTRE.r ** 2 - dd ** 2)
+    for (const vertical of [true, false]) {
+      const f = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, h * 0.02, 8), metal)
+      f.position.copy(d.versMonde(FILTRE.x + (vertical ? dd : 0), FILTRE.y + (vertical ? 0 : dd), vertical ? -0.5 : -0.56))
+      if (!vertical) f.rotation.z = Math.PI / 2
+      f.castShadow = true; traits.push(d.ajouter(f))
+    }
+  }
   const k = { x: FILTRE.x, y: FILTRE.y, rot: 0, libre: false, mailles: 0, aide: false, tremble: 0 }
   ancres.set(K, () => ({ x: k.x, y: k.y - (k.libre ? 90 : FILTRE.r + 20) }))
-  const touches = plan('touches', 8, 20)
-  let baisse = false, d = 0
+  const touches = plan('touches', 0, 20)
+  let baisse = false, tire = 0
   chaqueImage(() => {
     for (const id in ROUES) {
       saut[id] = (saut[id] || 0) * 0.6
-      for (const e of calques[id]) { e.style.transformOrigin = `${ROUES[id].x}px 470px`; e.style.rotate = saut[id].toFixed(1) + 'deg' }
+      for (const e of calques[id]) e.poser(ROUES[id].x, 470, saut[id])
     }
-    voir(leviers[0], !baisse); voir(leviers[1], baisse); leviers[0].firstChild.style.transform = `translateY(${d * 0.5}px)`
+    n.levier.position.y = n.levier.userData.base.position.y - (baisse ? 110 : tire * 0.5) / 100
     const t = performance.now() / 1000
     k.tremble *= 0.8
-    kv.style.transform = `translate(${k.x - FILTRE.x + (Math.random() - 0.5) * k.tremble * 14}px,${k.y - FILTRE.y + Math.sin(t * 2.2) * 6 + (k.aide ? d * 0.5 : 0)}px) rotate(${k.rot + Math.sin(t * 1.7) * 4}deg)`
+    kv.poser(k.x + (Math.random() - 0.5) * k.tremble * 14, k.y + Math.sin(t * 2.2) * 6 + (k.aide ? tire * 0.5 : 0), k.rot + Math.sin(t * 1.7) * 4)
   })
   function montrer(id) {
     const r = ROUES[id], z = document.querySelector('#z-' + id), actuel = r.choix[pos[id]][1]
-    calques[id].forEach((e, i) => voir(e, i === pos[id]))
+    calques[id].forEach((e, i) => { e.visible = i === pos[id] })
     z.dataset.nom = actuel; z.setAttribute('aria-label', `${r.nom} : ${actuel}. Changer`)
   }
   for (const id in ROUES) {
@@ -64,7 +78,7 @@ export async function salle6(finir, perdre) {
     if (!k.parle) { k.parle = true; return parler([K, 'Psst ! Toi ! Oui, le poisson.'], [K, "Je suis coincée dans ce filtre depuis mardi. Ronge les mailles, et je te donne un coup de pince."], [P, "Une crevette qui parle. J'aurai tout vu, ce soir."]) }
     k.mailles++; k.tremble = 1; sons.papier(); bruitage('[crac]'); b.eclater(FILTRE.x - 60, FILTRE.y, 5)
     heros.vx += 300
-    for (let i = 0; i < traits.length; i++) if (i % MAILLES < k.mailles) traits[i].style.visibility = 'hidden'
+    for (let i = 0; i < traits.length; i++) if (i % MAILLES < k.mailles) traits[i].visible = false
     if (k.mailles < MAILLES) return
     k.libre = true; zF.hidden = true
     sons.bouchon(); bruitage('[POP]'); b.eclater(FILTRE.x, FILTRE.y, 18)
@@ -74,28 +88,40 @@ export async function salle6(finir, perdre) {
     k.aide = true
     await anime(0.7, (q) => { k.x = FILTRE.x - 260 + (1040 - FILTRE.x + 260) * q; k.y = FILTRE.y - 40 + (760 - FILTRE.y + 40) * q })
   })
-  zF.dataset.nom = 'Le filtre'
+  zF.dataset.nom = 'Le filtre'; zF.dataset.z = -0.5
   // Un autre poisson est passé par là. Il avait tort.
-  const pG = plan('graffiti', 8, 1)
-  pG.innerHTML = '<p class="graffiti" aria-hidden="true">Gérard est passé ici<br><b>TOUT EN CHAUD !</b> trous ronds</p>'
+  await d.image(await graffiti(), [40, 890, 480, 150], -2.38)
   piste(touches, 'graffiti', 'Un graffiti sur le mur', [30, 890, 490, 140], () => parler(
     [P, "Quelqu'un a gratté le mur. « Gérard est passé ici. Tout en chaud. Trous ronds. »"],
     k.libre ? [K, "Gérard ? Un turbot. Il est remonté en cuisine mardi. On ne l'a jamais revu."] : [P, "Gérard. Qui est Gérard ? Et où est Gérard, maintenant ?"],
     [P, "La note du plombier disait autre chose. Je préfère croire le plombier."]
   ), [P, "Le graffiti de Gérard. Gérard s'est trompé, je crois."])
   const z = zone(touches, 'levier', 'Le levier. Tirer vers le bas pour ouvrir la vanne', [830, 700, 270, 330])
-  z.dataset.nom = 'Le levier'
-  tirer(z, 1, (v) => { d = k.aide ? v : Math.min(v, 22) }, ouvrir, () => parler([P, k.aide ? 'Il faut le tirer vers le bas. Quand je serai sûr.' : "Il faut le tirer vers le bas. S'il voulait bien bouger."]))
+  z.dataset.nom = 'Le levier'; z.dataset.z = -0.8
+  for (const id in ROUES) document.querySelector('#z-' + id).dataset.z = -1.15
+  document.querySelector('#z-graffiti').dataset.z = -2.38
+  tirer(z, 1, (v) => { tire = k.aide ? v : Math.min(v, 22) }, ouvrir, () => parler([P, k.aide ? 'Il faut le tirer vers le bas. Quand je serai sûr.' : "Il faut le tirer vers le bas. S'il voulait bien bouger."]))
   async function ouvrir() {
     if (baisse) return
     if (!k.aide) {
-      d = 0; sons.cran(); bruitage('[le levier ne bouge pas]')
+      tire = 0; sons.cran(); bruitage('[le levier ne bouge pas]')
       return parler(k.libre ? [K, "Attends-moi ! À deux, ça ira."] : [P, "Trop dur. Il me faudrait une pince de plus."])
     }
-    baisse = true; d = 0; sons.cran(); sons.grosseBulle(); bruitage('[la vanne tourne]'); b.eclater(960, 700, 26)
+    baisse = true; tire = 0; sons.cran(); sons.grosseBulle(); bruitage('[la vanne tourne]'); b.eclater(960, 700, 26)
     await pause(1.2)
     if (Object.keys(ROUES).every((id) => pos[id] === ROUES[id].bon)) return finir()
     await perdre(); baisse = false
   }
   return { aider: () => k.aide ? indices('s6', INDICES) : parler(SEUL), debut: () => parler([P, 'La dernière vanne. Trois roues, et pas une étiquette.'], [P, 'Un mauvais réglage, et je remonte en cuisine.'], [P, "J'ai déjà vu ces signes quelque part. Dans les salles d'avant."], [K, 'Psst...']) }
+}
+
+// « Gérard est passé ici » : gratté sur le mur, comme .graffiti dans style.css.
+async function graffiti() {
+  await document.fonts.load('34px "Caveat Brush"')
+  const c = document.createElement('canvas'); c.width = 960; c.height = 300
+  const g = c.getContext('2d'); g.scale(2, 2); g.translate(240, 75); g.rotate(-4 * Math.PI / 180)
+  g.textAlign = 'center'; g.font = '34px "Caveat Brush"'; g.fillStyle = '#EADFCBaa'; g.fillText('Gérard est passé ici', 0, -12)
+  g.font = '30px "Caveat Brush"'; g.fillStyle = '#E9705Ccc'; g.fillText('TOUT EN CHAUD !', -50, 26)
+  g.font = '34px "Caveat Brush"'; g.fillStyle = '#EADFCBaa'; g.fillText('trous ronds', 110, 26)
+  return c
 }

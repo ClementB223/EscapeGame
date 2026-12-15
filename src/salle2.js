@@ -1,12 +1,14 @@
-import { zone, souris, plan, image } from './scene.js'
-import { charger, creerHeros, creerHomard, indices, voir, piste, HOMARD as H, VOUS as P } from './monde.js'
+import * as THREE from 'three'
+import { zone, souris, plan } from './scene.js'
+import { charger, creerHeros, creerHomard, indices, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
-import { eau, particules } from './liquide.js'
+import { particules } from './liquide.js'
 import { chaqueImage, anime, pause, entree, rebond } from './temps.js'
 import { etat, sauver } from './etat.js'
 import { sons } from './son.js'
 import { parler, bruitage, suite } from './parole.js'
 import { zoomer } from './zoom.js'
+import { diorama, profondeur } from './trois.js'
 
 // L'épuisette : boîte de l'image, et centre du cercle (en coordonnées de scène, position de départ).
 const NET = { boite: [0, 0, 760, 498], cercle: [150, 300] }
@@ -16,41 +18,50 @@ const INDICES = [
   [[H, "Sous la soucoupe, agite l'eau : clique vite, plein de fois. Trois bonnes vagues et le sel tombe. Et si l'épuisette passe, cache-toi."]]
 ]
 export async function salle2(finir) {
-  const { poser } = await charger(2)
-  poser('fond', 8, 0)
+  await charger(2) // les pantins
+
+  // --- Décor : le bac du bar modélisé dans Blender (outils/blender/salle2.py → public/3d/salle2.glb) ---
+  // Le mur du bar (étagères, horloge, aquarium du homard) reste peint, au fond.
+  const d = await diorama(2, {
+    camera: { position: [-3.2, 3.4, 15.5], cible: [0.3, -1.4, -1.5], fov: 42 },
+    fond: { z: -16, k: 1.9, x: 1.4, y: -1.5 },
+    calques: { 1: 'fond' } // le homard, dans son aquarium peint
+  })
+  const n = d.n
   creerHomard(1, 8, 215, 455, 0.36)
-  const verres = [poser('verre_doux', 18, 2), poser('verre_sale', 18, 2)]
-  poser('planche', 18, 2)
-  const soucoupes = [0, 1, 2, 3].map((i) => poser('soucoupe_' + i, 18, 3))
-  const bouchon = poser('bouchon', 18, 4)
-  poser('eponge', 18, 4); poser('parasol', 18, 4)
   const b = bulles(5, { x: 0, y: 0, haut: 640, plafond: 640 }, 18); b.debit = 0
   const heros = creerHeros(6, 18, [380, 720, 1540, 890], [1000, 800], b.souffler)
-  const o = eau(1, 18, [262, 622, 1396, 362]); o.centre = 510
+  const PH = profondeur(6) // le poisson ; les cachettes sont juste derrière (salle2.py : PF = -0.9)
+  const o = d.eau([262, 622, 1396, 362], -2.2, 1.4); o.centre = 510
   const pa = particules(8, 18)
-  // L'épuisette en deux couches : le fond (manche, arrière du cercle, filet du fond) passe derrière le poisson,
-  // l'avant (bord avant du cercle et filet) devant lui. Une fois pris, il est vraiment dans le filet.
-  const pNet = plan('epuisette', 18, 5), pAvant = plan('epuisette-avant', 18, 7)
-  const nets = [image(pNet, '/img/s2/epuisette.webp', NET.boite), image(pAvant, '/img/s2/epuisette.webp', NET.boite)]
-  nets[1].classList.add('net-avant')
-  pNet.insertAdjacentHTML('afterbegin', '<div class="ombre-net"></div>')
-  const ombre = pNet.firstChild
-  const voirNet = (oui) => nets.forEach((n) => { n.style.visibility = oui ? 'visible' : 'hidden' }); voirNet(false)
-  poser('avant', 18, 9)
-  const touches = document.createElement('div'); document.querySelector('.plan[data-nom=avant]').after(touches); touches.className = 'plan'; touches.style.zIndex = 20
+  // L'épuisette : une image plate qui plonge juste devant le poisson, et son ombre sur l'eau.
+  const net = await d.image('/img/s2/epuisette.webp', NET.boite, PH + 0.15, NET.cercle)
+  const ombre = new THREE.Mesh(new THREE.CircleGeometry(1.6, 24), new THREE.MeshBasicMaterial({ color: '#0B2229', transparent: true, opacity: 0, depthWrite: false }))
+  ombre.rotation.x = -Math.PI / 2; ombre.scale.y = 0.45; ombre.position.set(0, -0.8, -0.4); ombre.renderOrder = 7
+  net.parent.add(ombre)
+  const voirNet = (oui) => { net.visible = oui }; voirNet(false)
+  const touches = plan('touches', 0, 20)
+  const sous = (id, z) => { document.querySelector('#z-' + id).dataset.z = z }
 
   const jeu = { cache: null, peche: false, prevenu: false, sel: etat.sel, monte: etat.sel >= 3 ? 1 : 0, elan: 0, parti: false, essais: 0, occupe: false }
   o.sel = jeu.monte
   chaqueImage((t) => {
     // Le bouchon remonte avec la densité, puis danse à la surface.
-    const flotte = jeu.monte * (-265 + Math.sin(t * 1.7) * 6)
-    bouchon.firstChild.style.transform = `translate(${jeu.monte * -40 + (jeu.choc || 0)}px,${flotte}px) rotate(${jeu.monte * Math.sin(t * 1.3) * 7}deg)`
+    const flotte = jeu.monte * (-265 + Math.sin(t * 1.7) * 6), p0 = n.bouchon.userData.base.position
+    n.bouchon.position.set(p0.x + (jeu.monte * -40 + (jeu.choc || 0)) / 100, p0.y - flotte / 100, p0.z)
+    n.bouchon.rotation.z = n.bouchon.userData.base.rotation.z - jeu.monte * Math.sin(t * 1.3) * 0.12
     jeu.choc = (jeu.choc || 0) * -0.6
     jeu.elan = Math.max(0, jeu.elan - 0.05)
-    verres.forEach((v, i) => { v.firstChild.style.transform = `rotate(${o.agite * Math.sin(t * 20 + i) * 1.2}deg)` })
+    ;[n.verre_doux, n.verre_sale].forEach((v, i) => { v.rotation.z = v.userData.base.rotation.z + o.agite * Math.sin(t * 20 + i) * 0.02 })
   })
   const montrer = () => {
-    soucoupes.forEach((s, i) => voir(s, i === Math.min(3, jeu.sel)))
+    // La soucoupe glisse vers le bord à chaque vague, puis bascule son sel dans l'eau.
+    const etape = Math.min(3, jeu.sel), p0 = n.soucoupe.userData.base.position
+    n.soucoupe.position.x = p0.x + [0, 0.12, 0.4, 0.4][etape]
+    n.soucoupe.rotation.z = n.soucoupe.userData.base.rotation.z + [0, -0.08, -0.3, 0][etape]
+    n.sel_tas.position.x = n.sel_tas.userData.base.position.x + [0, 0.12, 0.45, 0][etape]
+    n.sel_tas.rotation.z = n.sel_tas.userData.base.rotation.z + [0, -0.08, -0.3, 0][etape]
+    n.sel_tas.visible = etape < 3
     const libre = jeu.monte === 1
     zSel.hidden = jeu.sel >= 3
     zBouchon.classList.toggle('sortie', libre)
@@ -58,9 +69,9 @@ export async function salle2(finir) {
     zBouchon.setAttribute('aria-label', libre ? "L'évacuation est ouverte : plonger" : "Le bouchon de l'évacuation")
   }
 
-  zone(touches, 'horloge', "L'horloge des marées", [1400, 100, 240, 240], () => zoomer('horloge'))
-  zone(touches, 'verres', 'Deux verres, deux olives', [775, 325, 380, 225], () => zoomer('verres'))
-  zone(touches, 'homard', "L'aquarium, au loin", [50, 200, 340, 280], () => aider())
+  zone(touches, 'horloge', "L'horloge des marées", [1400, 100, 240, 240], () => zoomer('horloge')).dataset.z = 'fond'
+  zone(touches, 'verres', 'Deux verres, deux olives', [775, 325, 380, 225], () => zoomer('verres')).dataset.z = -3.2
+  zone(touches, 'homard', "L'aquarium, au loin", [50, 200, 340, 280], () => aider()).dataset.z = 'fond'
   // L'éponge et le parasol : un gag la première fois, puis des cachettes quand l'épuisette passe.
   const cachette = (id, nom, r, place, lignes) => {
     let vu = false
@@ -69,26 +80,27 @@ export async function salle2(finir) {
       sons.papier(); b.eclater(place[0], place[1] - 30, 7)
       if (!vu) { vu = true; parler(...lignes) }
     })
-    z.dataset.nom = nom
+    z.dataset.nom = nom; z.dataset.z = -0.9
   }
   cachette('eponge', 'Une éponge', [700, 890, 180, 95], [790, 905], [[P, 'Bonjour. Vous habitez ici ?'], [P, "Elle ne répond pas. Elle a l'air d'avoir tout absorbé."]])
   cachette('parasol', 'Un petit parasol', [980, 830, 160, 155], [1062, 915], [[P, "Les vacances de quelqu'un ont mal tourné."], [P, "Mais il fait de l'ombre. Ça peut servir."]])
-  const plan_heros = heros.el.parentElement
   function cacher(id, [x, y]) {
     if (jeu.cache) return
-    jeu.cache = id; heros.cible = [x, y, 0]; heros.vigueur = 1; plan_heros.style.zIndex = 3
+    jeu.cache = id; heros.cible = [x, y, 0]; heros.vigueur = 1; heros.pantin.prof(-1.6)
     sons.clapot(); bruitage(id === 'eponge' ? "[il se plaque derrière l'éponge]" : '[il se glisse sous le parasol]')
   }
-  function sortir() { jeu.cache = null; heros.cible = null; heros.vigueur = 0; plan_heros.style.zIndex = 6 }
+  function sortir() { jeu.cache = null; heros.cible = null; heros.vigueur = 0; heros.pantin.prof(PH) }
 
   piste(touches, 'soucoupe', 'La soucoupe de gros sel', [380, 462, 265, 95], () => {
     heros.vy = -1500; heros.vigueur = 1; sons.clapot(); b.eclater(heros.x, 720, 8); setTimeout(() => { heros.vigueur = 0 }, 500)
     parler([P, "Si je saute assez haut, je la fais tomber moi-même !"], [P, "... Je suis un poisson. Je ne saute pas. Je flotte, avec ambition."])
   }, [P, "Trop haute pour moi. Il faut que l'eau la bouscule à ma place."])
+  sous('soucoupe', -1.6)
   piste(touches, 'bouteilles', "L'étagère à sirops", [690, 40, 640, 250], () => parler(
     [P, "Du sirop de grenadine ! Le sucre, ça alourdit l'eau aussi, non ?"],
     [H, "Si. Et il est rangé à deux mètres au-dessus de toi, derrière une vitre. Regarde ce qui est à portée de nageoire."]
   ), [P, "Le sirop est trop haut. Et je n'ai jamais aimé la grenadine."])
+  sous('bouteilles', 'fond')
   const zSel = zone(touches, 'sel', "L'eau sous la soucoupe de sel. Cliquer plusieurs fois, vite, pour faire des vagues", [360, 612, 320, 200], () => {})
   zSel.dataset.nom = "Agiter l'eau (cliquer vite)"
   const zBouchon = zone(touches, 'bouchon', 'Le bouchon', [1395, 835, 170, 150], () => {
@@ -146,7 +158,7 @@ export async function salle2(finir) {
     jeu.occupe = false
   }
   // --- L'épuisette : une ombre sur l'eau, trois secondes pour se cacher, puis elle plonge. ---
-  const poserNet = (x, y, rot = 0) => nets.forEach((net) => { net.style.transform = `translate(${x - NET.cercle[0]}px,${y - NET.cercle[1]}px) rotate(${rot}deg)`; net.style.transformOrigin = `${NET.cercle[0] - NET.boite[0]}px ${NET.cercle[1] - NET.boite[1]}px` })
+  const poserNet = (x, y, rot = 0) => net.poser(x, y, rot)
   async function epuisette() {
     jeu.peche = true
     sons.pas(); bruitage("[des pas au-dessus du bac]")
@@ -156,10 +168,10 @@ export async function salle2(finir) {
     else bruitage("[l'épuisette revient : cache-toi !]")
     // L'ombre grandit là où est le poisson, pendant qu'on a le temps de filer.
     const delai = (etat.reglages.simple ? 5 : 3) + (premier ? 1.5 : 0), vise = { x: heros.x }
-    await anime(delai, (k) => { if (!jeu.cache) vise.x = heros.x; ombre.style.left = vise.x - 160 + 'px'; ombre.style.opacity = Math.round(k * 5) / 6 + 0.1; ombre.style.scale = 0.5 + k * 0.5 }, (t) => t)
+    await anime(delai, (k) => { if (!jeu.cache) vise.x = heros.x; ombre.position.x = (vise.x - 960) / 100; ombre.material.opacity = (Math.round(k * 5) / 6 + 0.1) * 0.7; ombre.scale.set(0.5 + k * 0.5, 0.45 * (0.5 + k * 0.5), 1) }, (t) => t)
     const x = jeu.cache ? (heros.x < 900 ? 1250 : 560) : vise.x, fond = 760
     if (premier && document.querySelector('#dit').textContent.startsWith("L'épuisette")) suite()
-    voirNet(true); ombre.style.opacity = 0
+    voirNet(true); ombre.material.opacity = 0
     await anime(0.45, (k) => poserNet(x + 260 * (1 - k), -260 + (fond + 260) * k, -12 * (1 - k)), entree)
     sons.plouf(); bruitage('[SPLASH]'); pa.gerbe(x, 630, 20, 520); o.agite = 1
     if (jeu.cache) {

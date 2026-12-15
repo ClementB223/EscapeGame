@@ -15,6 +15,7 @@
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
     "@fontsource/caveat-brush": "^5.3.1",
-    "@fontsource/londrina-solid": "^5.3.1"
+    "@fontsource/londrina-solid": "^5.3.1",
+    "three": "^0.187.0"
   }
 }

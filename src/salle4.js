@@ -1,7 +1,8 @@
 import { plan, zone } from './scene.js'
-import { charger, creerHeros, creerHomard, indices, voir, tirer, touche, piste, HOMARD as H, VOUS as P } from './monde.js'
+import { diorama } from './trois.js'
+import { charger, creerHeros, creerHomard, indices, tirer, touche, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
-import { eau, particules } from './liquide.js'
+import { particules } from './liquide.js'
 import { chaqueImage, anime, pause, entree } from './temps.js'
 import { etat } from './etat.js'
 import { sons } from './son.js'
@@ -14,26 +15,30 @@ const INDICES = [
   [[H, "Ouvre le robinet jusqu'à ce que l'eau dépasse le haut de la bosse. Ensuite, tire la chaînette vers le haut."]]
 ]
 export async function salle4(finir) {
-  const { poser } = await charger(4)
-  poser('fond', 8, 0)
-  const pEau = plan('conduite', 12, 1)
-  pEau.innerHTML = '<svg viewBox="0 0 1920 1080" class="conduite" aria-hidden="true"><path class="ombre"/><path class="flot"/><path class="reflets"/></svg>'
-  const traits = [...pEau.querySelectorAll('path')]
-  traits.forEach((p) => p.setAttribute('d', 'M800 620V840A60 60 0 0 0 860 900H1270A60 60 0 0 0 1330 840V490A60 60 0 0 1 1390 430H1450A60 60 0 0 1 1510 490V1090'))
-  const long = traits[0].getTotalLength()
-  poser('tuyau', 12, 2)
+  await charger(4)
+
+  // --- Décor : l'évier modélisé dans Blender (outils/blender/salle4.py) devant le placard peint ---
+  const d = await diorama(4, {
+    camera: { position: [3.4, 2.4, 15.5], cible: [0.2, 0.3, -1], fov: 46 },
+    fond: { z: -2.4, k: 1, x: 0, y: 0 }, piece: {}
+  })
+  const n = d.n
+  // Le chemin du siphon : un tracé SVG caché, qui sert à placer le tuyau 3D, l'eau dedans, et le poisson.
+  const pEau = plan('conduite', 0, 1); pEau.style.visibility = 'hidden'
+  pEau.innerHTML = '<svg viewBox="0 0 1920 1080" aria-hidden="true"><path d="M800 620V840A60 60 0 0 0 860 900H1270A60 60 0 0 0 1330 840V490A60 60 0 0 1 1390 430H1450A60 60 0 0 1 1510 490V1090"/></svg>'
+  const chemin = pEau.querySelector('path'), long = chemin.getTotalLength()
+  const points = Array.from({ length: 90 }, (_, i) => { const q = chemin.getPointAtLength(long * i / 89); return [q.x, q.y] })
+  d.tube(points, 0.34, 0, '#9FB8BC', { opacite: 0.28 }) // le tuyau, translucide
+  const flot = d.tube(points, 0.27, 0, '#2E6874'); flot.remplir(0) // l'eau qui y avance
   const niveau = [362, 505, 876, 114]
   const homard = creerHomard(3, 12, 1080, 622, 0.4)
-  const bonde = poser('bonde', 12, 4)
   const source = { x: 0, y: 0, haut: 440, plafond: 520 }, b = bulles(5, source, 12); b.debit = 0
   const bornes = [480, 560, 900, 575]
   const heros = creerHeros(6, 12, bornes, [560, 565], b.souffler)
-  const o = eau(2, 12, niveau); o.centre = 600
+  const o = d.eau(niveau, -1.25, 1.05); o.centre = 600
   const pa = particules(8, 12)
-  poser('robinet', 12, 9)
-  const leviers = [poser('levier_0', 12, 10), poser('levier_1', 12, 10)]
-  const eponge = poser('eponge', 12, 9)
-  const touches = plan('touches', 12, 20)
+  const touches = plan('touches', 0, 20)
+
   const jeu = { ouvert: false, occupe: false, parti: false, file: 0, tire: 0, plein: false }
 
   // Longueur d'eau dans le tuyau quand elle s'arrête dans la montée, à la hauteur y.
@@ -46,14 +51,13 @@ export async function salle4(finir) {
       o.agite = Math.min(1, o.agite + 0.12)
       if (niveau[1] === TROP_PLEIN && !jeu.plein) { jeu.plein = true; bruitage('[le trop-plein glougloute]') }
     }
-    for (const i of [1]) traits[i].setAttribute('stroke-dasharray', `${jeu.file} ${long}`)
-    traits[2].setAttribute('stroke-dasharray', '40 60'); traits[2].setAttribute('stroke-dashoffset', -t * 300 % 100); traits[2].style.opacity = jeu.parti ? 0.7 : 0
-    voir(leviers[0], !jeu.ouvert); voir(leviers[1], jeu.ouvert)
-    bonde.firstChild.style.transform = `translateY(${-jeu.tire}px)`
+    flot.remplir(jeu.file / long)
+    n.levier.rotation.z += ((jeu.ouvert ? -1.4 : 0) - n.levier.rotation.z) * 0.5
+    n.bonde.position.y = n.bonde.userData.base.position.y + jeu.tire / 100
     homard.rot = jeu.parti ? Math.sin(t * 9) * 5 : 0
   })
   zone(touches, 'bosse', 'La bosse du tuyau', [1270, 375, 300, 180], () => parler([P, "Le tuyau remonte avant de redescendre. Tout en haut de la bosse, il n'y a que de l'air."]))
-  const ep = zone(touches, 'eponge', 'Une vieille éponge', [195, 145, 160, 85], () => { ep.hidden = true; eponge.firstChild.style.transform = 'rotate(-4deg) translateY(6px)'; sons.papier(); parler([P, 'Encore une ? Elles sont combien ?'], [H, 'Une famille. On ne parle pas du bar.']) })
+  const ep = zone(touches, 'eponge', 'Une vieille éponge', [195, 145, 160, 85], () => { ep.hidden = true; n.eponge.rotation.z = 0.07; n.eponge.position.y -= 0.06; sons.papier(); parler([P, 'Encore une ? Elles sont combien ?'], [H, 'Une famille. On ne parle pas du bar.']) })
   zone(touches, 'homard', 'Le homard', [930, 440, 290, 180], () => aider())
   piste(touches, 'tropplein', 'Un petit trou en haut de l\'évier', [1190, 250, 85, 80], () => parler(
     [P, "Un petit trou, en haut de l'évier. Une sortie secrète ?"],
@@ -70,6 +74,7 @@ export async function salle4(finir) {
   const zRob = zone(touches, 'robinet', "Le robinet. Maintenir pour faire couler l'eau", [235, 20, 410, 310])
   zRob.dataset.nom = 'Le robinet'
   touches.append(ep) // l'éponge passe devant le robinet
+  for (const [id, z] of [['eponge', -0.6], ['homard', -0.84], ['tropplein', -1.25], ['bidon', 'fond'], ['seau', 'fond'], ['robinet', -0.6]]) document.querySelector('#z-' + id).dataset.z = z
   const couler = (oui) => {
     if (jeu.parti || jeu.ouvert === oui) return
     jeu.ouvert = oui; sons.tinte()
@@ -108,10 +113,10 @@ export async function salle4(finir) {
     await d
     const { x, y } = heros
     await anime(0.5, (k) => { heros.x = x + (800 - x) * k; heros.y = y + (520 - y) * k; heros.rot = 85 * k })
-    heros.el.parentElement.style.zIndex = 1
+    heros.pantin.prof(0) // dans le tuyau
     sons.plouf()
     await anime(1.9, (k) => {
-      const l = k * long, p = traits[0].getPointAtLength(l), q = traits[0].getPointAtLength(Math.min(long, l + 12))
+      const l = k * long, p = chemin.getPointAtLength(l), q = chemin.getPointAtLength(Math.min(long, l + 12))
       heros.x = p.x; heros.y = p.y; if (l < long - 12) heros.rot = Math.atan2(q.y - p.y, q.x - p.x) * 57.3
       niveau[1] = Math.min(600, niveau[1] + 7)
     }, entree)

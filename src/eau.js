@@ -1,13 +1,14 @@
 // Bulles en papier découpé, dessinées à 12 images par seconde.
 import { plan, L, H } from './scene.js'
+import { rendu3d } from './trois.js'
 import { chaqueImage } from './temps.js'
 const BLANC = '#EADFCB'
 
 // « plafond » : la surface, où éclatent les bulles des petites gerbes.
 export function bulles(z, source, profondeur = 0) {
-  const p = plan('bulles', profondeur, z)
   const c = document.createElement('canvas')
-  c.width = L; c.height = H; p.append(c)
+  c.width = L; c.height = H
+  if (rendu3d()) rendu3d().toile(c, z); else plan('bulles', profondeur, z).append(c)
   const g = c.getContext('2d'), liste = [], flux = { debit: 1 }
   let prochaine = 0
 

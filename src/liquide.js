@@ -2,7 +2,12 @@
 import { plan, L, H } from './scene.js'
 import { chaqueImage } from './temps.js'
 import { etat } from './etat.js'
-function toile(nom, z, prof) { const p = plan(nom, prof, z), c = document.createElement('canvas'); c.width = L; c.height = H; p.append(c); return c.getContext('2d') }
+import { rendu3d } from './trois.js'
+function toile(nom, z, prof) {
+  const c = document.createElement('canvas'); c.width = L; c.height = H
+  if (rendu3d()) rendu3d().toile(c, z); else plan(nom, prof, z).append(c)
+  return c.getContext('2d')
+}
 
 // « r » = [x, y, largeur, hauteur], modifiable pour faire monter le niveau.
 export function eau(z, prof, r) {

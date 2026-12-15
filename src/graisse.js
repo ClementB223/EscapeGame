@@ -1,8 +1,10 @@
 // Le bac à graisse : sous l'évier, une croûte de graisse figée bouche la sortie. L'eau chaude la fait fondre.
+import * as THREE from 'three'
 import { plan, zone } from './scene.js'
+import { diorama } from './trois.js'
 import { charger, creerHeros, indices, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
-import { eau, particules } from './liquide.js'
+import { particules } from './liquide.js'
 import { chaqueImage, anime, pause, entree } from './temps.js'
 import { sons } from './son.js'
 import { parler, bruitage } from './parole.js'
@@ -22,14 +24,18 @@ const INDICES = [
 ]
 
 export async function graisse(finir) {
-  const { poser } = await charger('g')
-  poser('fond', 8, 0)
+  await charger('g')
+  // --- Décor : le bac modélisé dans Blender (outils/blender/salleg.py) devant le mur de briques peint ---
+  const d = await diorama('g', {
+    camera: { position: [-3.4, 1.8, 14], cible: [0.2, -0.6, -1], fov: 44 },
+    fond: { z: -2.4, k: 1, x: 0, y: 0 }, piece: {}
+  })
+  const n = d.n
   const b = bulles(3, { x: 0, y: 0, haut: CROUTE.haut + CROUTE.epais, plafond: CROUTE.haut + CROUTE.epais }, 8); b.debit = 0
-  const o = eau(2, 8, [BAC.x, CROUTE.haut + 20, BAC.w, BAC.y + BAC.h - CROUTE.haut - 20]); o.centre = ARRIVEE[0] + 100
+  const o = d.eau([BAC.x, CROUTE.haut + 20, BAC.w, BAC.y + BAC.h - CROUTE.haut - 20], -1.25, 0.95, '#3E6B5E'); o.centre = ARRIVEE[0] + 100
   const heros = creerHeros(4, 8, [BAC.x + 140, CROUTE.haut + CROUTE.epais + 70, BAC.x + BAC.w - 140, BAC.y + BAC.h - 80], [ARRIVEE[0] + 120, 640], b.souffler)
-  const c = plan('croute', 8, 5), cv = document.createElement('canvas'); cv.width = 1920; cv.height = 1080; c.append(cv)
-  const g = cv.getContext('2d'), pa = particules(6, 8)
-  const touches = plan('touches', 8, 20)
+  const pa = particules(6, 8)
+  const touches = plan('touches', 0, 20)
 
   // Chaque colonne de croûte a son épaisseur et son grain ; la chaleur la fait fondre de gauche à droite.
   const cols = Array.from({ length: N }, (_, i) => ({ e: CROUTE.epais * (0.85 + Math.random() * 0.3), b: Math.random() * 14, f: 0, dy: 0, vy: 0 }))
@@ -39,6 +45,17 @@ export async function graisse(finir) {
   const fourchette = { x: 1185, y: CROUTE.haut + 40, vy: 0, rot: 0.38, tombe: false }
   const BONDE = [BAC.x + BAC.w * 0.5, BAC.y + BAC.h - 22]
   const coups = { n: 0 }
+  // La croûte en 3D : une colonne par tranche, sur toute la profondeur du bac.
+  const graisseMat = new THREE.MeshStandardMaterial({ color: '#E6D39A', roughness: 0.7 })
+  const blocs = cols.map(() => { const m = d.ajouter(new THREE.Mesh(new THREE.BoxGeometry(largeur * 0.0102, 1, 2.2), graisseMat)); m.castShadow = m.receiveShadow = true; return m })
+  // La fourchette plantée dans la croûte
+  const fourche = new THREE.Group(), metal = new THREE.MeshStandardMaterial({ color: '#B9C4C2', metalness: 0.6, roughness: 0.25 })
+  const manche = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.5, 10), metal); manche.position.y = 0.45; fourche.add(manche)
+  for (const dx of [-0.14, 0, 0.14]) { const dent = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 8), metal); dent.position.set(dx, -0.5, 0); fourche.add(dent) }
+  const pont = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.06), metal); pont.position.y = -0.27; fourche.add(pont)
+  d.ajouter(fourche)
+  const tourne = new THREE.Quaternion(), axe = new THREE.Vector3(0, 0, 1)
+  const roue = (o, a) => o.quaternion.copy(o.userData.q ??= o.quaternion.clone()).premultiply(tourne.setFromAxisAngle(axe, a))
 
   chaqueImage((t, dt) => {
     // Chaleur : l'eau chaude la fait monter, l'eau froide la fait tomber et durcit la graisse.
@@ -46,7 +63,6 @@ export async function graisse(finir) {
     else if (jeu.robinet === 'froid') { jeu.chaleur = Math.max(0, jeu.chaleur - dt / 1.5); jeu.dur = Math.min(1, jeu.dur + dt / 2) }
     else if (!jeu.ouvert) jeu.chaleur = Math.max(0, jeu.chaleur - dt / 9)
     const front = jeu.chaleur * N
-    g.clearRect(0, 0, 1920, 1080)
     // Une colonne fond quand le front de chaleur la dépasse. La croûte reste d'un seul tenant :
     // on trace un bloc par morceau continu, bord haut puis bord bas, découpé comme du papier.
     const blanc = Math.round(200 + jeu.dur * 30), morceaux = [[]]
@@ -57,34 +73,20 @@ export async function graisse(finir) {
       if (e < 6) { if (morceaux.at(-1).length) morceaux.push([]); return }
       morceaux.at(-1).push({ x: BAC.x + (i + 0.5) * largeur, haut: CROUTE.haut + Math.sin(i * 3.1) * 5 + k.f * 10 + Math.sin(t * 2 + i) * k.f * 5, bas: CROUTE.haut + e + Math.sin(i * 2.3) * 7, i })
     })
-    for (const m of morceaux) {
-      if (!m.length) continue
-      const g0 = m[0].i === 0 ? BAC.x : m[0].x - largeur * 0.5, g1 = m.at(-1).i === N - 1 ? BAC.x + BAC.w : m.at(-1).x + largeur * 0.5
-      g.beginPath(); g.moveTo(g0, m[0].haut)
-      for (const p of m) g.lineTo(p.x, p.haut)
-      g.lineTo(g1, m.at(-1).haut)
-      g.lineTo(g1, m.at(-1).bas)
-      for (let j = m.length - 1; j >= 0; j--) g.lineTo(m[j].x, m[j].bas)
-      g.lineTo(g0, m[0].bas); g.closePath()
-      g.fillStyle = `rgb(${blanc + 16},${blanc - 8},${150 + jeu.dur * 60})`; g.fill()
-      g.lineWidth = 4; g.strokeStyle = '#8C6F3C'; g.stroke()
-      g.fillStyle = '#A8894F'
-      for (const p of m) if (p.i % 2 === 0 && p.bas - p.haut > 30) { g.fillRect(p.x - 6, p.haut + (p.bas - p.haut) * 0.4, 6, 5); g.fillRect(p.x + 9, p.haut + (p.bas - p.haut) * 0.72, 4, 4) }
+    blocs.forEach((m) => { m.visible = false })
+    for (const m of morceaux) for (const p of m) {
+      const bloc = blocs[p.i]
+      bloc.visible = true; bloc.scale.y = (p.bas - p.haut) * 0.01
+      bloc.position.copy(d.versMonde(p.x, (p.haut + p.bas) / 2, -0.15))
     }
+    graisseMat.color.setRGB((blanc + 16) / 255, (blanc - 8) / 255, (150 + jeu.dur * 60) / 255).convertSRGBToLinear()
     // La fourchette tombe au fond quand la graisse qui la tenait a fondu.
     const fi = Math.floor((fourchette.x - BAC.x) / largeur)
     if (!fourchette.tombe && cols[fi]?.f > 0.6) fourchette.tombe = true
     if (fourchette.tombe && fourchette.y < BAC.y + BAC.h - 40) { fourchette.vy += 500 * dt; fourchette.y = Math.min(BAC.y + BAC.h - 40, fourchette.y + fourchette.vy * dt); fourchette.rot += 2.6 * dt }
-    g.save(); g.translate(fourchette.x, fourchette.y); g.rotate(fourchette.rot)
-    g.lineCap = 'round'; g.strokeStyle = '#0B2229'; g.lineWidth = 17; g.beginPath(); g.moveTo(0, -120); g.lineTo(0, 30); g.stroke()
-    g.strokeStyle = '#B9C4C2'; g.lineWidth = 11; g.beginPath(); g.moveTo(0, -120); g.lineTo(0, 30); g.stroke()
-    for (const dx of [-14, 0, 14]) { g.strokeStyle = '#0B2229'; g.lineWidth = 9; g.beginPath(); g.moveTo(dx * 0.4, 30); g.lineTo(dx, 78); g.stroke(); g.strokeStyle = '#B9C4C2'; g.lineWidth = 5; g.stroke() }
-    g.restore()
-    // La bonde de vidange, au fond.
-    g.fillStyle = '#0B2229'; g.beginPath(); g.ellipse(BONDE[0], BONDE[1], 46, 14, 0, 0, 6.3); g.fill()
-    g.strokeStyle = '#B9C4C2'; g.lineWidth = 5; g.stroke()
-    g.strokeStyle = '#B9C4C2'; g.lineWidth = 4; g.beginPath(); g.moveTo(BONDE[0], BONDE[1] - 12); g.bezierCurveTo(BONDE[0] + 10, BONDE[1] - 60, BONDE[0] - 14, BONDE[1] - 70, BONDE[0] + 6, BONDE[1] - 96); g.stroke()
-    g.beginPath(); g.arc(BONDE[0] + 6, BONDE[1] - 106, 10, 0, 6.3); g.stroke()
+    fourche.position.copy(d.versMonde(fourchette.x, fourchette.y, -0.2)); fourche.rotation.z = -fourchette.rot
+    // Les volants des vannes tournent quand l'eau coule.
+    if (jeu.robinet) { const v = n['vanne_' + jeu.robinet]; v.userData.a = (v.userData.a || 0) - dt * 4; roue(v, v.userData.a) }
     if (jeu.robinet) {
       const chaud = jeu.robinet === 'chaud'
       for (let i = 0; i < 3; i++) pa.un({ x: ARRIVEE[0] + (Math.random() - 0.5) * 22, y: ARRIVEE[1] + i * 20, vy: 560, g: 700, vie: 0.6, r: 10, bas: CROUTE.haut + 10, c: chaud ? '#E9705C' : '#9FD0DA' })
@@ -133,6 +135,7 @@ export async function graisse(finir) {
     [P, "Une trappe de visite, sur le dessus du bac !"],
     [P, "Boulonnée. De l'autre côté, évidemment. Les trappes s'ouvrent toujours de l'autre côté."]
   ), [P, 'La trappe. Boulonnée de dehors.'])
+  for (const [id, z] of [['chaud', -1.2], ['froid', -1.2], ['fourchette', -0.2], ['bonde', -0.2], ['trappe', -0.15]]) document.querySelector('#z-' + id).dataset.z = z
   const zSortie = zone(touches, 'sortie', 'La sortie, bouchée par la graisse', [SORTIE[0] - 140, SORTIE[1] - 80, 170, 160], () => jeu.ouvert ? partir() : parler([P, "Bouchée. La croûte arrive pile à sa hauteur."]))
   zSortie.dataset.nom = 'La sortie'
 

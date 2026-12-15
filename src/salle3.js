@@ -1,7 +1,8 @@
 import { plan, zone, souris } from './scene.js'
-import { charger, creerHeros, creerHomard, creerChef, indices, voir, piste, HOMARD as H, VOUS as P, CHEF as C } from './monde.js'
+import { diorama } from './trois.js'
+import { charger, creerHeros, creerHomard, creerChef, indices, piste, HOMARD as H, VOUS as P, CHEF as C } from './monde.js'
 import { bulles } from './eau.js'
-import { eau, particules } from './liquide.js'
+import { particules } from './liquide.js'
 import { chaqueImage, anime, pause, entree } from './temps.js'
 import { etat, sauver } from './etat.js'
 import { sons } from './son.js'
@@ -16,24 +17,36 @@ const INDICES = [
   [[H, "Crache sur la plaque, un peu à gauche du ticket de la table 7. La hotte pousse la vapeur vers la droite."]]
 ]
 export async function salle3(finir) {
-  const { poser } = await charger(3)
-  poser('fond', 8, 0); poser('note', 10, 1); poser('gants', 10, 1); poser('casserole', 18, 3)
-  const feuilles = { noir: poser('ticket_noir', 18, 4) }
-  for (const t of TICKETS) feuilles[t.id] = poser('ticket_' + t.id, 18, 4)
-  feuilles['7n'] = poser('ticket_7_noir', 18, 4)
-  for (const [id, x, l, html] of [['a', 1038, 84, '<b>3</b>2 soupes'], ['b', 1151, 84, '<b>5</b>1 tarte'], ['7', 1270, 100, '<b>7</b>1 plat<br>du jour']]) {
-    const d = document.createElement('div'); d.className = 'ticket'; d.innerHTML = html; d.style.left = x + 'px'; d.style.width = l + 'px'; d.style.top = (id === '7' ? 355 : 340) + 'px'; feuilles[id].append(d)
-  }
+  const { m } = await charger(3)
+
+  // --- Décor : la cuisine modélisée dans Blender (outils/blender/salle3.py) devant le mur peint ---
+  const d = await diorama(3, {
+    camera: { position: [3.8, 1.4, 13], cible: [0.2, -0.6, -1.2], fov: 44 },
+    fond: { z: -2.4, k: 1, x: 0, y: 0 }, piece: {},
+    calques: { 1: -2.35, 3: -1.1, 4: -1.95, 5: -1.4, 6: -0.42, 7: -0.3, 12: -1.0, 13: -1.0 }
+  })
+  d.lumieres.chaude.position.set(6.5, 0, -1.5) // la porte du fond, rouge
+  const carte = (nom, prof) => d.image(`/img/s3/${nom}.webp`, m[nom], prof)
+  await carte('note', -2.35); await carte('gants', -2.35)
+  // Les tickets : papier découpé, avec leur texte écrit dessus, pendus à la barre par le haut.
+  const feuilles = { noir: await carte('ticket_noir', -1.95) }
+  const TEXTES = { a: ['3', '2 soupes'], b: ['5', '1 tarte'], 7: ['7', '1 plat', 'du jour'] }
+  for (const t of TICKETS) feuilles[t.id] = await d.image(await ticket('ticket_' + t.id, m['ticket_' + t.id], TEXTES[t.id]), m['ticket_' + t.id], -1.95, [m['ticket_' + t.id][2] / 2, 6])
+  feuilles['7n'] = await d.image('/img/s3/ticket_7_noir.webp', m.ticket_7_noir, -1.95, [m.ticket_7_noir[2] / 2, 6])
+  feuilles.noir.mesh.position.y = -(m.ticket_noir[3] / 2 - 6) * 0.01 // pivot en haut, lui aussi
+  for (const id in feuilles) feuilles[id].base = [m[id === '7n' ? 'ticket_7_noir' : 'ticket_' + id][0] + m[id === '7n' ? 'ticket_7_noir' : 'ticket_' + id][2] / 2, m[id === '7n' ? 'ticket_7_noir' : 'ticket_' + id][1] + 6]
   const chef = creerChef(5, 14, etat.ticket ? [1680, 750, 0] : [1630, 830, 1.35])
   creerHomard(6, 22, 1690, 962, 0.42)
-  poser('evier', 22, 7); poser('rigole', 22, 7); poser('citron', 18, 7)
+  await carte('citron', -0.3)
   const b = bulles(8, { x: 0, y: 0, haut: 715, plafond: 715 }, 18); b.debit = 0
   const heros = creerHeros(9, 18, [275, 790, 545, 900], [400, 840], b.souffler)
-  eau(2, 18, [157, 700, 506, 284]); poser('bac', 18, 11)
-  const pa = particules(12, 18), trajet = plan('trajet', 18, 13)
-  trajet.innerHTML = '<svg class="trajet" viewBox="0 0 1920 1080" aria-hidden="true"><path/><g><path d="M-34 0L0-13 34 0 0 13Z"/></g></svg>'
-  const arc = trajet.querySelector('path'), mire = trajet.querySelector('g'), svg = trajet.firstChild
-  const touches = plan('touches', 18, 20)
+  d.eau([157, 700, 506, 284], -0.95, 0.95)
+  const pa = particules(12, 18)
+  // La visée : un pointillé en arc, dessiné sur une toile posée au-dessus de la plaque.
+  const cv = document.createElement('canvas'); cv.width = 1920; cv.height = 1080
+  const gv = cv.getContext('2d'); d.toile(cv, 13)
+  const touches = plan('touches', 0, 20)
+  const enProf = (id, z) => { document.querySelector('#z-' + id).dataset.z = z }
 
   const jeu = { x: 1000, occupe: false, fini: etat.ticket, parti: false, rates: 0, gouttes: null, tremble: {} }
   const sommet = () => 430
@@ -41,19 +54,23 @@ export async function salle3(finir) {
     if (Math.floor(t * 12) % 5 === 0) pa.vapeur(845, 600, 1, 13)
     for (const id in feuilles) {
       const a = (jeu.tremble[id] = (jeu.tremble[id] || 0) * 0.93)
-      feuilles[id].style.transformOrigin = `${({ noir: 955, a: 1080, b: 1192 })[id] || 1320}px 300px`
-      feuilles[id].style.rotate = (Math.sin(t * 1.3 + feuilles[id].style.zIndex * 1 + id.charCodeAt(0)) * 1.2 + Math.sin(t * 16) * a * 9).toFixed(2) + 'deg'
+      feuilles[id].poser(...feuilles[id].base, Math.sin(t * 1.3 + 4 + id.charCodeAt(0)) * 1.2 + Math.sin(t * 16) * a * 9)
     }
     const vise = !jeu.fini && !jeu.occupe && (zPlaque.matches(':hover') || zPlaque.matches(':focus-visible'))
-    svg.style.opacity = vise ? 1 : 0
-    arc.setAttribute('d', `M${DEPART[0]} ${DEPART[1]}Q${(DEPART[0] + jeu.x) / 2} ${sommet()} ${jeu.x} 712`); mire.setAttribute('transform', `translate(${jeu.x} 712)`)
+    gv.clearRect(0, 0, 1920, 1080)
+    if (vise) {
+      gv.setLineDash([4, 24]); gv.lineCap = 'round'; gv.lineWidth = 7; gv.strokeStyle = '#EADFCB'
+      gv.beginPath(); gv.moveTo(...DEPART); gv.quadraticCurveTo((DEPART[0] + jeu.x) / 2, sommet(), jeu.x, 712); gv.stroke(); gv.setLineDash([])
+      gv.beginPath(); gv.moveTo(jeu.x - 34, 712); gv.lineTo(jeu.x, 699); gv.lineTo(jeu.x + 34, 712); gv.lineTo(jeu.x, 725); gv.closePath()
+      gv.fillStyle = '#E9705C'; gv.fill(); gv.lineWidth = 4; gv.strokeStyle = '#14110F'; gv.stroke()
+    }
     if (jeu.gouttes !== null) {
       jeu.gouttes += 0.14
       for (let i = 0; i < 4; i++) { const k = jeu.gouttes - i * 0.05; if (k > 0 && k < 1) pa.un({ x: (1 - k) ** 2 * DEPART[0] + 2 * k * (1 - k) * (DEPART[0] + jeu.x) / 2 + k * k * jeu.x, y: (1 - k) ** 2 * DEPART[1] + 2 * k * (1 - k) * sommet() + k * k * 712, vie: 0.13, r: 13 - i * 2, c: '#3B7480', bord: '#EADFCB' }) }
     }
   })
   const montrer = () => {
-    voir(feuilles['7'], !jeu.fini); voir(feuilles['7n'], jeu.fini); zPlaque.hidden = zChef.hidden = jeu.fini
+    feuilles['7'].visible = !jeu.fini; feuilles['7n'].visible = jeu.fini; zPlaque.hidden = zChef.hidden = jeu.fini
     zRigole.classList.toggle('sortie', jeu.fini); zRigole.dataset.nom = jeu.fini ? "Glisser jusqu'à l'évier" : 'La rigole'
     zRigole.setAttribute('aria-label', jeu.fini ? "Le chef est parti. Glisser dans la rigole jusqu'à l'évier" : 'La rigole qui mène à l\'évier')
   }
@@ -79,6 +96,7 @@ export async function salle3(finir) {
   ), [P, 'Le four. Non. Vraiment non.'])
   const zPlaque = zone(touches, 'plaque', 'La plaque brûlante. Flèches gauche et droite pour viser, Entrée pour cracher', [770, 520, 700, 215], (e) => { if (e.detail) viser(); cracher() })
   zPlaque.dataset.nom = 'La plaque brûlante'
+  for (const [id, z] of [['note', -2.35], ['noir', -1.95], ['t7', -1.95], ['chef', -1.4], ['homard', -0.42], ['citron', -0.3], ['gants', -2.35], ['poeles', -2.2], ['four', -0.2], ['plaque', -1.0]]) enProf(id, z)
   const zRigole = zone(touches, 'rigole', 'La rigole', [690, 880, 800, 110], () => jeu.fini ? glisser() : parler([P, "Elle mène droit à l'évier. Mais le chef me verrait passer."]))
 
   const borner = (x) => Math.max(800, Math.min(1450, x))
@@ -98,7 +116,7 @@ export async function salle3(finir) {
     const t = TICKETS.find((q) => !q.brule && Math.abs(x + DERIVE - q.x) <= 48)
     if (t) { jeu.tremble[t.id] = 1; jeu.tremble['7n'] = t.id === '7' ? 1 : 0; sons.papier() }
     if (t?.id === '7') return reussir()
-    if (t) { t.brule = true; feuilles[t.id].firstChild.style.filter = 'brightness(.13)'; feuilles[t.id].lastChild.style.visibility = 'hidden'; await parler([P, `Noir comme du charbon. Mais c'était la table ${t.id === 'a' ? 3 : 5}.`], [P, t.id === 'a' ? 'La sept est plus à droite.' : 'Juste à côté. Encore un peu à droite.']) }
+    if (t) { t.brule = true; feuilles[t.id].mesh.material.color.setScalar(0.13); await parler([P, `Noir comme du charbon. Mais c'était la table ${t.id === 'a' ? 3 : 5}.`], [P, t.id === 'a' ? 'La sept est plus à droite.' : 'Juste à côté. Encore un peu à droite.']) }
     else if (jeu.rates++ % 2 === 0) await parler([P, x + DERIVE > 1370 ? 'Trop à droite. La hotte emporte tout.' : "Raté. La vapeur ne monte pas droit, la hotte l'aspire vers la droite."])
     jeu.occupe = false
   }
@@ -118,7 +136,7 @@ export async function salle3(finir) {
     if (jeu.parti) return
     jeu.parti = true; zRigole.hidden = true
     Object.assign(heros, { fixe: true, sens: 1, vigueur: 1 })
-    document.querySelector('.plan[data-nom=poisson]').style.zIndex = 12
+    heros.pantin.prof(0.4) // il passe devant le bac
     const { x, y } = heros
     sons.plouf(); pa.gerbe(600, 690, 18)
     await anime(0.65, (k) => { heros.x = x + (780 - x) * k; heros.y = y + (880 - y) * k - Math.sin(k * 3.14) * 330; heros.rot = -50 + 100 * k }, (t) => t)
@@ -131,4 +149,16 @@ export async function salle3(finir) {
   const aider = () => jeu.fini ? parler([H, "La voie est libre. La rigole, gamin. C'est le truc qui descend."]) : indices('s3', INDICES)
   montrer()
   return { aider, debut: () => jeu.fini ? null : parler([P, "Une cuisine. Des couteaux. Du citron."], [C, 'Table 7, plat du jour... Où est passée mon épuisette ?'], [P, "L'évier est de l'autre côté. Il faut qu'il s'en aille."]) }
+}
+
+// Un ticket de commande : le papier découpé, et ce qui est écrit dessus (comme .ticket dans style.css).
+async function ticket(nom, [, , w, h], [num, ...lignes]) {
+  const img = new Image(); img.src = `/img/s3/${nom}.webp`; await img.decode()
+  await document.fonts.load('46px "Londrina Solid"'); await document.fonts.load('19px "Caveat Brush"')
+  const c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2
+  const g = c.getContext('2d'); g.scale(2, 2); g.drawImage(img, 0, 0, w, h)
+  g.textAlign = 'center'; g.fillStyle = '#A93A28'; g.font = '900 46px "Londrina Solid"'; g.fillText(num, w / 2, (nom === 'ticket_7' ? 61 : 46) + 40)
+  g.fillStyle = '#14110F'; g.font = '19px "Caveat Brush"'
+  lignes.forEach((l, i) => g.fillText(l, w / 2, (nom === 'ticket_7' ? 61 : 46) + 64 + i * 21))
+  return c
 }

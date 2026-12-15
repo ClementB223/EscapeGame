@@ -20,6 +20,7 @@ import { imagesPretes } from './monde.js'
 import { vider } from './scene.js'
 import { seSouvenir } from './memoire.js'
 import { demarrer, arreter, ecoule } from './chrono.js'
+import { arreter3d } from './trois.js'
 const $ = (s) => document.querySelector(s)
 
 // Titre en lettres découpées, posées une par une.
@@ -62,7 +63,7 @@ if (import.meta.env.DEV) { // en développement : /?salle=3 pour aller droit à 
 }
 let salle
 async function ouvrir(n) {
-  vider()
+  arreter3d(); vider()
   salle = await SALLES[n](() => passer(n + 1), assiette)
   $('#b-memoire').hidden = n < 2 || n >= FIN
   await Promise.race([imagesPretes(), pause(6)])

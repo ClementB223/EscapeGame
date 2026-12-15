@@ -1,6 +1,7 @@
 // Ce que toutes les salles partagent : chargement, calques, héros, chef, homard.
 import { plan, image, souris, zone, ancres } from './scene.js'
 import { pantin } from './pantin.js'
+import { rendu3d } from './trois.js'
 import { chaqueImage } from './temps.js'
 import { parleEnCours } from './parole.js'
 import { etat, sauver } from './etat.js'
@@ -17,6 +18,8 @@ export function piste(parent, id, nom, rect, essai, rappel) {
 }
 
 let persos
+// En 3D, le pantin est posé dans la salle modélisée ; sinon, dans son calque.
+const figure = (nomPlan, prof, z, nom, echelle, enDom) => (!enDom && rendu3d()?.pantin(nom, z, echelle, persos)) || pantin(plan(nomPlan, prof, z), persos, nom, echelle)
 export async function charger(n) {
   persos ??= await fetch('/img/perso/pantins.json').then((r) => r.json())
   const m = await fetch(`/img/s${n}/plans.json`).then((r) => r.json())
@@ -25,9 +28,9 @@ export async function charger(n) {
 export const imagesPretes = () => Promise.all([...document.querySelectorAll('#scene img')].map((i) => i.decode().catch(() => {})))
 
 // Le poisson suit la souris dans les limites [x1, y1, x2, y2]. « cible » le force à un endroit précis.
-export function creerHeros(z, prof, bornes, [x, y], bulle) {
-  const p = pantin(plan('poisson', prof, z), persos, 'poisson', 0.82)
-  const h = { x, y, vx: 0, vy: 0, sens: 1, rot: 0, fixe: false, cible: null, tremble: 0, vigueur: 0, el: p.el }
+export function creerHeros(z, prof, bornes, [x, y], bulle, enDom = false) {
+  const p = figure('poisson', prof, z, 'poisson', 0.82, enDom)
+  const h = { x, y, vx: 0, vy: 0, sens: 1, rot: 0, fixe: false, cible: null, tremble: 0, vigueur: 0, el: p.el, pantin: p }
   ancres.set(VOUS, () => ({ x: h.x, y: h.y - 70 }))
   let clin = 2
   chaqueImage((t, dt) => {
@@ -54,7 +57,7 @@ export function creerHeros(z, prof, bornes, [x, y], bulle) {
 }
 
 export function creerHomard(z, prof, x, pied, echelle = 1) {
-  const p = pantin(plan('homard', prof, z), persos, 'homard', echelle)
+  const p = figure('homard', prof, z, 'homard', echelle)
   Object.assign(p, { x, pied, rot: 0, libre: false })
   ancres.set(HOMARD, () => p.x > 80 && p.x < 1840 ? { x: p.x - p.w * 0.15, y: p.pied - p.h - 10 } : null)
   chaqueImage((t) => {
@@ -77,8 +80,9 @@ export function creerHomard(z, prof, x, pied, echelle = 1) {
 // « place » = [x, y des pieds, taille]. Taille 0 : absent. Il entre et sort en fondu, à sa place,
 // au lieu de grandir depuis rien. Quand il s'éloigne (ou si « dos » est vrai), on le voit de dos.
 export function creerChef(z, prof, place) {
-  const el = plan('chef', prof, z), p = pantin(el, persos, 'chef'), c = { place, vite: 0.12, dos: false }
-  const dos = image(p.el, '/img/perso/chef_dos.webp', [46, 0, 155.5, 431]); dos.style.zIndex = 1
+  const p = figure('chef', prof, z, 'chef'), c = { place, vite: 0.12, dos: false }
+  let el, dos
+  if (p.el) { el = p.el.parentNode; dos = image(p.el, '/img/perso/chef_dos.webp', [46, 0, 155.5, 431]); dos.style.zIndex = 1 } else p.ajouter('dos', '/img/perso/chef_dos.webp', [46, 0, 155.5, 431])
   let s = place.slice(), vis = place[2] > 0 ? 1 : 0, pas = 0, deDos = false
   ancres.set(CHEF, () => vis > 0.5 ? { x: s[0], y: s[1] - p.h * s[2] - 10 } : null)
   chaqueImage((t, dt) => {
@@ -96,9 +100,8 @@ export function creerChef(z, prof, place) {
     p.poser(s[0], s[1] - p.h * s[2] / 2 - saut, marche ? appui * 2.4 : Math.sin(t * 0.8) * 0.4, 1, s[2])
     const b = marche ? 11 : 2, w = marche ? 6.5 : 1, ph = marche ? pas : t
     p.tourner('bras_g', Math.sin(ph * w) * b); p.tourner('bras_d', -Math.sin(ph * w) * b)
-    p.montrer('corps', !vu); dos.style.visibility = vu ? 'visible' : 'hidden'
-    el.style.opacity = Math.round(vis * 6) / 6
-    voir(el, vis > 0)
+    p.montrer('corps', !vu)
+    if (el) { voir(dos, vu); el.style.opacity = Math.round(vis * 6) / 6; voir(el, vis > 0) } else { p.montrer('dos', vu); p.opacite(Math.round(vis * 6) / 6); p.voir(vis > 0) }
   })
   return c
 }

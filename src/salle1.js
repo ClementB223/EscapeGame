@@ -1,11 +1,13 @@
-import { plan, image, zone } from './scene.js'
-import { charger, creerHeros, creerHomard, creerChef, indices, voir, touche, piste, HOMARD as H, VOUS as P } from './monde.js'
+import * as THREE from 'three'
+import { plan, zone, L, H as HT } from './scene.js'
+import { charger, creerHeros, creerHomard, creerChef, indices, touche, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
 import { chaqueImage, anime, pause, entree } from './temps.js'
 import { etat, sauver, marquer, vu } from './etat.js'
 import { sons, tendre } from './son.js'
 import { parler, bruitage } from './parole.js'
 import { zoomer } from './zoom.js'
+import { diorama } from './trois.js'
 
 const SEUIL = 0.8
 const INDICES = [
@@ -17,58 +19,47 @@ const INDICES = [
 const PLACES = [[1190, 640, 0], [1190, 628, 0.92], [1150, 720, 1.25], [1060, 860, 1.75]]
 
 export async function salle1(finir) {
-  const { m, poser } = await charger(1)
+  const { m } = await charger(1) // les pantins
 
-  // --- Décor, du fond vers l'avant ---
-  poser('fond', 10, 0)
-  const reflet = plan('reflet', 10, 1)
-  reflet.innerHTML = '<div class="reflet" aria-hidden="true"><i>Plat du jour</i><b>Table 7</b><em>homard grillé</em></div>'
-  poser('carte', 12, 1)
+  // --- Décor : l'aquarium modélisé dans Blender (outils/blender/salle1.py → public/3d/salle1.glb) ---
+  const d = await diorama(1), n = d.n
+  d.toile(await refletArdoise(), 1)
+  await d.image('/img/s1/carte.webp', m.carte, -3.94) // scotchée sur la vitre du fond
   const chef = creerChef(2, 14, PLACES[etat.crans])
-  poser('ruine', 30, 4)
-  const couvercles = [poser('couvercle', 24, 5), poser('couvercle_ouvert', 24, 5)]
-  const loquets = [0, 1, 2, 3].map((i) => poser('loquet_' + i, 24, 6))
-  // Trois crans de papier collés sur la vitre, à gauche du loquet : on voit ce qu'il reste à faire.
-  const pCrans = plan('crans', 24, 6)
-  pCrans.innerHTML = '<div class="crans" aria-hidden="true"><i></i><i></i><i></i></div>'
-  const marques = [...pCrans.querySelectorAll('i')]
   const b = bulles(7, { x: 1370, y: 838, haut: 205 }, 24)
-  const surface = plan('surface', 20, 4)
-  const vagues = [-20, 1900, 3820].map((x) => image(surface, '/img/s1/surface.webp', [x, m.surface[1], 1921, m.surface[3]]))
-  creerHomard(9, 34, 850, 925)
-  const tuyaux = [poser('tuyau', 34, 10), poser('tuyau_gonfle', 34, 11)]
-  poser('pompe', 34, 11)
-  poser('plante', 40, 12)
-  poser('gravier', 30, 3)
+  creerHomard(9, 34, 850, 925, 0.8)
   const heros = creerHeros(14, 34, [130, 190, 1790, 720], [760, 420], b.souffler)
-  const touches = plan('touches', 24, 20)
+  const touches = plan('touches', 0, 20) // fixe : en 3D, c'est la caméra qui bouge
+  // Les trois crans gravés sur le couvercle : ils rougissent un à un.
+  const marques = [1, 2, 3].map((i) => n['cran_' + i])
+  const ROUGE = new THREE.Color('#E9705C')
 
   const jeu = { crans: etat.crans, k: 0, pince: false, occupe: false, parti: false, secousse: 0, rates: 0 }
 
   // --- Vie de la scène ---
   chaqueImage((t, dt) => {
-    const glisse = -((t * 26) % 1920)
-    if (!etat.reglages.calme) vagues.forEach((e) => { e.style.transform = `translateX(${glisse}px)` })
+    if (!etat.reglages.calme) n.surface.position.y = n.surface.userData.base.position.y + Math.sin(t * 1.3) * 0.04
 
     // Tuyau pincé : il gonfle, il tremble, et les petites bulles s'arrêtent.
     if (jeu.pince) { jeu.k = Math.min(1, jeu.k + dt / 1.5); tendre(jeu.k); heros.tremble = jeu.k } else jeu.k = Math.max(0, jeu.k - dt * 5)
     b.debit = jeu.pince || jeu.crans === 3 || jeu.coupe ? 0 : 1
     // Tant qu'on n'y a pas touché, le tuyau respire au rythme des bulles : l'air vient de là.
     const souffle = !jeu.mordu && !jeu.pince && jeu.crans < 3 && t % 1.8 < 0.34 ? 0.4 : 0
-    tuyaux[1].style.opacity = jeu.k < 0.08 ? souffle : Math.round(jeu.k * 5) / 5
-    const tr = jeu.k > 0.7 && !etat.reglages.calme ? (Math.random() - 0.5) * 9 : 0
-    tuyaux.forEach((e) => { e.firstChild.style.transform = `translate(${tr}px,${tr / 2}px)` })
+    const gonfle = jeu.k < 0.08 ? souffle : Math.round(jeu.k * 5) / 5
+    n.tuyau_gonfle.visible = gonfle > 0
+    Object.assign(n.tuyau_gonfle.material, { transparent: true, opacity: gonfle })
+    const tr = jeu.k > 0.7 && !etat.reglages.calme ? (Math.random() - 0.5) * 0.09 : 0
+    for (const o of [n.tuyau, n.tuyau_gonfle]) { const p0 = o.userData.base.position; o.position.set(p0.x + tr, p0.y + tr / 2, p0.z) }
     tuyau.style.setProperty('--k', jeu.k); tuyau.classList.toggle('pret', jeu.k > SEUIL)
     jeu.secousse *= 0.7
-    loquets.forEach((e) => { e.firstChild.style.transform = `translateY(${-jeu.secousse}px) rotate(${jeu.secousse * 0.3}deg)` })
+    n.loquet.rotation.z = -jeu.crans * 0.35 - jeu.secousse * 0.006
+    n.coupelle.position.y = n.coupelle.userData.base.position.y + jeu.secousse * 0.004
+    n.trappe.rotation.x += ((jeu.crans === 3 ? -1.1 : 0) - n.trappe.rotation.x) * 0.25
   })
 
   function montrerCrans() {
     const ouvert = jeu.crans === 3
-    loquets.forEach((e, i) => { voir(e, i === jeu.crans) })
-    marques.forEach((m, i) => m.classList.toggle('fait', i < jeu.crans))
-    voir(couvercles[0], !ouvert)
-    voir(couvercles[1], ouvert)
+    marques.forEach((m, i) => m.material.color.set(i < jeu.crans ? ROUGE : m.userData.couleur ??= m.material.color.clone()))
     trappe.setAttribute('aria-label', ouvert ? 'La trappe est ouverte : sauter' : 'La trappe du couvercle, fermée')
     trappe.dataset.nom = ouvert ? 'Sauter' : 'La trappe'
     trappe.classList.toggle('sortie', ouvert)
@@ -83,7 +74,9 @@ export async function salle1(finir) {
     parler([P, '« Plat du jour, table 7 ». Et dessous ?'], [H, 'Dessous ? Rien. Le prix. Tu ne veux pas connaître ton prix.'])
   })
   zone(touches, 'dos', 'Une ardoise, vue de dos', [880, 410, 170, 250], () => parler([P, "L'ardoise du menu. D'ici, je ne vois que le dos."], [H, 'Et la nuit, une vitre, ça fait quoi ?']))
-  zone(touches, 'carte', 'Une carte postale', [235, 215, 180, 140], () => zoomer('carte'))
+  zone(touches, 'carte', 'Une carte postale', [235, 215, 180, 140], () => zoomer('carte')).dataset.z = -3.94
+  document.querySelector('#z-reflet').dataset.z = -3.94 // sur la vitre du fond
+  document.querySelector('#z-dos').dataset.z = -6.5 // dans le restaurant
 
   // --- Petits gags : une seule fois chacun ---
   const gag = (id, nom, r, lignes, effet) => {
@@ -138,7 +131,7 @@ export async function salle1(finir) {
     const bulle = await b.grosse(62, 225)
     sons.cran(); bruitage('[CLAC]'); b.eclater(bulle.x, 200); jeu.secousse = 26
     const clavier = tuyau.matches(':focus-visible')
-    jeu.crans++; etat.crans = jeu.crans; sauver(); montrerCrans(); marques[jeu.crans - 1].classList.add('saute'); chef.place = PLACES[jeu.crans]
+    jeu.crans++; etat.crans = jeu.crans; sauver(); montrerCrans(); chef.place = PLACES[jeu.crans]
     jeu.occupe = false
     if (jeu.crans === 3) return ouvrir(clavier)
     sons.pas()
@@ -190,4 +183,23 @@ export async function salle1(finir) {
       [H, 'Un poisson qui pose cette question dans un restaurant. Regarde autour de toi, gamin.'],
       [H, 'Le couvercle a un loquet. Moi, j\'ai les pinces attachées. Toi, tu as du temps. Un peu.'])
   }
+}
+
+// Le reflet de l'ardoise dans la vitre, à l'envers.
+async function refletArdoise() {
+  await document.fonts.load('40px "Caveat Brush"')
+  const c = document.createElement('canvas')
+  c.width = L; c.height = HT
+  const g = c.getContext('2d'), [x, y, w, h] = [645, 185, 215, 185]
+  g.globalAlpha = 0.5
+  g.fillStyle = '#0B2229'; g.fillRect(x, y, w, h)
+  g.strokeStyle = '#E9705C'; g.globalAlpha = 0.2; g.lineWidth = 9; g.strokeRect(x - 4.5, y - 4.5, w + 9, h + 9)
+  g.globalAlpha = 0.5
+  g.translate(x + w / 2, 0); g.scale(-1, 1) // lu dans la vitre : à l'envers
+  g.fillStyle = '#EADFCB'; g.textAlign = 'center'
+  g.font = '40px "Caveat Brush"'; g.fillText('Plat du jour', 0, y + 62)
+  g.font = '54px "Caveat Brush"'; g.fillText('Table 7', 0, y + 116)
+  g.filter = 'blur(5px)'; g.globalAlpha = 0.25
+  g.font = '26px "Caveat Brush"'; g.fillText('homard grillé', 0, y + 152)
+  return c
 }
