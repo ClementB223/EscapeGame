@@ -236,3 +236,15 @@ body::after { content:''; position:fixed; inset:-10% -20%; z-index:5; pointer-ev
 .zone.sortie::before { animation:appel 1.4s steps(4) infinite }
 @keyframes appel { 50% { scale:1.07; opacity:.75 } }
 .calme .zone.sortie::before { animation:none }
+
+/* Une sortie ne se montre jamais d'elle-même : il faut la trouver au survol, comme le reste. */
+body:not(.reperes) .zone.sortie:not(:hover):not(:focus-visible)::before,
+body:not(.reperes) .zone.sortie:not(:hover):not(:focus-visible)::after { opacity:0; scale:.82; animation:none }
+.zone.sortie:not(:hover):not(:focus-visible)::after { pointer-events:none }
+
+/* Étiquettes des objets en haut à droite : jamais sous le chrono */
+#z-loquet::after { left:auto; right:100%; top:22%; bottom:auto; translate:-14px 0 }
+#z-plante::after,#z-horloge::after,#z-chef::after,#z-bouteilles::after,#z-trappe::after,#z-robinet::after { bottom:auto; top:100%; translate:-50% 12px }
+
+/* Bar : la couche avant de l'épuisette ne garde que le bord avant du cercle et le filet */
+.net-avant { clip-path:polygon(0 60%,42% 60%,42% 100%,0 100%) }

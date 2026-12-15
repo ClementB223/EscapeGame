@@ -9,7 +9,7 @@ const boite = $('#parole'), dit = $('#dit'), qui = $('#qui'), bSuite = $('#suite
 let clavier = false
 addEventListener('keydown', () => { clavier = true }, true)
 addEventListener('pointerdown', () => { clavier = false }, true)
-let file = [], apres = null, voix = 0, retour = null, minuteur, auto, parleur = null, bulle = null, enBulle = false
+let file = [], apres = null, voix = 0, retour = null, auto, parleur = null, bulle = null, enBulle = false
 const lecture = (texte) => 1700 + texte.length * 52
 
 // Bulle au-dessus de celui qui parle. Elle suit son ancre à chaque image.
@@ -72,7 +72,6 @@ export function suite() {
 bSuite.addEventListener('click', suite)
 export const parleEnCours = (nom) => parleur === nom
 
-export function bruitage(texte) {
-  const b = $('#bruit'); b.textContent = texte; b.classList.add('la')
-  clearTimeout(minuteur); minuteur = setTimeout(() => b.classList.remove('la'), 1600)
-}
+// Les bruitages ne s'écrivent plus à l'écran : le son et l'animation suffisent.
+// La fonction reste pour ne pas toucher à tous les appels des salles.
+export function bruitage() {}

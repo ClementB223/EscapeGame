@@ -28,9 +28,14 @@ export async function salle2(finir) {
   const heros = creerHeros(6, 18, [380, 720, 1540, 890], [1000, 800], b.souffler)
   const o = eau(1, 18, [262, 622, 1396, 362]); o.centre = 510
   const pa = particules(8, 18)
-  const pNet = plan('epuisette', 18, 7), net = image(pNet, '/img/s2/epuisette.webp', NET.boite)
+  // L'épuisette en deux couches : le fond (manche, arrière du cercle, filet du fond) passe derrière le poisson,
+  // l'avant (bord avant du cercle et filet) devant lui. Une fois pris, il est vraiment dans le filet.
+  const pNet = plan('epuisette', 18, 5), pAvant = plan('epuisette-avant', 18, 7)
+  const nets = [image(pNet, '/img/s2/epuisette.webp', NET.boite), image(pAvant, '/img/s2/epuisette.webp', NET.boite)]
+  nets[1].classList.add('net-avant')
   pNet.insertAdjacentHTML('afterbegin', '<div class="ombre-net"></div>')
-  const ombre = pNet.firstChild; net.style.visibility = 'hidden'
+  const ombre = pNet.firstChild
+  const voirNet = (oui) => nets.forEach((n) => { n.style.visibility = oui ? 'visible' : 'hidden' }); voirNet(false)
   poser('avant', 18, 9)
   const touches = document.createElement('div'); document.querySelector('.plan[data-nom=avant]').after(touches); touches.className = 'plan'; touches.style.zIndex = 20
 
@@ -141,7 +146,7 @@ export async function salle2(finir) {
     jeu.occupe = false
   }
   // --- L'épuisette : une ombre sur l'eau, trois secondes pour se cacher, puis elle plonge. ---
-  const poserNet = (x, y, rot = 0) => { net.style.transform = `translate(${x - NET.cercle[0]}px,${y - NET.cercle[1]}px) rotate(${rot}deg)`; net.style.transformOrigin = `${NET.cercle[0] - NET.boite[0]}px ${NET.cercle[1] - NET.boite[1]}px` }
+  const poserNet = (x, y, rot = 0) => nets.forEach((net) => { net.style.transform = `translate(${x - NET.cercle[0]}px,${y - NET.cercle[1]}px) rotate(${rot}deg)`; net.style.transformOrigin = `${NET.cercle[0] - NET.boite[0]}px ${NET.cercle[1] - NET.boite[1]}px` })
   async function epuisette() {
     jeu.peche = true
     sons.pas(); bruitage("[des pas au-dessus du bac]")
@@ -154,13 +159,13 @@ export async function salle2(finir) {
     await anime(delai, (k) => { if (!jeu.cache) vise.x = heros.x; ombre.style.left = vise.x - 160 + 'px'; ombre.style.opacity = Math.round(k * 5) / 6 + 0.1; ombre.style.scale = 0.5 + k * 0.5 }, (t) => t)
     const x = jeu.cache ? (heros.x < 900 ? 1250 : 560) : vise.x, fond = 760
     if (premier && document.querySelector('#dit').textContent.startsWith("L'épuisette")) suite()
-    net.style.visibility = 'visible'; ombre.style.opacity = 0
+    voirNet(true); ombre.style.opacity = 0
     await anime(0.45, (k) => poserNet(x + 260 * (1 - k), -260 + (fond + 260) * k, -12 * (1 - k)), entree)
     sons.plouf(); bruitage('[SPLASH]'); pa.gerbe(x, 630, 20, 520); o.agite = 1
     if (jeu.cache) {
       await anime(0.9, (k) => poserNet(x + Math.sin(k * 9) * 60, fond - Math.sin(k * 3.1) * 25, Math.sin(k * 9) * 6), (t) => t)
       await anime(0.5, (k) => poserNet(x, fond - (fond + 300) * k, 8 * k), entree)
-      net.style.visibility = 'hidden'; sortir()
+      voirNet(false); sortir()
       bruitage(jeu.prevenu === 'deux' ? '[raté ! continue à agiter]' : "[bredouille ! continue à agiter l'eau]")
       jeu.prevenu = 'deux'
     } else {
@@ -170,7 +175,7 @@ export async function salle2(finir) {
       sons.bulle(1.6); await pause(0.5)
       heros.cible = null; heros.tremble = 0; heros.vy = 500; sons.plouf(); bruitage('[PLOC]'); pa.gerbe(x, 630, 14)
       await anime(0.5, (k) => poserNet(x, fond - 380 - 600 * k, 6), entree)
-      net.style.visibility = 'hidden'
+      voirNet(false)
       jeu.sel = Math.max(0, jeu.sel - 1); etat.sel = jeu.sel; sauver(); montrer(); sons.tinte(); bruitage('[la soucoupe recule]')
       parler([P, 'Les mailles ! Trop larges pour moi. Ouf.'], [H, "Et la soucoupe a reculé avec tes vagues. La prochaine fois, cache-toi."])
     }
