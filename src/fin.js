@@ -87,7 +87,7 @@ function generique() {
   const curieux = etat.vus.filter((v) => v.startsWith('?')).length
   const lignes = [
     ['Évasion, 8 salles', `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`],
-    ['Conseils du homard', indices ? `${indices} × 0,00 €` : 'aucun'],
+    ['Conseils du homard', indices ? `${indices} × 15 s` : 'aucun'],
     ['Curiosités goûtées', `${Math.min(curieux, CURIOSITES)} / ${CURIOSITES}`],
     ['Poisson et homard grillés', 'annulés'],
     ['Pourboire', 'une pince']
