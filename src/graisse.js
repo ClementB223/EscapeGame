@@ -1,15 +1,17 @@
 // Le bac à graisse : sous l'évier, une croûte de graisse figée bouche la sortie. L'eau chaude la fait fondre.
 import * as THREE from 'three'
 import { plan, zone } from './scene.js'
-import { diorama } from './trois.js'
+import { diorama, profondeur } from './trois.js'
+import { relief } from './relief.js'
 import { decorg, REGLAGES } from './decorg.js'
 import { grain } from './decor1.js'
 import { charger, creerHeros, indices, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
 import { particules } from './liquide.js'
-import { chaqueImage, plusTard, anime, pause, entree } from './temps.js'
+import { chaqueImage, plusTard, anime, pause, entree, sortie } from './temps.js'
 import { sons } from './son.js'
-import { marquer } from './etat.js'
+import { marquer, vu, partie } from './etat.js'
+import { creerBonde, angle, CIBLE } from './bonde.js'
 import { parler, bruitage } from './parole.js'
 
 // Coordonnées de scène (1920 x 1080), calées sur le décor.
@@ -21,10 +23,17 @@ export const ARRIVEE = [486, 500]
 const ETIQ = [500, 352] // l'étiquette, sur le haut du cadre (px)
 const N = 34
 
-const INDICES = [
+// Avant d'avoir la fourchette, puis après. On ne dit pas tout de suite ce que cache la bonde.
+const INDICES_BONDE = [
   [[H, "Une croûte de graisse. Les cuisiniers versent tout dans l'évier, et voilà ce que ça donne."]],
+  [[H, "Les robinets sont grippés. Avec des nageoires, tu n'y arriveras pas. Il te faut un levier."], [H, "Cherche là où tout finit par tomber."]],
+  [[H, "La bonde, au fond du bac. Chaque anneau que tu pousses entraîne le suivant, à l'envers. Et le dernier entraîne le premier."]],
+  [[H, "Mets les quatre encoches là où ça brille : en bas à droite. Cale le grand anneau, puis ne pousse que les autres, du plus grand vers le plus petit."]]
+]
+const INDICES_ROBINETS = [
+  [[H, "Une fourchette. Pour un poisson, c'est un peu tôt. Mais ça fait un beau levier."]],
   [[H, "Le beurre, gamin. Dans une poêle froide, il reste dur. Dans une poêle chaude ?"]],
-  [[H, "Le robinet rouge, c'est l'eau chaude. Ouvre-le et laisse couler jusqu'à ce que la croûte fonde jusqu'à la sortie."]]
+  [[H, "Coince la fourchette dans le robinet rouge, c'est l'eau chaude. Laisse couler jusqu'à ce que la croûte fonde jusqu'à la sortie."]]
 ]
 
 export async function graisse(finir) {
@@ -41,11 +50,14 @@ export async function graisse(finir) {
 
   // Chaque colonne de croûte a son épaisseur et son grain ; la chaleur la fait fondre de gauche à droite.
   const cols = Array.from({ length: N }, (_, i) => ({ e: CROUTE.epais * (0.85 + Math.random() * 0.3), b: Math.random() * 14, f: 0, dy: 0, vy: 0, c: 0 }))
-  const jeu = { robinet: null, chaleur: 0, dur: 0, ouvert: false, parti: false, dit: {}, gratte: 0, lu: 0 }
+  const jeu = { robinet: null, chaleur: 0, dur: 0, ouvert: false, parti: false, dit: {}, gratte: 0, lu: 0, force: 0, regards: 0, occupe: false }
   const largeur = BAC.w / N
-  // Fausses pistes dessinées : une fourchette plantée dans la croûte, une bonde au fond du bac.
-  const fourchette = { x: 1185, y: CROUTE.haut + 70, vy: 0, rot: 0.38, tombe: false }
   const BONDE = [BAC.x + BAC.w * 0.5, BAC.y + BAC.h - 22]
+  // La fourchette est coincée dans la bonde : personne ne sait qu'elle est là. Une fois sortie, le poisson la prend
+  // dans sa bouche, et elle sert de levier pour les robinets.
+  // ou : 'bonde' (coincée), 'libre' (elle jaillit), 'sol', 'bouche'. prise : à quelle distance de la tête il la tient (px).
+  const SOL = [1270, BAC.y + BAC.h - 48]
+  const fourchette = { ou: vu('fourchette') ? 'sol' : 'bonde', x: SOL[0], y: SOL[1], rot: 1.42, z: 0.2, s: 1, prise: 34 }
   const coups = { n: 0 }
   // La croûte en 3D : une colonne par tranche, sur toute la profondeur du bac.
   const fibre = grain(); fibre.repeat.set(2, 2) // du papier, comme le reste du décor
@@ -78,22 +90,13 @@ export async function graisse(finir) {
     }
     forme.setDrawRange(0, v); pos.needsUpdate = uv.needsUpdate = true; forme.computeVertexNormals()
   }
-  // La fourchette plantée dans la croûte
-  const fourche = new THREE.Group(), metal = new THREE.MeshStandardMaterial({ color: '#B9C4C2', metalness: 0.6, roughness: 0.25 })
-  // Elle penche vers nous : le manche sort de la croûte, les dents restent dedans.
-  const manche = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 1.6, 10), metal); manche.position.y = 0.5; fourche.add(manche)
-  for (const dx of [-0.15, 0, 0.15]) { const dent = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.55, 8), metal); dent.position.set(dx, -0.5, 0); fourche.add(dent) }
-  const pont = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.08), metal); pont.position.y = -0.26; fourche.add(pont)
-  fourche.traverse((m) => { if (m.isMesh) m.castShadow = true }); fourche.scale.setScalar(1.3)
-  d.ajouter(fourche)
-  // La bonde, au fond du bac : une grille ronde contre la paroi du fond, en bas.
+  // La fourchette : du papier découpé (outils/fourchette.py), gonflé en relief comme le reste. Dents vers le bas, manche vers le haut.
+  const carte = await new THREE.TextureLoader().loadAsync('/img/sg/fourchette.webp'); carte.colorSpace = THREE.SRGBColorSpace; carte.anisotropy = 8
+  const fourche = new THREE.Group(), papierF = relief(carte, 60, 212, { pas: 2, rayon: 7, haut: 6, epaisseur: 0.05, couches: 3, tranche: '#5A6A67' })
+  papierF.position.y = 0.25; fourche.add(papierF); d.ajouter(fourche)
+  const eclat = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 1.5), new THREE.MeshBasicMaterial({ color: '#FFF6DC' })); eclat.position.set(-0.02, 0.5, 0.25); fourche.add(eclat)
+  const bonde = creerBonde(d, touches, [BONDE[0], BONDE[1] - 72], vu('fourchette'))
   const fonte = new THREE.MeshStandardMaterial({ color: '#5E6B66', metalness: 0.4, roughness: 0.5 })
-  const bonde = new THREE.Group(); bonde.position.copy(d.versMonde(BONDE[0], BONDE[1] - 55, -1.2))
-  bonde.add(new THREE.Mesh(new THREE.CircleGeometry(0.42, 28), new THREE.MeshStandardMaterial({ color: '#0E1A18', roughness: 1 })))
-  const anneau = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.07, 8, 28), fonte); bonde.add(anneau)
-  for (const a of [0, Math.PI / 2]) { const barre = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.07, 0.06), fonte); barre.rotation.z = a; barre.position.z = 0.03; bonde.add(barre) }
-  const chaine = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.025, 6, 12), fonte); chaine.position.set(0.5, 0.35, 0.05); bonde.add(chaine)
-  bonde.traverse((m) => { if (m.isMesh) m.receiveShadow = true }); d.ajouter(bonde)
   // La trappe de visite : une plaque boulonnée sur le dessus du cadre.
   const trappe = new THREE.Group(); trappe.position.set((1030 - 960) / 100, (540 - 408) / 100, 1.08)
   const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.46, 0.08), new THREE.MeshStandardMaterial({ color: '#6F7C74', metalness: 0.3, roughness: 0.55 })); trappe.add(plaque)
@@ -122,14 +125,22 @@ export async function graisse(finir) {
     })
     tracer(morceaux)
     graisseMat.color.setRGB((blanc + 16) / 255, (blanc - 8) / 255, (150 + jeu.dur * 60) / 255).convertSRGBToLinear()
-    // La fourchette tombe au fond quand la graisse qui la tenait a fondu.
-    const fi = Math.floor((fourchette.x - BAC.x) / largeur)
-    if (!fourchette.tombe && cols[fi]?.f > 0.6) fourchette.tombe = true
-    if (fourchette.tombe && fourchette.y < BAC.y + BAC.h - 40) { fourchette.vy += 500 * dt; fourchette.y = Math.min(BAC.y + BAC.h - 40, fourchette.y + fourchette.vy * dt); fourchette.rot += 2.6 * dt }
-    fourche.position.copy(d.versMonde(fourchette.x, fourchette.y, fourchette.tombe ? 0.2 : 0.95)); fourche.rotation.z = -fourchette.rot
-    fourche.rotation.x += ((fourchette.tombe ? 0 : 0.35) - fourche.rotation.x) * 0.1
+    if (fourchette.ou === 'bouche') { // le manche dans la bouche : en nageant, les dents en l'air ; sur un volant, calée dedans
+      const g = jeu.geste, vise = g ? g.rot : jeu.parti ? Math.PI * 1.5 : Math.PI - heros.sens * 0.3 + (jeu.creuse ? Math.sin(t * 22) * 0.16 : 0), k = g?.cale ? 1 : 0.5
+      fourchette.rot += (vise - fourchette.rot) * k; fourchette.prise += ((g ? PRISE : 34) - fourchette.prise) * k
+      const [bx, by] = bouche(heros.rot, heros.sens)
+      fourchette.x = heros.x + bx - Math.sin(fourchette.rot) * fourchette.prise; fourchette.y = heros.y + by + Math.cos(fourchette.rot) * fourchette.prise
+      fourchette.z = (g?.z ?? Z_NAGE) - 0.14 // juste derrière la tête : le manche disparaît dans la bouche
+    }
+    bonde.vivre()
+    const coincee = fourchette.ou === 'bonde'
+    eclat.visible = coincee; eclat.material.color.setScalar(0.8 + 0.2 * Math.sin(t * 5))
+    if (coincee) { // couchée derrière les anneaux, le manche vers la bonne encoche
+      const a = angle(CIBLE); fourche.position.copy(d.versMonde(BONDE[0], BONDE[1] - 72, -1.2)); fourche.position.x -= Math.sin(a) * 0.12; fourche.position.y += Math.cos(a) * 0.12
+      fourche.rotation.set(0, 0, a); fourche.scale.set(0.42, 0.35, 0.1)
+    } else { fourche.scale.setScalar(fourchette.s); fourche.position.copy(d.versMonde(fourchette.x, fourchette.y, fourchette.z)); fourche.rotation.set(0, 0, -fourchette.rot) }
     // Les volants des vannes tournent quand l'eau coule.
-    if (jeu.robinet) { const v = n['vanne_' + jeu.robinet]; v.userData.a = (v.userData.a || 0) - dt * 4; roue(v, v.userData.a) }
+    if (jeu.robinet && jeu.geste?.nom !== jeu.robinet) { const v = n['vanne_' + jeu.robinet]; v.userData.a = (v.userData.a || 0) - dt * 4; roue(v, v.userData.a) }
     if (jeu.robinet) {
       const chaud = jeu.robinet === 'chaud'
       for (let i = 0; i < 3; i++) pa.un({ x: ARRIVEE[0] + (Math.random() - 0.5) * 22, y: ARRIVEE[1] + i * 20, vy: 560, g: 700, vie: 0.6, r: 10, bas: CROUTE.haut + 10, c: chaud ? '#E9705C' : '#9FD0DA' })
@@ -137,13 +148,81 @@ export async function graisse(finir) {
       o.agite = Math.min(1, o.agite + 0.06)
     }
     // La croûte a fondu jusqu'à la sortie.
-    if (!jeu.ouvert && jeu.chaleur >= 1.18) ouvrir()
+    if (!jeu.ouvert && !jeu.occupe && jeu.chaleur >= 1.18) ouvrir()
   })
 
+  // Où est la bouche du poisson, par rapport à son centre (px), selon son inclinaison et son sens.
+  const Z_NAGE = profondeur(4), Z_VANNE = -1.9, PRISE = 80, BRAS = 158
+  const bouche = (rot, sens) => { const a = rot * Math.PI / 180, x = 104 * sens, y = 18; return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)] }
+  // Le poisson bondit hors du bac, la fourchette en bouche, la cale dans le volant et pèse dessus de tout son poids.
+  // Ouvrir : il arrive par le haut et tire vers le bas. Fermer : il arrive par le bas et pousse vers le haut.
+  async function manoeuvrer(nom, ouvre) {
+    jeu.occupe = true
+    const [vx, vy] = ROBINETS[nom], v = n['vanne_' + nom], a0 = ouvre ? -0.65 : 0.3, a1 = ouvre ? 0.36 : -0.55
+    const g = jeu.geste = { nom: null, rot: 0, cale: false, z: Z_NAGE }, mele = (a, b, k) => a + (b - a) * k
+    const courbe = (p, q, s, k) => (1 - k) ** 2 * p + 2 * k * (1 - k) * q + k * k * s
+    // La fourchette pointe vers l'axe du volant ; la bouche tourne autour, à bout de manche. a : en radians, vers le bas.
+    const place = (a, rot) => { const [bx, by] = bouche(rot, -1); return [vx + Math.cos(a) * BRAS - bx, vy + Math.sin(a) * BRAS - by] }
+    const viser = (a) => Math.atan2(Math.cos(a), -Math.sin(a))
+    const percer = () => cols.forEach((c, i) => { if (Math.abs(BAC.x + (i + 0.5) * largeur - heros.x) < 80) c.c = Math.max(c.c, 0.97) })
+    const croute = () => heros.y > CROUTE.haut - 60 && heros.y < CROUTE.haut + CROUTE.epais + 90
+    const gouttes = (x, k) => { for (let i = 0; i < k; i++) pa.un({ x: x + (Math.random() - 0.5) * 90, y: CROUTE.haut, vx: (Math.random() - 0.5) * 380, vy: -200 - Math.random() * 380, g: 1100, vie: 0.8, r: 5 + Math.random() * 7, c: i % 3 ? '#9FD0DA' : '#E6D39A' }) }
+    Object.assign(heros, { fixe: true, raide: true, sens: -1, vigueur: 1, vx: 0, vy: 0 })
+    // L'élan, au fond, le nez vers le haut.
+    const r0 = ouvre ? 0 : 14, [hx, hy] = place(a0, r0), x0 = heros.x, y0 = heros.y, q0 = heros.rot, dx = Math.max(BAC.x + 190, hx + 110), dy = 770
+    g.rot = Math.PI + 0.35
+    await anime(0.4, (k) => { heros.x = mele(x0, dx, k); heros.y = mele(y0, dy, k); heros.rot = mele(q0, 72, k) })
+    // Le bond : la fourchette crève la croûte, dents devant.
+    sons.grosseBulle(); let troue = false
+    await anime(0.6, (k) => {
+      heros.x = courbe(dx, dx - 40, hx, k); heros.y = courbe(dy, hy - 130, hy, k); heros.rot = mele(72, r0, k * k)
+      g.rot = mele(Math.PI + 0.35, viser(a0), k * k); g.z = mele(Z_NAGE, Z_VANNE, Math.max(0, k * 2 - 1)); heros.pantin.prof(g.z)
+      if (croute()) { percer(); if (!troue) { troue = true; sons.plouf(); bruitage('[CRAC]'); b.eclater(heros.x, CROUTE.haut + CROUTE.epais, 10); gouttes(heros.x, 16); o.agite = 1 } }
+    }, sortie)
+    // Calée dans les rayons. La première fois, c'est grippé : il se débat, suspendu au manche.
+    g.cale = true; g.nom = nom; sons.tinte()
+    const va = v.userData.a || 0
+    const tenir = (a, rot) => { [heros.x, heros.y] = place(a, rot); heros.rot = rot; g.rot = viser(a); v.userData.a = va - (a - a0); roue(v, v.userData.a) }
+    tenir(a0, r0)
+    if (!jeu.dit[nom + 'Force']) {
+      jeu.dit[nom + 'Force'] = 1; heros.tremble = 0.15; bruitage('[hnnngh…]')
+      await anime(0.9, (k) => tenir(a0 + Math.sin(k * Math.PI * 6) * 0.035 + k * 0.06, r0 + Math.sin(k * Math.PI * 6) * 9), (k) => k)
+      await anime(0.15, (k) => tenir(a0 + 0.06 - 0.06 * k, r0 - 8 * k)); heros.tremble = 0
+    }
+    sons.cran(); const r1 = ouvre ? 10 : -6, rd = heros.rot
+    await anime(0.5, (k) => tenir(mele(a0, a1, k), mele(rd, r1, k) + Math.sin(k * Math.PI) * 7), ouvre ? entree : sortie)
+    sons.cran(); if (partie.finie) return
+    basculer(nom, ouvre)
+    // Il décroche, se retourne et replonge par le trou.
+    g.cale = false; g.nom = null
+    const x1 = heros.x, y1 = heros.y, fx1 = Math.max(BAC.x + 230, x1 + 130), zs = g.z
+    heros.sens = 1; let mouille = false
+    await anime(0.75, (k) => {
+      heros.x = courbe(x1, (x1 + fx1) / 2 + 40, fx1, k); heros.y = courbe(y1, Math.min(y1, 210) - 120, 720, k); heros.rot = mele(-r1 - 25, 68, Math.min(1, k * 1.3))
+      g.rot = Math.PI * 1.5 + heros.rot * Math.PI / 180 - 0.2; g.z = mele(zs, Z_NAGE, Math.min(1, k * 2.2)); heros.pantin.prof(g.z)
+      if (croute()) { percer(); if (!mouille && heros.y > CROUTE.haut) { mouille = true; sons.plouf(); gouttes(heros.x, 18); b.eclater(heros.x, CROUTE.haut + CROUTE.epais + 30, 14); o.agite = 1 } }
+    }, (k) => k)
+    heros.pantin.prof(Z_NAGE); Object.assign(heros, { fixe: false, raide: false, vigueur: 0, vx: 120, vy: 260 })
+    jeu.geste = null; jeu.occupe = false
+  }
+  // Le robinet est grippé : sans levier, il bouge à peine.
+  async function forcer(nom) {
+    jeu.occupe = true; const v = n['vanne_' + nom], a0 = v.userData.a || 0, k0 = jeu.force++
+    heros.cible = [ARRIVEE[0] + 150, 660, -40]; heros.tremble = 0.6; sons.cran()
+    await anime(0.5, (k) => { v.userData.a = a0 - Math.sin(k * Math.PI * 4) * 0.12 * (1 - k); roue(v, v.userData.a) }, (x) => x)
+    v.userData.a = a0; roue(v, a0); heros.cible = null; heros.tremble = 0; jeu.occupe = false
+    if (fourchette.ou === 'sol') return parler([P, 'Grippé. Mais cette fourchette, par terre… Ça ferait un levier.'])
+    if (k0 === 0) return parler([P, "Je tire. Je pousse. Il ne bouge pas. C'est la graisse, elle a tout grippé."], [H, 'Des nageoires sur un robinet. Il te faudrait un levier, gamin.'])
+    parler([P, nom === 'chaud' ? 'Le rouge est grippé. Il me faut quelque chose pour faire levier.' : 'Le bleu non plus. Il me faut quelque chose pour faire levier.'])
+  }
   const tourner = (nom) => {
-    if (jeu.parti || jeu.ouvert) return
-    const avant = jeu.robinet
-    jeu.robinet = avant === nom ? null : nom
+    if (jeu.parti || jeu.ouvert || jeu.occupe || jeu.creuse) return
+    if (fourchette.ou === 'bonde' || fourchette.ou === 'sol') return forcer(nom)
+    manoeuvrer(nom, jeu.robinet !== nom)
+  }
+  // L'eau coule, ou s'arrête.
+  const basculer = (nom, ouvre) => {
+    jeu.robinet = ouvre ? nom : null
     sons.tinte(); sons.clapot()
     if (!jeu.robinet) return bruitage('[le robinet se ferme]')
     bruitage(nom === 'chaud' ? "[l'eau chaude arrive]" : "[l'eau froide arrive]")
@@ -155,7 +234,8 @@ export async function graisse(finir) {
   zone(touches, 'froid', 'Le robinet bleu. Ouvrir ou fermer', [fx - 55, fy - 55, 110, 110], () => tourner('froid')).dataset.nom = 'Le robinet bleu'
   // Foncer dans la croûte : ça craque, un peu, mais jamais assez.
   zone(touches, 'croute', 'La croûte de graisse', [BAC.x + 60, CROUTE.haut - 10, BAC.w - 160, CROUTE.epais + 20], async () => {
-    if (jeu.ouvert || jeu.coup) return
+    if (jeu.ouvert || jeu.coup || jeu.occupe) return
+    if (fourchette.ou === 'bouche') return creuser()
     jeu.coup = true; const x = Math.max(BAC.x + 160, Math.min(BAC.x + BAC.w - 160, heros.x))
     heros.cible = [x, CROUTE.haut + CROUTE.epais + 40, -60]; await pause(0.35)
     sons.cran(); bruitage(jeu.dur > 0.5 ? '[TONK]' : '[CRAC]'); b.eclater(x, CROUTE.haut + CROUTE.epais + 20, 6); heros.tremble = 1
@@ -164,25 +244,32 @@ export async function graisse(finir) {
     if (n === 0) parler([P, "Je fonce dedans. Elle va bien finir par céder."])
     else if (n === 2) parler(jeu.dur > 0.5 ? [P, "Dure comme du bois. Je me suis fait une bosse."] : [P, "Trois coups de tête, trois miettes. Il me faudrait trois mois."], [H, "Tu as une tête de poisson, pas un marteau. Réfléchis plutôt."])
   })
-  // Fausse piste : la fourchette creuse vraiment un trou dans la croûte… qui se rebouche derrière.
-  zone(touches, 'fourchette', 'Une fourchette plantée dans la graisse', [1120, CROUTE.haut - 70, 140, 200], async () => {
-    marquer('?fourchette')
-    if (fourchette.tombe) return parler([P, 'La fourchette est tombée au fond. Bon débarras.'])
-    if (jeu.ouvert || jeu.creuse) return
-    jeu.creuse = true; const n = jeu.gratte++
-    heros.cible = [fourchette.x - 20, CROUTE.haut + CROUTE.epais + 50, -40]
-    if (n === 0) await parler([P, "Une fourchette ! Je peux creuser un passage avec."])
-    sons.papier(); bruitage('[grat… grat… grat]')
-    const fi = Math.floor((fourchette.x - BAC.x) / largeur), r0 = fourchette.rot
-    await anime(0.6, (k) => { fourchette.rot = r0 + Math.sin(k * Math.PI * 6) * 0.12 }, (x) => x, true)
-    fourchette.rot = r0
+  // Fausse piste : avec la fourchette, on creuse vraiment un trou dans la croûte… qui se rebouche derrière.
+  async function creuser() {
+    if (jeu.creuse) return
+    marquer('?fourchette'); jeu.creuse = true; const k0 = jeu.gratte++
+    const x = Math.max(BAC.x + 160, Math.min(BAC.x + BAC.w - 220, heros.x))
+    heros.cible = [x, CROUTE.haut + CROUTE.epais + 60, -25]
+    if (k0 === 0) parler([P, "Une croûte, une fourchette. Je peux creuser un passage."])
+    await pause(0.35); sons.papier(); bruitage('[grat… grat… grat]'); await pause(0.6)
+    const fi = Math.floor((x + 92 - BAC.x) / largeur)
     for (let i = fi - 2; i <= fi + 2; i++) if (cols[i]) cols[i].c = Math.min(0.72, cols[i].c + (i === fi ? 0.3 : Math.abs(i - fi) === 1 ? 0.2 : 0.1))
-    b.eclater(fourchette.x, CROUTE.haut + CROUTE.epais, 4)
+    b.eclater(x + 92, CROUTE.haut + CROUTE.epais, 4)
     heros.cible = null; jeu.creuse = false
-    if (n === 0) parler([P, 'Ça creuse ! Un vrai petit tunnel. Encore quelques coups.'])
-    else if (n === 3) parler([P, 'Ça se rebouche derrière moi ! Cette graisse a de la mémoire.'], [H, "Plus que toi. Continue, tu sortiras pour Noël."], [H, "Et Noël, c'est le jour des huîtres. Évite."])
-    else if (n === 6) parler([P, "Je creuse, elle rebouche. Je creuse, elle rebouche. Il doit y avoir plus malin."])
+    if (k0 === 1) parler([P, 'Ça creuse ! Un vrai petit tunnel. Encore quelques coups.'])
+    else if (k0 === 3) parler([P, 'Ça se rebouche derrière moi ! Cette graisse a de la mémoire.'], [H, "Plus que toi. Continue, tu sortiras pour Noël."], [H, "Et Noël, c'est le jour des huîtres. Évite."])
+    else if (k0 === 6) parler([P, "Je creuse, elle rebouche. Je creuse, elle rebouche. Il doit y avoir plus malin."])
+  }
+  // La fourchette, une fois sortie de la bonde : on l'attrape.
+  const zFourchette = zone(touches, 'fourchette', 'Une fourchette. La prendre', [SOL[0] - 150, SOL[1] - 62, 300, 110], async () => {
+    if (fourchette.ou !== 'sol' || jeu.occupe) return
+    jeu.occupe = true; zFourchette.hidden = true
+    heros.cible = [SOL[0] - 92, SOL[1] - 30, 25]; await pause(0.4)
+    fourchette.ou = 'bouche'; sons.tinte(); await pause(0.15)
+    heros.cible = null; jeu.occupe = false
+    parler([P, 'Fe la tiens !'], [H, 'On ne parle pas la bouche pleine.'], [P, "J'ai dit : je la tiens. Voilà qui ferait un bon levier."])
   })
+  zFourchette.dataset.nom = 'La fourchette'; zFourchette.hidden = fourchette.ou !== 'sol'
   // Fausse piste : l'étiquette du bac. En gros : pas d'eau chaude. En tout petit : pas sur la porcelaine du chef.
   await d.image(await etiquette(), [ETIQ[0], ETIQ[1], 300, 70], 1.12)
   zone(touches, 'etiquette', 'Une étiquette, sur le bac', [ETIQ[0], ETIQ[1], 300, 70], () => {
@@ -191,16 +278,37 @@ export async function graisse(finir) {
     if (n === 1) return parler([P, "Il y a une ligne en tout petit, dessous : « … sur la porcelaine du chef. »"], [P, "Ce n'est pas pour le bac. C'est pour les assiettes."])
     parler([P, "« Jamais d'eau chaude… sur la porcelaine du chef. » Rien sur la graisse."])
   }).dataset.z = 1.12
-  piste(touches, 'bonde', 'La bonde, au fond du bac', [BONDE[0] - 60, BONDE[1] - 125, 120, 150], () => {
-    heros.cible = [BONDE[0], BONDE[1] - 70, 80]; sons.bouchon(); bruitage('[glou... glou.]'); o.agite = 0.6
-    plusTard(() => { heros.cible = null }, 1100)
-    parler([P, "Une bonde, au fond ! Si je vide le bac, la croûte descendra avec l'eau."], [P, "Elle s'entrouvre et se rebouche aussitôt. La graisse a tout colmaté, même en bas."])
-  }, [P, 'La bonde est collée. La graisse est partout. Même dans mes pensées.'])
+  // La bonde : on regarde dedans (bonde.js). Quelque chose est coincé derrière quatre anneaux.
+  zone(touches, 'bonde', 'La bonde, au fond du bac. Regarder dedans', [BONDE[0] - 66, BONDE[1] - 138, 132, 132], async () => {
+    if (jeu.occupe || jeu.creuse || jeu.parti) return
+    marquer('?bonde')
+    if (fourchette.ou !== 'bonde') return parler([P, "Plus rien ne brille, là-dedans. Et ça reste trop étroit pour moi."])
+    jeu.occupe = true; heros.cible = [BONDE[0] - 60, BONDE[1] - 110, 40]; sons.bouchon(); o.agite = 0.6
+    await pause(0.5); if (partie.finie) return
+    const libre = await bonde.fouiller(heros)
+    jeu.occupe = false
+    if (partie.finie) return
+    if (libre) return jaillir()
+    if (jeu.regards++ === 0) parler([P, "Des anneaux qui s'entraînent les uns les autres. Et derrière, quelque chose qui brille."], [H, "Ce qui brille au fond d'un égout, en général, on l'y laisse."])
+  }).dataset.nom = 'La bonde'
+  async function jaillir() {
+    jeu.occupe = true; marquer('fourchette')
+    const x0 = BONDE[0], y0 = BONDE[1] - 72
+    Object.assign(fourchette, { ou: 'libre', x: x0, y: y0, rot: -angle(CIBLE), z: -0.9, s: 0.35 })
+    sons.grosseBulle(); bruitage('[POP]'); b.eclater(x0, y0, 20); o.agite = 1
+    Object.assign(heros, { vx: -700, vy: -300 }); heros.tremble = 0.8
+    // Elle saute, tournoie, puis retombe au fond.
+    await anime(0.45, (k) => { fourchette.x = x0 + 110 * k; fourchette.y = y0 - 250 * k; fourchette.rot = 2.36 + 4.64 * k; fourchette.z = -0.9 + 1.1 * k; fourchette.s = 0.35 + 0.65 * k })
+    heros.tremble = 0
+    await anime(0.75, (k) => { fourchette.x = x0 + 110 + (SOL[0] - x0 - 110) * k; fourchette.y = y0 - 250 + (SOL[1] - y0 + 250) * k * k; fourchette.rot = 7 + (1.42 + Math.PI * 2 - 7) * k }, (x) => x)
+    sons.tinte(); sons.cran(); fourchette.ou = 'sol'; fourchette.rot = 1.42; zFourchette.hidden = false; jeu.occupe = false
+    parler([P, "Une fourchette ! C'était donc ça."], [H, 'Voilà où passent les couverts. Le chef accuse les clients depuis des années.'])
+  }
   piste(touches, 'trappe', 'Une trappe de visite, sur le bac', [880, 392, 300, 48], () => parler(
     [P, "Une trappe de visite, sur le dessus du bac !"],
     [P, "Boulonnée. De l'autre côté, évidemment. Les trappes s'ouvrent toujours de l'autre côté."]
   ), [P, 'La trappe. Boulonnée de dehors.'])
-  for (const [id, z] of [['chaud', -1.2], ['froid', -1.2], ['fourchette', -0.2], ['bonde', -0.2], ['trappe', -0.15]]) document.querySelector('#z-' + id).dataset.z = z
+  for (const [id, z] of [['chaud', -1.2], ['froid', -1.2], ['fourchette', 0.2], ['bonde', -1.0], ['trappe', -0.15]]) document.querySelector('#z-' + id).dataset.z = z
   const zSortie = zone(touches, 'sortie', 'La sortie, bouchée par la graisse', [SORTIE[0] - 140, SORTIE[1] - 80, 170, 160], () => jeu.ouvert ? partir() : parler([P, "Bouchée. La croûte arrive pile à sa hauteur."]))
   zSortie.dataset.nom = 'La sortie'
 
@@ -230,7 +338,7 @@ export async function graisse(finir) {
     return c
   }
   return {
-    aider: () => jeu.ouvert ? parler([H, 'La sortie, à droite. Tu attends que ça refige ?']) : indices('g', INDICES),
+    aider: () => jeu.ouvert ? parler([H, 'La sortie, à droite. Tu attends que ça refige ?']) : ['bonde', 'libre'].includes(fourchette.ou) ? indices('g', INDICES_BONDE) : indices('g2', INDICES_ROBINETS),
     async debut() {
       sons.plouf(); b.eclater(ARRIVEE[0] + 60, 600, 16)
       await pause(0.3)
