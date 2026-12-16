@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { plan, zone, L, H as HT } from './scene.js'
+import { plan, zone, cinema, L, H as HT } from './scene.js'
 import { charger, creerHeros, creerHomard, creerChef, indices, touche, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
 import { chaqueImage, plusTard, anime, pause, entree } from './temps.js'
@@ -7,8 +7,10 @@ import { etat, sauver, marquer, vu } from './etat.js'
 import { sons, tendre } from './son.js'
 import { parler, bruitage } from './parole.js'
 import { zoomer } from './zoom.js'
-import { diorama } from './trois.js'
+import { diorama, profondeur } from './trois.js'
 import { decor1, REGLAGES, zoneEn } from './decor1.js'
+import { creerMain } from './main_chef.js'
+import { creerVisage } from './visage_chef.js'
 
 const SEUIL = 0.8
 const INDICES = [
@@ -18,6 +20,9 @@ const INDICES = [
 ]
 // Position des pieds du chef et taille, selon le nombre de crans ouverts.
 const PLACES = [[1190, 640, 0], [1190, 628, 0.92], [1150, 720, 1.25], [1060, 860, 1.75]]
+// Au premier cran, il entre et marche vers le bac sans s'arrêter (secondes de la porte à la vitre). Chaque cran le fait accélérer.
+const MARCHE = 10
+const FOND_MAIN = 715 // la main ne descend pas plus bas : le tuyau et le gravier restent hors d'atteinte
 
 export async function salle1(finir) {
   const { m } = await charger(1) // les pantins
@@ -30,6 +35,7 @@ export async function salle1(finir) {
   const b = bulles(7, { x: 1370, y: 838, haut: 205 }, 24)
   creerHomard(9, 34, 850, 925)
   const heros = creerHeros(14, 34, [130, 190, 1790, 720], [760, 420], b.souffler)
+  const main = await creerMain(d, profondeur(14)), visage = await creerVisage(d)
   const touches = plan('touches', 0, 20) // fixe : en 3D, c'est la caméra qui bouge
   // Les trois crans gravés sur le couvercle : ils rougissent un à un.
   const marques = [1, 2, 3].map((i) => n['cran_' + i])
@@ -37,7 +43,7 @@ export async function salle1(finir) {
   const eclair = new THREE.PointLight('#FFB060', 0, 3.2, 0); marques[0].parent.add(eclair)
   const ROUGE = new THREE.Color('#FFC27A'), BRAISE = new THREE.Color('#FF7A1F'), NOIR = new THREE.Color(0)
 
-  const jeu = { crans: etat.crans, k: 0, pince: false, occupe: false, parti: false, secousse: 0, rates: 0 }
+  const jeu = { crans: etat.crans, k: 0, pince: false, occupe: false, parti: false, secousse: 0, rates: 0, pres: etat.crans, pas: 0, attaque: false, repos: 0.8 }
 
   // --- Vie de la scène ---
   chaqueImage((t, dt) => {
@@ -56,6 +62,8 @@ export async function salle1(finir) {
     for (const o of [n.tuyau, n.tuyau_gonfle]) { const p0 = o.userData.base.position; o.position.set(p0.x + tr, p0.y + tr / 2, p0.z) }
     tuyau.style.setProperty('--k', jeu.k); tuyau.classList.toggle('pret', jeu.k > SEUIL)
     jeu.secousse *= 0.7
+    visage.vivre(t, dt, heros, chef.leve, etat.reglages.calme)
+    if (jeu.crans && !cinema.actif && !document.querySelector('body:is(.titre,.servi),dialog[open]')) approcher(dt) // pas pendant l'accueil ni quand une fenêtre est ouverte
     n.loquet.position.x += (jeu.crans * 0.16 + jeu.secousse * 0.004 - n.loquet.position.x) * 0.4 // la crémaillère recule d'une dent
     n.coupelle.position.y = n.coupelle.userData.base.position.y + jeu.secousse * 0.004
     n.trappe.rotation.x += ((jeu.crans === 3 ? -1.1 : 0) - n.trappe.rotation.x) * 0.25
@@ -68,6 +76,52 @@ export async function salle1(finir) {
       if (pop > 0.01 && i === jeu.crans - 1) { eclair.position.copy(m.position).z += 0.6; eclair.intensity = pop * 14 } else if (i === jeu.crans - 1) eclair.intensity = 0
     })
   })
+
+  // Le chef marche vers l'aquarium. Arrivé à la vitre, il plonge la main, encore et encore.
+  function approcher(dt) {
+    if (jeu.pres < 3) {
+      const retard = jeu.crans - jeu.pres
+      jeu.pres = Math.min(3, jeu.pres + dt * Math.max(2 / MARCHE, retard * 1.1))
+      const i = Math.min(2, Math.floor(jeu.pres)), k = jeu.pres - i
+      chef.place = PLACES[i].map((v, j) => v + (PLACES[i + 1][j] - v) * k)
+      if ((jeu.pas -= dt) < 0) { jeu.pas = 1.1; sons.pas() }
+    } else if (!visage.la() && chef.ou[2] > 1.7) { chef.cache = true; visage.entrer(chef.ou) } // derniers pas : il vient coller son visage à la vitre
+    else if (visage.arrive() && !jeu.attaque && !jeu.parti && (jeu.repos -= dt) < 0) attaquer()
+    chef.marche = jeu.pres < 3 || !visage.la()
+  }
+  const silence = () => document.querySelector('#parole').hidden
+  async function attaquer() {
+    jeu.attaque = true; chef.leve = 1
+    const premiere = !jeu.vue; jeu.vue = true
+    // Chaque mouvement s'arrête net si le poisson saute : c'est alors « sauter » qui tient la main.
+    const bouger = (duree, f, courbe) => jeu.parti ? null : anime(duree, (k) => { if (!jeu.parti) f(k) }, courbe)
+    const borne = () => [Math.max(480, Math.min(1660, heros.x)), Math.max(330, Math.min(FOND_MAIN, heros.y))]
+    let frisson = 0, mouille = false
+    sons.tinte(); await pause(0.35)
+    const x0 = 1230 + (borne()[0] - 1230) * 0.35
+    await bouger(0.7, (k) => {
+      main.poser(1230 + (x0 - 1230) * k, -200 + 430 * k, 0, frisson += 0.08)
+      if (!mouille && main.y > 40) { mouille = true; sons.plouf(); b.eclater(main.x, 190, 18); jeu.secousse = 12 }
+    })
+    if (premiere && silence() && !jeu.parti) parler(jeu.crans === 3 ? [H, 'La trappe, gamin ! Saute !'] : [H, 'Sa main ! Reste en bas, il a le bras trop court pour le gravier. Et dépêche-toi !'])
+    // Elle cherche le poisson, puis elle frappe.
+    await bouger(1.3, () => { const [x, y] = borne(); main.poser(main.x + (x - main.x) * 0.2, main.y + (y - 150 - main.y) * 0.2, 0, frisson += 0.08) })
+    const [vx, vy] = borne(), ax = main.x, ay = main.y
+    await bouger(0.22, (k) => main.poser(ax + (vx - ax) * k, ay + (vy - ay) * k), entree)
+    await bouger(0.12, (k) => main.poser(vx, vy, k))
+    if (!jeu.parti) {
+      sons.clapot(); b.eclater(vx, vy + 40, 9)
+      // Touché : il glisse entre les doigts et file.
+      if (!heros.cible && Math.hypot(heros.x - vx, heros.y - vy) < 110) {
+        Object.assign(heros, { vx: (heros.x < vx ? -1 : 1) * 1100, vy: 420 }); sons.bulle(0.6)
+        if (!jeu.touche && silence()) { jeu.touche = true; parler([P, "Il m'a touché ! Heureusement que je suis gluant."]) }
+      }
+    }
+    if (!jeu.parti) await pause(0.35)
+    await bouger(0.7, (k) => main.poser(vx + (1230 - vx) * k, vy + (-200 - vy) * k, 1 - k * 0.4), entree)
+    if (jeu.parti) return
+    chef.leve = 0; jeu.repos = jeu.crans === 3 ? 1.6 : 4.5; jeu.attaque = false
+  }
 
   function montrerCrans() {
     const ouvert = jeu.crans === 3
@@ -148,12 +202,13 @@ export async function salle1(finir) {
     const bulle = await b.grosse(62, 225)
     sons.cran(); bruitage('[CLAC]'); b.eclater(bulle.x, 200); jeu.secousse = 26
     const clavier = tuyau.matches(':focus-visible')
-    jeu.crans++; etat.crans = jeu.crans; sauver(); montrerCrans(); marques[jeu.crans - 1].userData.pop = 1; chef.place = PLACES[jeu.crans]
+    jeu.crans++; etat.crans = jeu.crans; sauver(); montrerCrans(); marques[jeu.crans - 1].userData.pop = 1
+    if (jeu.crans === 1) { jeu.pres = 1; chef.place = PLACES[1] } // la porte s'ouvre
     jeu.occupe = false
     if (jeu.crans === 3) return ouvrir(clavier)
     sons.pas()
     if (jeu.crans === 1) parler([H, "Tiens. Un cran. En huit ans, je ne l'avais jamais vu bouger."], [H, 'Ne regarde pas la porte.'])
-    else parler([P, 'Il vient vers nous !'], [H, "Il cherche l'épuisette. Il la perd tous les soirs. Continue."])
+    else parler([P, 'Il vient vers nous !'], [H, "Il a encore perdu l'épuisette. Il va y aller à la main. Continue, vite !"])
   }
   const simple = () => etat.reglages.simple
   tuyau.addEventListener('pointerdown', (e) => { if (simple() || e.button) return; tuyau.setPointerCapture(e.pointerId); pincer() })
@@ -179,10 +234,31 @@ export async function salle1(finir) {
     if (jeu.parti) return
     jeu.parti = true; trappe.hidden = true
     Object.assign(heros, { fixe: true, sens: 1, vigueur: 1 })
-    const x0 = heros.x, y0 = heros.y
-    await anime(0.5, (k) => { heros.x = x0 + (1290 - x0) * k; heros.y = y0 + (560 - y0) * k })
-    sons.plouf(); bruitage('[PLOUF]'); b.eclater(1360, 300, 22)
-    await anime(0.55, (k) => { heros.x = 1290 + 80 * k; heros.y = 560 - 800 * k; heros.rot = -82 * Math.min(1, k * 2.5) }, entree)
+    // Sauvé in extremis : il prend son élan, la main plonge sur lui, et se referme juste sous sa queue.
+    const x0 = heros.x, y0 = heros.y, m0 = [main.x, main.y]
+    chef.leve = 1; jeu.pres = 3; chef.place = PLACES[3]
+    const dedans = m0[1] > 40
+    await anime(0.5, (k) => {
+      heros.x = x0 + (1290 - x0) * k; heros.y = y0 + (610 - y0) * k
+      main.poser(m0[0] + (1090 - m0[0]) * k, m0[1] + (250 - m0[1]) * k, 0, 1 + k)
+    })
+    if (!dedans) { sons.plouf(); b.eclater(1120, 190, 18) }
+    heros.tremble = 0.7
+    await anime(0.35, (k) => { main.poser(1090 - 25 * k, 250 - 45 * k, 0, 2 + k * 2); heros.y = 610 + 35 * k; heros.rot = -35 * k }) // l'un arme son bras, l'autre son élan
+    heros.tremble = 0; sons.plouf(); bruitage('[PLOUF]'); b.eclater(1330, 420, 22)
+    // Ils partent ensemble ; lui est plus rapide.
+    await anime(0.5, (k) => {
+      heros.x = 1290 + 80 * k; heros.y = 645 - 560 * k * k; heros.rot = -35 - 47 * Math.min(1, k * 2)
+      const q = Math.min(1, k * 1.7); main.poser(1065 + 245 * q, 205 + 345 * q * q, 0)
+    }, (t) => t)
+    sons.cran(); sons.clapot(); b.eclater(1330, 480, 16); jeu.secousse = 20
+    await anime(0.3, (k) => {
+      heros.x = 1370 + 14 * k; heros.y = 85 - 330 * k; heros.rot = -82
+      main.poser(1310 + 40 * k, 550 - 210 * k, Math.min(1, k * 2)) // elle le poursuit et claque dans le vide
+    }, (t) => t)
+    sons.papier(); await pause(0.25)
+    await anime(0.35, (k) => main.poser(1350, 340, 1 - k * 0.8, 1 + k * 2)) // rien dedans
+    await pause(0.2)
     finir()
   }
   function aider() {
