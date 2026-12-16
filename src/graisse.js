@@ -9,6 +9,7 @@ import { bulles } from './eau.js'
 import { particules } from './liquide.js'
 import { chaqueImage, plusTard, anime, pause, entree } from './temps.js'
 import { sons } from './son.js'
+import { marquer } from './etat.js'
 import { parler, bruitage } from './parole.js'
 
 // Coordonnées de scène (1920 x 1080), calées sur le décor.
@@ -17,6 +18,7 @@ export const CROUTE = { haut: 462, epais: 118 }
 export const SORTIE = [1560, 532]
 export const ROBINETS = { chaud: [232, 252], froid: [395, 252] }
 export const ARRIVEE = [486, 500]
+const ETIQ = [500, 352] // l'étiquette, sur le haut du cadre (px)
 const N = 34
 
 const INDICES = [
@@ -38,8 +40,8 @@ export async function graisse(finir) {
   const touches = plan('touches', 0, 20)
 
   // Chaque colonne de croûte a son épaisseur et son grain ; la chaleur la fait fondre de gauche à droite.
-  const cols = Array.from({ length: N }, (_, i) => ({ e: CROUTE.epais * (0.85 + Math.random() * 0.3), b: Math.random() * 14, f: 0, dy: 0, vy: 0 }))
-  const jeu = { robinet: null, chaleur: 0, dur: 0, ouvert: false, parti: false, dit: {} }
+  const cols = Array.from({ length: N }, (_, i) => ({ e: CROUTE.epais * (0.85 + Math.random() * 0.3), b: Math.random() * 14, f: 0, dy: 0, vy: 0, c: 0 }))
+  const jeu = { robinet: null, chaleur: 0, dur: 0, ouvert: false, parti: false, dit: {}, gratte: 0, lu: 0 }
   const largeur = BAC.w / N
   // Fausses pistes dessinées : une fourchette plantée dans la croûte, une bonde au fond du bac.
   const fourchette = { x: 1185, y: CROUTE.haut + 70, vy: 0, rot: 0.38, tombe: false }
@@ -113,7 +115,8 @@ export async function graisse(finir) {
     cols.forEach((k, i) => {
       const cible = jeu.ouvert ? 1 : Math.max(0, Math.min(1, front - i))
       k.f += (cible - k.f) * 0.35
-      const e = k.e * (1 - k.f) * (1 + jeu.dur * 0.15)
+      k.c = Math.max(0, k.c - dt * 0.05) // le creux de la fourchette : la graisse le rebouche, doucement
+      const e = k.e * (1 - k.f) * (1 + jeu.dur * 0.15) * (1 - k.c)
       if (e < 6) { if (morceaux.at(-1).length) morceaux.push([]); return }
       morceaux.at(-1).push({ x: BAC.x + (i + 0.5) * largeur, haut: CROUTE.haut + Math.sin(i * 3.1) * 5 + k.f * 10 + Math.sin(t * 2 + i) * k.f * 5, bas: CROUTE.haut + e + Math.sin(i * 2.3) * 7, i })
     })
@@ -145,7 +148,7 @@ export async function graisse(finir) {
     if (!jeu.robinet) return bruitage('[le robinet se ferme]')
     bruitage(nom === 'chaud' ? "[l'eau chaude arrive]" : "[l'eau froide arrive]")
     if (nom === 'froid' && !jeu.dit.froid) { jeu.dit.froid = 1; plusTard(() => parler([P, 'Brr. La graisse blanchit. Elle durcit, même.'], [H, "Bravo. Tu fais de la pâte à tarte."]), 1800) }
-    if (nom === 'chaud' && !jeu.dit.chaud) { jeu.dit.chaud = 1; plusTard(() => parler([P, 'Ça fond ! Ça sent la frite.'], [P, "Il ne faut pas que j'arrête avant que ce soit fondu jusqu'à la sortie."]), 1600) }
+    if (nom === 'chaud' && !jeu.dit.chaud) { jeu.dit.chaud = 1; plusTard(() => parler(...(jeu.lu === 1 ? [[P, "Tant pis pour l'étiquette."]] : []), [P, 'Ça fond ! Ça sent la frite.'], [P, "Il ne faut pas que j'arrête avant que ce soit fondu jusqu'à la sortie."]), 1600) }
   }
   const [cx, cy] = ROBINETS.chaud, [fx, fy] = ROBINETS.froid
   zone(touches, 'chaud', "Le robinet rouge. Ouvrir ou fermer", [cx - 55, cy - 55, 110, 110], () => tourner('chaud')).dataset.nom = 'Le robinet rouge'
@@ -161,11 +164,33 @@ export async function graisse(finir) {
     if (n === 0) parler([P, "Je fonce dedans. Elle va bien finir par céder."])
     else if (n === 2) parler(jeu.dur > 0.5 ? [P, "Dure comme du bois. Je me suis fait une bosse."] : [P, "Trois coups de tête, trois miettes. Il me faudrait trois mois."], [H, "Tu as une tête de poisson, pas un marteau. Réfléchis plutôt."])
   })
-  piste(touches, 'fourchette', 'Une fourchette plantée dans la graisse', [1120, CROUTE.haut - 70, 140, 200], () => {
+  // Fausse piste : la fourchette creuse vraiment un trou dans la croûte… qui se rebouche derrière.
+  zone(touches, 'fourchette', 'Une fourchette plantée dans la graisse', [1120, CROUTE.haut - 70, 140, 200], async () => {
+    marquer('?fourchette')
     if (fourchette.tombe) return parler([P, 'La fourchette est tombée au fond. Bon débarras.'])
-    heros.cible = [fourchette.x - 20, CROUTE.haut + CROUTE.epais + 50, -40]; sons.papier(); plusTard(() => { heros.cible = null }, 900)
-    parler([P, "Une fourchette ! Je peux creuser un passage avec."], [P, "... J'ai gratté trois miettes. À ce rythme, je sors pour Noël."], [H, "Et encore. Noël, c'est le jour des huîtres. Évite."])
-  }, [P, "La fourchette. Trois miettes par heure. Non."])
+    if (jeu.ouvert || jeu.creuse) return
+    jeu.creuse = true; const n = jeu.gratte++
+    heros.cible = [fourchette.x - 20, CROUTE.haut + CROUTE.epais + 50, -40]
+    if (n === 0) await parler([P, "Une fourchette ! Je peux creuser un passage avec."])
+    sons.papier(); bruitage('[grat… grat… grat]')
+    const fi = Math.floor((fourchette.x - BAC.x) / largeur), r0 = fourchette.rot
+    await anime(0.6, (k) => { fourchette.rot = r0 + Math.sin(k * Math.PI * 6) * 0.12 }, (x) => x, true)
+    fourchette.rot = r0
+    for (let i = fi - 2; i <= fi + 2; i++) if (cols[i]) cols[i].c = Math.min(0.72, cols[i].c + (i === fi ? 0.3 : Math.abs(i - fi) === 1 ? 0.2 : 0.1))
+    b.eclater(fourchette.x, CROUTE.haut + CROUTE.epais, 4)
+    heros.cible = null; jeu.creuse = false
+    if (n === 0) parler([P, 'Ça creuse ! Un vrai petit tunnel. Encore quelques coups.'])
+    else if (n === 3) parler([P, 'Ça se rebouche derrière moi ! Cette graisse a de la mémoire.'], [H, "Plus que toi. Continue, tu sortiras pour Noël."], [H, "Et Noël, c'est le jour des huîtres. Évite."])
+    else if (n === 6) parler([P, "Je creuse, elle rebouche. Je creuse, elle rebouche. Il doit y avoir plus malin."])
+  })
+  // Fausse piste : l'étiquette du bac. En gros : pas d'eau chaude. En tout petit : pas sur la porcelaine du chef.
+  await d.image(await etiquette(), [ETIQ[0], ETIQ[1], 300, 70], 1.12)
+  zone(touches, 'etiquette', 'Une étiquette, sur le bac', [ETIQ[0], ETIQ[1], 300, 70], () => {
+    marquer('?etiquette'); const n = jeu.lu++
+    if (n === 0) return parler([P, "Une étiquette, collée sur le bac : « NE JAMAIS VERSER D'EAU CHAUDE ! »"], [P, "Ah. Bon. Pas d'eau chaude, alors."])
+    if (n === 1) return parler([P, "Il y a une ligne en tout petit, dessous : « … sur la porcelaine du chef. »"], [P, "Ce n'est pas pour le bac. C'est pour les assiettes."])
+    parler([P, "« Jamais d'eau chaude… sur la porcelaine du chef. » Rien sur la graisse."])
+  }).dataset.z = 1.12
   piste(touches, 'bonde', 'La bonde, au fond du bac', [BONDE[0] - 60, BONDE[1] - 125, 120, 150], () => {
     heros.cible = [BONDE[0], BONDE[1] - 70, 80]; sons.bouchon(); bruitage('[glou... glou.]'); o.agite = 0.6
     plusTard(() => { heros.cible = null }, 1100)
@@ -194,6 +219,15 @@ export async function graisse(finir) {
     sons.plouf(); bruitage('[FLOUCH]')
     await anime(0.6, (k) => { heros.x = SORTIE[0] - 60 + 500 * k; heros.rot = 0 }, entree)
     finir()
+  }
+  // L'étiquette du bac : du papier jauni, un avertissement en gros, et la suite en tout petit.
+  async function etiquette() {
+    await document.fonts.load('40px "Londrina Solid"').catch(() => {})
+    const c = document.createElement('canvas'); c.width = 600; c.height = 140; const g = c.getContext('2d')
+    g.fillStyle = '#E8DDBF'; g.fillRect(4, 4, 592, 132); g.strokeStyle = '#A8382A'; g.lineWidth = 6; g.strokeRect(14, 14, 572, 112)
+    g.fillStyle = '#A8382A'; g.font = '40px "Londrina Solid", Impact, sans-serif'; g.textAlign = 'center'; g.fillText("NE JAMAIS VERSER", 300, 62); g.fillText("D'EAU CHAUDE !", 300, 104)
+    g.fillStyle = '#5A4A3A'; g.font = '15px "Atkinson Hyperlegible", sans-serif'; g.fillText('… sur la porcelaine du chef', 470, 122)
+    return c
   }
   return {
     aider: () => jeu.ouvert ? parler([H, 'La sortie, à droite. Tu attends que ça refige ?']) : indices('g', INDICES),

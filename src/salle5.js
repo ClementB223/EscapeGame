@@ -14,7 +14,7 @@ import { decoupe, ROND, X, Y } from './peint.js'
 import { charger, creerHeros, indices, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { chaqueImage, plusTard, anime, pause, entree } from './temps.js'
 import { penalite } from './chrono.js'
-import { etat, sauver } from './etat.js'
+import { etat, sauver, marquer } from './etat.js'
 import { sons } from './son.js'
 import { parler, bruitage } from './parole.js'
 
@@ -38,9 +38,19 @@ const NATURES = {
 const BOUTS = [
   { id: 'gravats', nom: 'Sous les gravats', x: 250, y: 1040, z: -1.3, rot: 0.4 },
   { id: 'echelle', nom: "Coincé dans l'échelle", x: 395, y: 600, z: -2.05, rot: -0.25 },
-  { id: 'pied', nom: 'Au pied du regard', x: 810, y: 985, z: -1.45, rot: 0.15 }
+  { id: 'pied', nom: 'Au pied du regard', x: 810, y: 985, z: -1.45, rot: 0.15 },
+  // Fausse piste : un bout d'un autre plan (celui du restaurant), quadrillé, à l'encre bleue. Il barre la mer.
+  { id: 'faux', nom: 'Coincé contre le pilier', x: 905, y: 700, z: -1.95, rot: -0.3, faux: true }
 ]
+const SORTIE = [560, 455] // la flèche peinte « SORTIE » (px) : un vieux marquage d'égoutier, vers un conduit muré
 const POCHE = { x: 790, y: 330, z: -2.45 }
+// La flèche « SORTIE » peinte au pochoir, tournée de l'angle a (radians, à l'écran) vers sa cible.
+function fleche(a) {
+  const c = document.createElement('canvas'); c.width = 440; c.height = 280; const g = c.getContext('2d')
+  g.globalAlpha = 0.85; g.fillStyle = '#E8D27A'; g.font = 'bold 54px Impact, "Londrina Solid", sans-serif'; g.textAlign = 'center'; g.fillText('SORTIE', 220, 70)
+  g.translate(220, 170); g.rotate(a); g.fillRect(-90, -14, 130, 28); g.beginPath(); g.moveTo(40, -44); g.lineTo(100, 0); g.lineTo(40, 44); g.closePath(); g.fill()
+  return c
+}
 const melanger = (l) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]] } return l }
 const majuscule = (s) => s[0].toUpperCase() + s.slice(1)
 
@@ -168,8 +178,15 @@ export async function salle5(finir) {
     const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; return tx
   })()
   const matPapier = new THREE.MeshStandardMaterial({ map: papier, transparent: true, alphaTest: 0.5, roughness: 1, emissive: '#6E644C', emissiveIntensity: 0.35, side: THREE.DoubleSide })
+  const quadrille = (() => {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 96; const g = cv.getContext('2d')
+    g.fillStyle = '#EEF0EA'; g.beginPath(); g.moveTo(6, 6); g.lineTo(122, 4); g.lineTo(116, 46); g.lineTo(124, 92); g.lineTo(8, 90); g.lineTo(2, 50); g.closePath(); g.fill()
+    g.strokeStyle = '#9DB4CC'; g.lineWidth = 1; for (let i = 12; i < 128; i += 12) { g.beginPath(); g.moveTo(i, 4); g.lineTo(i, 92); g.stroke() } for (let j = 12; j < 96; j += 12) { g.beginPath(); g.moveTo(2, j); g.lineTo(124, j); g.stroke() }
+    g.strokeStyle = '#2B4FA0'; g.lineWidth = 3; g.strokeRect(24, 28, 60, 34); g.lineWidth = 5; g.beginPath(); g.moveTo(88, 30); g.lineTo(112, 60); g.moveTo(112, 30); g.lineTo(88, 60); g.stroke()
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; return tx
+  })()
   for (const b of BOUTS) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.32), matPapier.clone()) // chacun le sien : il s'efface seul
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.32), b.faux ? new THREE.MeshStandardMaterial({ map: quadrille, transparent: true, alphaTest: 0.5, roughness: 1, emissive: '#5C6470', emissiveIntensity: 0.35, side: THREE.DoubleSide }) : matPapier.clone()) // chacun le sien : il s'efface seul
     m.position.copy(d.versMonde(b.x, b.y, b.z)); m.rotation.set(b.id === 'gravats' ? -0.9 : 0, 0, b.rot)
     b.m = d.ajouter(m); if (trouves.has(b.id)) m.visible = false
   }
@@ -178,12 +195,16 @@ export async function salle5(finir) {
     trouves.add(b.id); z.hidden = true; sons.papier()
     await anime(0.35, (k) => { b.m.scale.setScalar(1 + k * 0.6); b.m.material.opacity = 1 - k }, undefined, true)
     b.m.visible = false; b.m.scale.setScalar(1)
-    const id = barrables.find((x) => !CONDUITS[x].connu), n = trouves.size
+    if (b.faux) {
+      majZones(); garder()
+      return parler([P, `Un bout de plan ! ${CONDUITS[idMer].nom} y est barré d'une grosse croix bleue.`], [P, "Bizarre. Celui-là est sur du papier quadrillé, à l'encre bleue. Les autres bouts étaient jaunes, à l'encre rouge."])
+    }
+    const id = barrables.find((x) => !CONDUITS[x].connu), n = BOUTS.filter((x) => !x.faux && trouves.has(x.id)).length
     const quoi = n === 1 ? "Un bout de papier… le plan des égouts ! Déchiré, évidemment." : n === 2 ? 'Encore un bout du plan.' : 'Le dernier bout du plan.'
     if (!id) { garder(); return parler([P, quoi], [P, "Il barre un conduit que je connais déjà. Merci du renseignement."]) }
     reveler(id)
     await parler([P, quoi], [P, `${CONDUITS[id].nom} y est barré à l'encre rouge : ${NATURES[CONDUITS[id].nature].plan}.`])
-    if (n === BOUTS.length && !CONDUITS[idMer].connu) await parler([P, "Avec les trois bouts, il ne reste que deux conduits possibles. Une onde bien placée, et je saurai."])
+    if (n === BOUTS.filter((x) => !x.faux).length && !CONDUITS[idMer].connu) await parler([P, "Avec les trois bouts, il ne reste que deux conduits possibles. Une onde bien placée, et je saurai."])
   }
 
   // --- La poche d'air : une bulle coincée derrière une grille du mur ; on la récupère ---
@@ -372,7 +393,7 @@ export async function salle5(finir) {
     for (const id of ids) {
       const c = CONDUITS[id], z = zones[id]; if (!z) continue
       const nom = c.connu ? (c.nature === 'mer' ? `${c.nom} : la mer ! Y aller` : `${c.nom} : ${NATURES[c.nature].dit}`)
-        : `${c.nom}, ${NATURES[c.nature].trace} : ${bulles ? `envoyer une onde (${bulles} bulle${bulles > 1 ? 's' : ''})` : 'y aller sans savoir'}`
+        : `${c.nom}, ${NATURES[c.nature].trace}${id === idMer && trouves.has('faux') ? ' (barré sur le papier quadrillé)' : ''} : ${bulles ? `envoyer une onde (${bulles} bulle${bulles > 1 ? 's' : ''})` : 'y aller sans savoir'}`
       z.dataset.nom = nom; z.setAttribute('aria-label', nom)
       z.classList.toggle('sortie', c.connu && c.nature === 'mer')
     }
@@ -395,6 +416,14 @@ export async function salle5(finir) {
     const z = zone(touches, 'bout-' + b.id, `${b.nom} : un bout de papier`, [b.x - 50, b.y - 45, 100, 90], () => ramasser(b, z))
     z.dataset.z = b.z; z.hidden = trouves.has(b.id)
   }
+  // La flèche « SORTIE » : peinte par les égoutiers, du temps où ce conduit-là menait quelque part.
+  const mure = ids.find((id) => CONDUITS[id].nature === 'mur'), vise = CONDUITS[mure].bouche
+  await d.image(fleche(Math.atan2(vise[1] - SORTIE[1], vise[0] - SORTIE[0])), [SORTIE[0] - 110, SORTIE[1] - 70, 220, 140], -2.5)
+  zone(touches, 'fleche', 'Une flèche peinte sur le mur', [SORTIE[0] - 110, SORTIE[1] - 70, 220, 140], () => {
+    marquer('?fleche')
+    if (CONDUITS[mure].connu) return parler([P, `« SORTIE », vers ${CONDUITS[mure].nom.toLowerCase()}. Qui est muré. Merci, la flèche.`])
+    parler([P, `Une flèche peinte : « SORTIE ». Elle montre ${CONDUITS[mure].nom.toLowerCase()} !`], [H, "Une flèche d'égoutier. Elle date de quand ils avaient le droit de passer partout. Depuis, on a bouché pas mal de choses."])
+  }).dataset.z = -2.5
   const zPoche = zone(touches, 'poche', 'Une petite grille dans le mur : quelque chose brille derrière', [POCHE.x - 50, POCHE.y - 50, 100, 100], () => prendrePoche(zPoche))
   zPoche.dataset.z = POCHE.z; zPoche.hidden = poche
 

@@ -84,7 +84,7 @@ export async function salle6(finir, perdre) {
     sons.bouchon(); bruitage('[POP]'); b.eclater(FILTRE.x, FILTRE.y, 18)
     await anime(0.8, (q) => { k.x = FILTRE.x - 260 * q; k.y = FILTRE.y - 140 * Math.sin(q * 3.1) - 40 * q; k.rot = -360 * q }, rebond)
     k.rot = 0
-    await parler([K, 'Libre ! Merci, le poisson.'], [K, "La grille de sortie, tout au bout ? Je l'ai vue de près, j'y suis restée collée trois jours. Des losanges. Partout. Je les vois encore en fermant les yeux."], [K, 'Et ce levier, je le connais. Tout seul, personne ne le baisse. On tire ensemble quand tu es prêt.'])
+    await parler([K, 'Libre ! Merci, le poisson.'], [K, "La grille de sortie, tout au bout ? Je l'ai vue de près, j'y suis restée collée trois jours. Des losanges. Partout. Je les vois encore en fermant les yeux."], [K, "Et l'eau, chaude ! J'ai vu la sortie fumer, l'autre soir. Chaude, j'en mettrais mes antennes à couper."], [K, 'Et ce levier, je le connais. Tout seul, personne ne le baisse. On tire ensemble quand tu es prêt.'])
     await anime(0.7, (q) => { k.x = FILTRE.x - 260 + (1040 - FILTRE.x + 260) * q; k.y = FILTRE.y - 40 + (760 - FILTRE.y + 40) * q })
     k.aide = true // elle est au levier : maintenant seulement, on peut tirer à deux
   })
@@ -100,6 +100,13 @@ export async function salle6(finir, perdre) {
   z.dataset.nom = 'Le levier'; z.dataset.z = -0.8
   for (const id in ROUES) document.querySelector('#z-' + id).dataset.z = -1.15
   document.querySelector('#z-graffiti').dataset.z = -2.38
+  // Fausse piste : Gérard a aussi marqué la roue de la marée, à la craie. Gérard se trompe toujours.
+  await d.image(await craie(), [1100, 735, 300, 100], -2.38)
+  piste(touches, 'craie', 'Une marque à la craie', [1100, 735, 300, 100], () => parler(
+    [P, "À la craie, sous la roue de la marée : « MONTANTE ! » avec une flèche. Signé : G."],
+    k.libre ? [K, "G… comme Gérard. Le turbot. Celui qu'on n'a jamais revu."] : [P, 'G. Comme… Gérard ?']
+  ), [P, "La craie de Gérard : marée montante, d'après lui."])
+  document.querySelector('#z-craie').dataset.z = -2.38
   tirer(z, 1, (v) => { tire = k.aide ? v : Math.min(v, 22) }, ouvrir, () => parler([P, k.aide ? 'Il faut le tirer vers le bas. Quand je serai sûr.' : "Il faut le tirer vers le bas. S'il voulait bien bouger."]))
   async function ouvrir() {
     if (baisse) return
@@ -114,8 +121,22 @@ export async function salle6(finir, perdre) {
     // Un mauvais réglage coûte trente secondes : on réfléchit avant d'essayer toutes les combinaisons.
     penalite(30)
     try { await perdre() } finally { baisse = false } // même si le gag plante, le levier reste utilisable
+    // Elle avait juré « chaude »… Elle se rattrape, une fois.
+    if (k.libre && pos.temp === 0 && !k.avoue) { k.avoue = true; await parler([K, "Bon. La fumée, c'était peut-être la cuisine. Je suis une crevette, pas un thermomètre."]) }
   }
   return { aider: () => k.aide ? indices('s6', INDICES) : parler(SEUL), debut: () => parler([P, 'La dernière vanne. Trois roues, et pas une étiquette. Merci les plombiers.'], [P, 'Un mauvais réglage, et je remonte en cuisine. Trente secondes de perdues, au bas mot.'], [P, "J'ai déjà vu ces signes quelque part. Dans les salles d'avant."], [K, 'Psst...']) }
+}
+
+// La marque à la craie de Gérard, sous la roue de la marée.
+async function craie() {
+  await document.fonts.load('34px "Caveat Brush"')
+  const c = document.createElement('canvas'); c.width = 600; c.height = 200
+  const g = c.getContext('2d'); g.scale(2, 2); g.translate(150, 50); g.rotate(3 * Math.PI / 180)
+  g.textAlign = 'center'; g.fillStyle = '#F2EEE2cc'; g.strokeStyle = '#F2EEE2cc'; g.lineWidth = 4; g.lineCap = 'round'
+  g.font = '38px "Caveat Brush"'; g.fillText('MONTANTE !', -10, 4)
+  g.beginPath(); g.moveTo(95, 10); g.lineTo(118, -30); g.moveTo(104, -24); g.lineTo(118, -30); g.lineTo(121, -15); g.stroke()
+  g.font = '26px "Caveat Brush"'; g.fillText('— G.', 70, 38)
+  return c
 }
 
 // « Gérard est passé ici » : gratté sur le mur, comme .graffiti dans style.css.
@@ -124,7 +145,7 @@ async function graffiti() {
   const c = document.createElement('canvas'); c.width = 960; c.height = 300
   const g = c.getContext('2d'); g.scale(2, 2); g.translate(240, 75); g.rotate(-4 * Math.PI / 180)
   g.textAlign = 'center'; g.font = '34px "Caveat Brush"'; g.fillStyle = '#EADFCBaa'; g.fillText('Gérard est passé ici', 0, -12)
-  g.font = '30px "Caveat Brush"'; g.fillStyle = '#E9705Ccc'; g.fillText('TOUT EN CHAUD !', -50, 26)
-  g.font = '34px "Caveat Brush"'; g.fillStyle = '#EADFCBaa'; g.fillText('trous ronds', 110, 26)
+  g.font = '30px "Caveat Brush"'; g.fillStyle = '#E9705Ccc'; g.fillText('TOUT EN CHAUD !', -75, 26)
+  g.font = '34px "Caveat Brush"'; g.fillStyle = '#EADFCBaa'; g.fillText('trous ronds', 130, 26)
   return c
 }
