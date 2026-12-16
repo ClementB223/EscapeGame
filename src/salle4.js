@@ -430,7 +430,8 @@ export async function salle4(finir) {
     ampoule.material.emissiveIntensity = jeu.noir ? 0 : 1.2; ampouleLueur.intensity = jeu.noir ? 0 : 2.5
     if (jeu.noir && !jeu.vuLampe) { jeu.vuLampe = 1; parler([P, "Une deuxième chaînette ! … Ah non. C'était la lumière du placard."]) }
   }, () => parler([P, 'Une chaînette, sous l\'évier. Il faut tirer vers le bas.']))
-  zone(touches, 'homard', 'Le homard', [930, 440, 290, 180], () => document.querySelector('#b-aide').click())
+  // Avec l'épluche-légumes dans la bouche, tout le homard sert à scier son élastique ; sinon, il donne un conseil.
+  zone(touches, 'homard', 'Le homard', [930, 440, 290, 180], () => eco.ou === 'bouche' && !jeu.pince ? zEl.click() : document.querySelector('#b-aide').click())
   piste(touches, 'tropplein', 'Un petit trou en haut de l\'évier', [1190, 250, 85, 80], () => parler(
     [P, "Un petit trou, en haut de l'évier. Le trop-plein : je n'y passe même pas la tête."]
   ), [P, "Le trop-plein. Trop petit, et il mène au même endroit."])
