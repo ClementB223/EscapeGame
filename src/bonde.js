@@ -58,6 +58,12 @@ export function creerBonde(d, touches, [cx, cy], ouverte) {
   for (const a of [0, Math.PI / 2]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.034, 0.03), papier('#8D9B91')); b.rotation.z = a; b.position.z = 0.03; moyeu.add(b) }
   pose(moyeu, -1.13)
 
+  // Ce qui brille dépasse un peu au bord, là où il faut amener les encoches : un éclat qui palpite, en bas à droite.
+  const eclat = new THREE.Group(), lueur = new THREE.MeshBasicMaterial({ color: '#FFF6D8', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+  for (const [l, e, r] of [[0.16, 0.012, 0], [0.16, 0.012, Math.PI / 2], [0.09, 0.008, Math.PI / 4], [0.09, 0.008, -Math.PI / 4]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(l, e), lueur); m.rotation.z = r; eclat.add(m) }
+  eclat.add(new THREE.Mesh(new THREE.CircleGeometry(0.022, 16), lueur))
+  const ac = angle(CIBLE); eclat.position.set(centre.x - (R[0] + 0.01) * Math.sin(ac), centre.y + (R[0] + 0.01) * Math.cos(ac), -0.95) // comme l'encoche d'un anneau tourné de ac
+  d.ajouter(eclat); eclat.visible = !ouverte
   const justes = () => places.filter((p) => p === CIBLE).length
   let pousser = null
   const zones = anneaux.map((_, i) => {
@@ -69,7 +75,10 @@ export function creerBonde(d, touches, [cx, cy], ouverte) {
   const alignes = new Set() // les alignements ratés déjà commentés
 
   return {
-    vivre() { anneaux.forEach((g, i) => { g.rotation.z += (angle(tours[i]) - g.rotation.z) * 0.45 }) },
+    vivre() {
+      anneaux.forEach((g, i) => { g.rotation.z += (angle(tours[i]) - g.rotation.z) * 0.45 })
+      if (eclat.visible) { const t = performance.now() / 1000, k = 0.55 + 0.45 * Math.sin(t * 2.6); lueur.opacity = 0.35 + 0.6 * k; eclat.scale.setScalar(0.8 + 0.35 * k); eclat.rotation.z = t * 0.4 }
+    },
     // Rend vrai si la chose est libérée, faux si on est reparti avant.
     async fouiller(heros) {
       const cam = d.camera, p0 = cam.position.clone(), c0 = cam.cible.clone(), clavier = document.activeElement?.matches('.zone:focus-visible') ? document.activeElement : null
@@ -81,7 +90,7 @@ export function creerBonde(d, touches, [cx, cy], ouverte) {
       cam.position.set(centre.x + 0.55, centre.y + 0.5, 2.5); cam.cible.set(centre.x - 0.12, centre.y - 0.14, -1.05); cam.ampleur = 0.14
       const nez = [cx - 162, cy + 6, 4]; heros.cible = nez.slice()
       const sortir = document.createElement('button'); Object.assign(sortir, { type: 'button', className: 'bouton', id: 'b-revenir', textContent: 'Revenir' }); document.body.append(sortir)
-      if (!vus) { vus = -1; parler([P, 'Il fait noir, là-dedans. Et ces anneaux bougent encore, un peu.']) }
+      if (!vus) { vus = -1; parler([P, 'Il fait noir, là-dedans. Et ces anneaux bougent encore, un peu.'], [P, `Quelque chose brille, au bord, ${OU[CIBLE]}. Les encoches pourraient s'ouvrir dessus.`]) }
       const trouve = await new Promise((fin) => {
         const echap = (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]') && document.querySelector('#parole').hidden) fini(false) }
         const fini = (v) => { pousser = null; removeEventListener('keydown', echap, true); fin(v) }
@@ -105,7 +114,7 @@ export function creerBonde(d, touches, [cx, cy], ouverte) {
           }
         }
       })
-      if (trouve) { await pause(0.6); sons.bouchon() }
+      if (trouve) { eclat.visible = false; await pause(0.6); sons.bouchon() }
       sortir.remove(); cam.position.copy(p0); cam.cible.copy(c0); cam.ampleur = 1; heros.cible = null
       for (const z of zones) z.hidden = true
       for (const z of caches) z.hidden = false
