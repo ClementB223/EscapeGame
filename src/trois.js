@@ -398,7 +398,7 @@ export async function diorama(n, reglages = {}) {
     if (maintenant - derniere < 13) { requestAnimationFrame(rendre); return }
     derniere = maintenant
     const k = etat.reglages.calme ? 0 : 1, t = performance.now() / 1000, titre = accueil()
-    let bx = CAMERA.position.x + ((ecran.x - 960) / 960) * R.bouge[0] * k, by = CAMERA.position.y - ((ecran.y - 540) / 540) * R.bouge[1] * k, bz = CAMERA.position.z
+    let bx = CAMERA.position.x + ((ecran.x - 960) / 960) * R.bouge[0] * k * (CAMERA.ampleur ?? 1), by = CAMERA.position.y - ((ecran.y - 540) / 540) * R.bouge[1] * k * (CAMERA.ampleur ?? 1), bz = CAMERA.position.z
     if (titre) { bx += Math.sin(t * 0.13) * 2.2 * k; by += Math.sin(t * 0.21) * 0.5 * k; bz += 3.5 }
     but.copy(CAMERA.cible)
     const p = cinema.actif && k && !titre && parleur()

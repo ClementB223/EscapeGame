@@ -48,7 +48,7 @@ export function creerHeros(z, prof, bornes, [x, y], bulle, enDom = false) {
     }
     const v = Math.max(h.vigueur, Math.min(1, Math.hypot(h.vx, h.vy) / 500)), s = etat.reglages.calme ? 0 : h.tremble
     const parle = cinema.actif && !h.cible && !h.fixe && !etat.reglages.calme && parleEnCours(VOUS) // il s'anime en parlant
-    p.poser(h.x + (Math.random() - 0.5) * s * 12, h.y + (h.cible ? 0 : Math.sin(t * 2) * 7) + (Math.random() - 0.5) * s * 12 - (parle ? Math.abs(Math.sin(t * 7)) * 9 : 0), h.rot + (parle ? Math.sin(t * 7) * 5 : 0), h.sens, h.taille)
+    p.poser(h.x + (Math.random() - 0.5) * s * 12, h.y + (h.cible || h.raide ? 0 : Math.sin(t * 2) * 7) + (Math.random() - 0.5) * s * 12 - (parle ? Math.abs(Math.sin(t * 7)) * 9 : 0), h.rot + (parle ? Math.sin(t * 7) * 5 : 0), h.sens, h.taille)
     p.tourner('queue', Math.sin(t * (5 + v * 13)) * (9 + v * 13))
     p.tourner('nageoire', Math.sin(t * 4.2) * 16)
     p.tourner('dorsale', Math.sin(t * 3) * 3)

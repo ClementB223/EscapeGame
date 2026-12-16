@@ -276,3 +276,9 @@ html:has(.cinema)::before,html:has(.cinema)::after { translate:0 0 }
 .cinema :is(#outils,#chrono) { translate:0 -260%; visibility:hidden; transition:translate .35s steps(5),visibility 0s .35s }
 .fige { cursor:pointer }
 .fige .zone::before,.fige .zone::after { opacity:0 !important }
+
+/* La bonde (bac à graisse) : quatre zones rondes l'une dans l'autre, et de quoi repartir */
+.anneau { border-radius:50% }
+.anneau::after { display:none }
+#b-revenir { position:fixed; z-index:6; left:calc(var(--cote) + 2vw); bottom:calc(var(--bas) + 3vh); margin:0 }
+.servi #b-revenir { display:none }
