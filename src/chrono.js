@@ -1,6 +1,7 @@
 // Le chrono : 15 minutes avant que la table 7 soit servie. Il est sauvegardé avec la partie.
 import { etat, sauver } from './etat.js'
 import { sons } from './son.js'
+import { cinema } from './scene.js'
 export const DUREE = 15 * 60
 const el = document.querySelector('#chrono'), chiffres = el.querySelector('b')
 let actif = false, dernier = 0, vu = -1, auBout = null
@@ -17,7 +18,7 @@ function afficher() {
 }
 setInterval(() => {
   const now = performance.now(), dt = (now - dernier) / 1000; dernier = now
-  if (!actif) return
+  if (!actif || cinema.actif) return // le temps s'arrête pendant les cinématiques : on ne peut rien y faire
   etat.temps = Math.max(0, etat.temps - dt); afficher()
   if (etat.temps <= 0) { actif = false; sauver(); auBout?.() }
 }, 200)

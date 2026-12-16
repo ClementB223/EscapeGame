@@ -1,60 +1,59 @@
-// Les dialogues. Un personnage visible parle dans une bulle au-dessus de sa tête, qui le suit.
-// Un personnage hors champ (le homard quand il n'est pas dans la pièce) parle dans la boîte du bas.
-// Tout avance seul après un temps de lecture : on n'a jamais à valider pour continuer à jouer.
+// Les dialogues : un petit carton en bas de l'écran, le portrait de celui qui parle, et son texte qui s'écrit lettre à lettre.
+// Tout avance seul après un temps de lecture, ou d'un clic n'importe où.
+// À l'entrée d'une salle, le jeu attend la fin du dialogue. Partout ailleurs, on continue à nager et à jouer pendant qu'on parle.
 import { sons } from './son.js'
-import { ancres } from './scene.js'
+import { ancres, cinema } from './scene.js'
+import { etat } from './etat.js'
 const $ = (s) => document.querySelector(s)
-const boite = $('#parole'), dit = $('#dit'), qui = $('#qui'), bSuite = $('#suite')
+const boite = $('#parole'), dit = $('#dit'), qui = $('#qui'), lu = $('#lu'), visage = $('#visage'), bSuite = $('#suite')
 // Vrai quand la dernière action vient du clavier.
 let clavier = false
 addEventListener('keydown', () => { clavier = true }, true)
 addEventListener('pointerdown', () => { clavier = false }, true)
-let file = [], apres = null, voix = 0, retour = null, auto, parleur = null, bulle = null, enBulle = false
+let file = [], apres = null, voix = 0, retour = null, auto, parleur = null, present = false, debut = 0
 const lecture = (texte) => 1700 + texte.length * 52
+const FACE = { Vous: 0, 'Le homard': 1, 'Le chef': 2, 'La crevette': 3 } // la colonne dans portraits.webp (outils/portraits.py)
 
-// Bulle au-dessus de celui qui parle. Elle suit son ancre à chaque image.
-function montrerBulle(nom, texte, ancre) {
-  if (!bulle?.isConnected) { bulle = document.createElement('p'); bulle.className = 'pensee'; bulle.setAttribute('role', 'status') }
-  $('#scene').append(bulle)
-  bulle.dataset.qui = nom; bulle.textContent = texte
-  bulle.classList.remove('la'); void bulle.offsetWidth; bulle.classList.add('la')
-  const el = bulle
-  const suivre = () => {
-    if (!enBulle || el.dataset.qui !== nom || el.textContent !== texte) return
-    const a = ancre()
-    if (a) {
-      el.style.left = Math.max(300, Math.min(1620, a.x)) + 'px'; el.style.top = Math.max(250, a.y) + 'px'
-      el.classList.toggle('bas', a.y < 250)
-    }
-    requestAnimationFrame(suivre)
-  }
-  suivre()
+// Le texte entier est toujours dans la boîte : on ne fait que le découvrir. Les lecteurs d'écran, eux, lisent #lu d'un coup.
+let ecrit = 0
+function decouvrir(texte, n) {
+  ecrit = n
+  const reste = document.createElement('span'); reste.className = 'reste'; reste.textContent = texte.slice(n)
+  dit.replaceChildren(texte.slice(0, n), reste)
 }
-function cacherBulle() { enBulle = false; bulle?.classList.remove('la') }
+function finirTexte() { clearInterval(voix); decouvrir(dit.textContent, dit.textContent.length); visage.classList.remove('ouvert') }
 
 function afficher([nom, texte]) {
-  parleur = nom; dit.textContent = texte; qui.textContent = nom; boite.dataset.qui = nom
-  const ancre = ancres.get(nom)
-  if (ancre?.()) {
-    enBulle = true; boite.hidden = true; montrerBulle(nom, texte, ancre)
-  } else {
-    cacherBulle()
-    boite.hidden = false; boite.classList.remove('entre'); void boite.offsetWidth; boite.classList.add('entre')
-    bSuite.textContent = file.length ? 'Suite' : "D'accord"
+  if (nom !== parleur) { // un nouveau venu : le carton glisse, son portrait se retourne
+    const neuf = boite.hidden ? 'entre' : 'change'
+    boite.classList.remove('entre', 'change'); void boite.offsetWidth; boite.classList.add(neuf)
   }
-  clearInterval(voix); let n = 0
-  voix = setInterval(() => { sons.parle(); if (++n > Math.min(6, texte.length / 12)) clearInterval(voix) }, 85)
-  clearTimeout(auto); boite.style.setProperty('--lecture', lecture(texte) + 'ms')
-  auto = setTimeout(function avancer() { if (!boite.hidden && clavier && document.activeElement === bSuite) auto = setTimeout(avancer, 1000); else suite() }, lecture(texte))
+  parleur = nom; qui.textContent = nom === 'Vous' ? 'Le poisson' : nom; lu.textContent = nom + ' : ' + texte; boite.dataset.qui = nom
+  present = !!ancres.get(nom)?.() // il est dans la pièce : on ne retire pas le focus de la scène
+  visage.style.setProperty('--face', FACE[nom] ?? 0); visage.classList.remove('ouvert')
+  boite.hidden = false
+  bSuite.textContent = file.length ? 'Suite' : "D'accord"
+  clearInterval(voix); decouvrir(texte, etat.reglages.calme ? texte.length : 0)
+  if (etat.reglages.calme) sons.parle(nom)
+  else voix = setInterval(() => {
+    if (ecrit >= texte.length) return finirTexte()
+    decouvrir(texte, ecrit + 1)
+    const lettre = /[\p{L}\d]/u.test(texte[ecrit - 1])
+    if (ecrit % 2) { if (lettre) sons.parle(nom); visage.classList.toggle('ouvert', lettre && ecrit % 4 === 1) }
+  }, 30)
+  clearTimeout(auto)
+  auto = setTimeout(function attendre() { if (!boite.hidden && clavier && document.activeElement === bSuite) auto = setTimeout(attendre, 1000); else suite() }, lecture(texte))
 }
 
 export function parler(...lignes) {
   return new Promise((fin) => {
+    const fige = cinema.entree
     const ancien = apres; apres = fin; file = lignes.slice(1)
     const actif = document.activeElement
+    debut = performance.now(); cinema.jouer(fige)
     afficher(lignes[0])
     // Au clavier, dans la boîte, le focus va sur « Suite », puis revient là où il était.
-    if (clavier && !boite.hidden) { if (actif !== bSuite) retour = actif?.matches('.zone,#outils button') ? actif : null; bSuite.focus() }
+    if (clavier && (fige || !present)) { if (actif !== bSuite) retour = actif?.matches('.zone,#outils button') ? actif : null; bSuite.focus() }
     ancien?.()
   })
 }
@@ -64,12 +63,16 @@ export function suite() {
   if (!parleur) return
   if (file.length) return afficher(file.shift())
   const auClavier = clavier && document.activeElement === bSuite
-  boite.hidden = true; cacherBulle(); clearInterval(voix); clearTimeout(auto); parleur = null
+  boite.hidden = true; clearInterval(voix); clearTimeout(auto); parleur = null; cinema.jouer(false)
   if (auClavier) (retour?.isConnected && !retour.hidden ? retour : $('.zone.sortie:not([hidden])') || $('.zone:not([hidden])'))?.focus()
   retour = null
   const f = apres; apres = null; f?.()
 }
-bSuite.addEventListener('click', suite)
+// Un premier clic finit d'écrire la phrase, le suivant passe à la suite.
+const avancer = () => ecrit < dit.textContent.length ? finirTexte() : suite()
+bSuite.addEventListener('click', avancer)
+// Quand le jeu est figé, on peut cliquer n'importe où (mais pas avec le clic qui vient de lancer le dialogue).
+addEventListener('click', (e) => { if (cinema.actif && parleur && performance.now() - debut > 300 && !e.target.closest?.('#suite,#outils,dialog')) avancer() })
 export const parleEnCours = (nom) => parleur === nom
 
 // Les bruitages ne s'écrivent plus à l'écran : le son et l'animation suffisent.

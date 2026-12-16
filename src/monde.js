@@ -1,5 +1,5 @@
 // Ce que toutes les salles partagent : chargement, calques, héros, chef, homard.
-import { plan, image, souris, zone, ancres } from './scene.js'
+import { plan, image, souris, zone, ancres, cinema } from './scene.js'
 import { pantin } from './pantin.js'
 import { rendu3d } from './trois.js'
 import { chaqueImage } from './temps.js'
@@ -38,14 +38,15 @@ export function creerHeros(z, prof, bornes, [x, y], bulle, enDom = false) {
       const [cx, cy, r] = h.cible
       h.x += (cx - h.x) * 0.55; h.y += (cy - h.y) * 0.55; h.rot += (r - h.rot) * 0.55; h.sens = 1; h.vx = h.vy = 0
     } else if (!h.fixe) {
-      const [x1, y1, x2, y2] = bornes
-      const bx = Math.max(x1, Math.min(x2, souris.x + (souris.x > (x1 + x2) / 2 ? -240 : 240))), by = Math.max(y1, Math.min(y2, souris.y - 10))
+      const [x1, y1, x2, y2] = bornes, fige = cinema.actif // en cinématique, il flotte sur place
+      const bx = fige ? h.x : Math.max(x1, Math.min(x2, souris.x + (souris.x > (x1 + x2) / 2 ? -240 : 240))), by = fige ? Math.max(y1, Math.min(y2, h.y)) : Math.max(y1, Math.min(y2, souris.y - 10))
       h.vx += ((bx - h.x) * 3.2 - h.vx * 3.4) * dt; h.vy += ((by - h.y) * 3.2 - h.vy * 3.4) * dt
       h.x += h.vx * dt; h.y += h.vy * dt; h.rot += (h.vy * 0.03 * h.sens - h.rot) * 0.5
-      if (Math.abs(souris.x - h.x) > 60) h.sens = souris.x > h.x ? 1 : -1
+      if (!fige && Math.abs(souris.x - h.x) > 60) h.sens = souris.x > h.x ? 1 : -1
     }
     const v = Math.max(h.vigueur, Math.min(1, Math.hypot(h.vx, h.vy) / 500)), s = etat.reglages.calme ? 0 : h.tremble
-    p.poser(h.x + (Math.random() - 0.5) * s * 12, h.y + (h.cible ? 0 : Math.sin(t * 2) * 7) + (Math.random() - 0.5) * s * 12, h.rot, h.sens)
+    const parle = cinema.actif && !h.cible && !h.fixe && !etat.reglages.calme && parleEnCours(VOUS) // il s'anime en parlant
+    p.poser(h.x + (Math.random() - 0.5) * s * 12, h.y + (h.cible ? 0 : Math.sin(t * 2) * 7) + (Math.random() - 0.5) * s * 12 - (parle ? Math.abs(Math.sin(t * 7)) * 9 : 0), h.rot + (parle ? Math.sin(t * 7) * 5 : 0), h.sens)
     p.tourner('queue', Math.sin(t * (5 + v * 13)) * (9 + v * 13))
     p.tourner('nageoire', Math.sin(t * 4.2) * 16)
     p.tourner('dorsale', Math.sin(t * 3) * 3)

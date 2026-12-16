@@ -6,7 +6,7 @@
 // et les zones cliquables suivent les objets à l'écran.
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { plan, souris, scene, ancres, marges, L, H } from './scene.js'
+import { plan, souris, scene, ancres, cinema, marges, L, H } from './scene.js'
 import { chaqueImage } from './temps.js'
 import { etat } from './etat.js'
 import { gonfler, matierePerso } from './relief.js'
@@ -302,7 +302,7 @@ export async function diorama(n, reglages = {}) {
   const bouger = (e) => { pointeur = e; aViser = true }
   const viserSouris = () => {
     aViser = false
-    const e = pointeur; if (!e || document.body.classList.contains('titre')) return survoler(null)
+    const e = pointeur; if (!e || document.body.matches('.titre,.cinema,.fige')) return survoler(null) // ni à l'accueil, ni pendant une cinématique
     const sous = document.elementFromPoint(e.clientX, e.clientY), zDom = sous?.closest?.('.zone')
     if (zDom && !zDom.hidden) return survoler(zDom)
     if (sous && !scene.contains(sous)) return survoler(null) // un bouton, un dialogue par-dessus
@@ -338,17 +338,32 @@ export async function diorama(n, reglages = {}) {
 
   // --- Boucle de rendu ---
   let enCours = true, tour = 0
+  // En cinématique, la caméra s'avance et se tourne vers celui qui parle. S'il n'est pas dans la pièce, elle regarde le poisson.
+  const regard = CAMERA.cible.clone(), but = new THREE.Vector3(), place = new THREE.Vector3(), tete = new THREE.Vector3()
+  const parleur = () => {
+    for (const nom of [document.querySelector('#parole').dataset.qui, 'Vous']) {
+      const a = lire(nom)?.()
+      if (a) return tete.copy(versMonde(a.x, a.y, profAncre[nom] ?? 0))
+    }
+  }
   const rendre = () => {
     if (!enCours) return
     const k = etat.reglages.calme ? 0 : 1, t = performance.now() / 1000, titre = accueil()
     let bx = CAMERA.position.x + ((ecran.x - 960) / 960) * R.bouge[0] * k, by = CAMERA.position.y - ((ecran.y - 540) / 540) * R.bouge[1] * k, bz = CAMERA.position.z
     if (titre) { bx += Math.sin(t * 0.13) * 2.2 * k; by += Math.sin(t * 0.21) * 0.5 * k; bz += 3.5 }
+    but.copy(CAMERA.cible)
+    const p = cinema.actif && k && !titre && parleur()
+    if (p) {
+      place.copy(CAMERA.position).lerp(p, 0.24); bx = place.x; by = place.y; bz = place.z
+      but.lerp(p, 0.55); but.y -= 0.6 // un peu de place en bas pour le carton
+    }
     const v = titre ? 0.02 : 0.05
+    regard.lerp(but, cinema.entree ? 0.04 : 0.06)
     camera.position.x += (bx - camera.position.x) * v
     camera.position.y += (by - camera.position.y) * v
     camera.position.z += (bz - camera.position.z) * (titre ? 0.05 : 0.035)
-    camera.lookAt(CAMERA.cible)
-    if (aViser || (zoneVisee && (zoneVisee.hidden || !zoneVisee.isConnected))) viserSouris() // une fois par image, pas à chaque mouvement
+    camera.lookAt(regard)
+    if (aViser || (zoneVisee && (zoneVisee.hidden || !zoneVisee.isConnected || document.body.matches('.cinema,.fige')))) viserSouris() // une fois par image, pas à chaque mouvement
     if (flaque.intensity) flaque.intensity = 7 + Math.sin(t * 4) * 1.2
     LISERE_UNIF.gonfle.value = (Math.sin(t * 5) + 1) * 0.012
     if (++tour % 3 === 0) placerZones() // écrire le style des zones à chaque image force la page à tout recalculer

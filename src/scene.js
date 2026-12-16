@@ -7,6 +7,21 @@ export const souris = { x: 960, y: 480, active: false }
 // Où se trouve la tête de chaque personnage visible : les bulles de dialogue s'y accrochent.
 // nom → () => { x, y } ou null s'il n'est pas à l'écran.
 export const ancres = new Map()
+// L'entrée d'une salle (entree) est une cinématique : bandes noires, et caméra sur celui qui parle.
+// Tant qu'on y parle (actif), plus rien ne répond et le chrono attend.
+export const cinema = {
+  actif: false, entree: false,
+  async entrer(debut) {
+    this.entree = true; document.body.classList.add('cinema')
+    try { await debut() } finally { this.entree = false; document.body.classList.remove('cinema') }
+  },
+  jouer(oui) {
+    if (oui === this.actif) return
+    this.actif = oui; document.body.classList.toggle('fige', oui)
+    if (oui) scene.inert = true
+    else if (!document.body.matches('.titre,.rideau,.servi')) scene.inert = false // sinon, c'est main.js qui rendra la main
+  }
+}
 let ech = 1, ox = 0, oy = 0
 // Les bandes autour de la scène (écran plus large ou plus haut que 16:9), en px de scène : la 3D peut s'y prolonger.
 export const marges = () => ({ x: ox / ech, y: oy / ech })

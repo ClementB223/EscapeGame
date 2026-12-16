@@ -17,7 +17,7 @@ import { salle5 } from './salle5.js'
 import { salle6 } from './salle6.js'
 import { mer, assiette } from './fin.js'
 import { imagesPretes } from './monde.js'
-import { vider } from './scene.js'
+import { vider, cinema } from './scene.js'
 import { seSouvenir } from './memoire.js'
 import { demarrer, arreter, ecoule } from './chrono.js'
 import { arreter3d } from './trois.js'
@@ -75,7 +75,7 @@ async function passer(n) {
   etat.salle = n; if (n === FIN) arreter(); sauver()
   await pause(0.9); await ouvrir(n); etouffer(SON[n])
   document.body.classList.remove('rideau'); $('#scene').inert = false
-  await pause(0.7); salle.debut()
+  await pause(0.7); cinema.entrer(salle.debut)
 }
 $('#scene').inert = true
 const pret = ouvrir(etat.salle).then(() => document.body.classList.add('charge'))
@@ -86,7 +86,7 @@ async function lancer() {
   $('#accueil').inert = true; $('#outils').hidden = false; $('#scene').inert = false
   await pause(0.7); $('#accueil').hidden = true
   if (etat.salle < FIN) demarrer(servi)
-  salle.debut()
+  cinema.entrer(salle.debut)
 }
 if (partieEnCours()) { $('#reprendre').hidden = false; $('#jouer').textContent = 'Nouvelle partie' }
 $('#jouer').addEventListener('click', () => {

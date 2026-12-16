@@ -85,7 +85,7 @@ export async function decor1(d) {
     const creme = new THREE.Color('#FFFFFF'), rose = new THREE.Color('#FF8F78')
     gonfle.userData.gonfler = (k) => {
       for (let i = 0; i <= S; i++) {
-        const u = i / S, c = centres[i], f = 1.05 + k * (0.35 + 2.6 * Math.exp(-(((u - 0.875) / 0.055) ** 2)) + 0.5 * Math.exp(-(((u - 0.6) / 0.25) ** 2)))
+        const u = i / S, c = centres[i], f = 1.05 + k * (0.3 + 2.1 * Math.exp(-(((u - 0.875) / 0.055) ** 2)) + 0.5 * Math.exp(-(((u - 0.6) / 0.25) ** 2)))
         for (let j = 0; j < R; j++) {
           const v = (i * R + j) * 3
           pos.array[v] = c.x + (base[v] - c.x) * f; pos.array[v + 1] = c.y + (base[v + 1] - c.y) * f; pos.array[v + 2] = c.z + (base[v + 2] - c.z) * f
