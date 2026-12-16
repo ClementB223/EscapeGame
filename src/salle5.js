@@ -1,5 +1,7 @@
 // Les conduits : il fait noir, cinq conduits partent de la salle et un seul mène à la mer.
-// Le poisson n'a que trois bulles d'air : chacune envoie une onde, et ce qui revient dit ce qu'il y a au bout.
+// Le poisson n'a que deux bulles d'air : chacune envoie une onde, et ce qui revient dit ce qu'il y a au bout.
+// Qui fouille en sait plus : chaque bouche porte la trace de ce qu'il y a derrière, le courant file vers la mer,
+// trois bouts du plan de l'égoutier barrent des conduits, et une poche d'air cachée rend une bulle.
 // Un mur répond sec, une grille en morceaux, la vase avale tout, la mer renvoie une houle lente.
 // La rouille perce le conduit du haut dans celui du milieu : une onde envoyée dans l'un sonde aussi l'autre.
 // Bien s'y prendre suffit toujours ; s'engager dans un conduit bouché coûte une minute.
@@ -16,7 +18,7 @@ import { etat, sauver } from './etat.js'
 import { sons } from './son.js'
 import { parler, bruitage } from './parole.js'
 
-const X0 = 420, Y0 = 540, AIR = 3, VITESSE = 1500, PERTE = 60
+const X0 = 420, Y0 = 540, AIR = 2, VITESSE = 1500, PERTE = 60
 // bouche : où l'on entre ; dir : vers où file le conduit ; peint : un des trois conduits du dessin (on en voit le fond).
 const MODELE = {
   plafond: { nom: 'La buse du plafond', bouche: [BUSES.plafond.x, BUSES.plafond.y], dir: [0, -1], z: Z_BUSE, zone: [BUSES.plafond.x - 85, 0, 170, BUSES.plafond.y + 50] },
@@ -27,11 +29,18 @@ const MODELE = {
 }
 const FUITE = { haut: 'milieu', milieu: 'haut' }
 const NATURES = {
-  mur: { dit: 'un mur', fin: 1500, couleur: '#E9705C' },
-  grille: { dit: 'une grille', fin: 1535, couleur: '#E9705C' },
-  vase: { dit: 'de la vase', fin: 1560, couleur: '#9A7A48' },
-  mer: { dit: 'la mer', fin: 2200, couleur: '#8FE3F2' }
+  mur: { dit: 'un mur', fin: 1500, couleur: '#E9705C', trace: 'un bord propre, rien dessus', plan: '« muré »' },
+  grille: { dit: 'une grille', fin: 1535, couleur: '#E9705C', trace: 'des taches de rouille en losanges', plan: '« grille »' },
+  vase: { dit: 'de la vase', fin: 1560, couleur: '#9A7A48', trace: 'une coulure brune, qui sent la vase', plan: '« envasé »' },
+  mer: { dit: 'la mer', fin: 2200, couleur: '#8FE3F2', trace: 'des petits coquillages collés, et du sel blanc' }
 }
+// Les trois bouts du plan de l'égoutier, cachés dans la salle (px), et la poche d'air derrière sa grille.
+const BOUTS = [
+  { id: 'gravats', nom: 'Sous les gravats', x: 250, y: 1040, z: -1.3, rot: 0.4 },
+  { id: 'echelle', nom: "Coincé dans l'échelle", x: 395, y: 600, z: -2.05, rot: -0.25 },
+  { id: 'pied', nom: 'Au pied du regard', x: 810, y: 985, z: -1.45, rot: 0.15 }
+]
+const POCHE = { x: 790, y: 330, z: -2.45 }
 const melanger = (l) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]] } return l }
 const majuscule = (s) => s[0].toUpperCase() + s.slice(1)
 
@@ -55,7 +64,7 @@ export async function salle5(finir) {
     [...ids.map((id) => memo.natures[id])].sort().join() === [...NATURES_TIREES].sort().join()
   if (valide) ids.forEach((id) => Object.assign(CONDUITS[id], { nature: memo.natures[id], connu: false }))
   else melanger(NATURES_TIREES).forEach((n, i) => Object.assign(CONDUITS[ids[i]], { nature: n, connu: false }))
-  const garder = () => { etat.conduits = { natures: Object.fromEntries(ids.map((id) => [id, CONDUITS[id].nature])), connus: ids.filter((id) => CONDUITS[id].connu), bulles, erreurs }; sauver() }
+  const garder = () => { etat.conduits = { natures: Object.fromEntries(ids.map((id) => [id, CONDUITS[id].nature])), connus: ids.filter((id) => CONDUITS[id].connu), bulles, erreurs, bouts: [...trouves], poche }; sauver() }
   const idMer = ids.find((id) => CONDUITS[id].nature === 'mer')
   const finDe = (c) => c.peint ? NATURES[c.nature].fin : c.nature === 'mer' ? 700 : 330 // px : où l'onde s'arrête
   const boutDe = (c) => c.peint ? [finDe(c), c.bouche[1]] : [c.bouche[0] + c.dir[0] * finDe(c), c.bouche[1] + c.dir[1] * finDe(c)]
@@ -85,13 +94,123 @@ export async function salle5(finir) {
   }
   // Les lampes du fond des conduits peints : prêtes dès le début, éteintes (même raison que les ondes, plus bas).
   for (const id of ids) { const c = CONDUITS[id]; if (!c.peint) continue; c.lampeFond = d.lueur('#E9705C', 0, c.nature === 'mer' ? 8 : 4); if (c.nature === 'mer') c.lampeFond.placer(1880, c.bouche[1], -0.6); else c.lampeFond.placer(1530, c.bouche[1], 0.2) }
-  let occupe = false, parti = false, jour = 0, bulles = AIR, fuiteVue = false, plusDAir = false, erreurs = 0
-  if (valide) { bulles = Math.max(0, Math.min(AIR, Number.isInteger(memo.bulles) ? memo.bulles : AIR)); erreurs = Number.isInteger(memo.erreurs) ? memo.erreurs : 0; plusDAir = !bulles }
+  let occupe = false, parti = false, jour = 0, bulles = AIR, fuiteVue = false, plusDAir = false, erreurs = 0, poche = false
+  const trouves = new Set()
+  if (valide) {
+    poche = memo.poche === true
+    if (Array.isArray(memo.bouts)) memo.bouts.forEach((b) => { if (BOUTS.some((x) => x.id === b)) trouves.add(b) })
+    bulles = Math.max(0, Math.min(AIR + (poche ? 1 : 0), Number.isInteger(memo.bulles) ? memo.bulles : AIR)); erreurs = Number.isInteger(memo.erreurs) ? memo.erreurs : 0; plusDAir = !bulles
+  }
+
+  // --- Les traces sur les bouches : ce qu'il y a au bout laisse sa marque au bord (un mur, rien) ---
+  // Où poser une trace : sur le bord de l'ovale peint (a : angle, à l'écran), ou sur la collerette d'une buse.
+  const surBord = (c, a, r = 1) => c.peint
+    ? d.versMonde(c.bouche[0] + 92 * r * Math.cos(a), c.bouche[1] + (c.h / 2 + 4) * r * Math.sin(a), -0.95)
+    : new THREE.Vector3(X(c.bouche[0]) + Math.cos(a) * 0.7 * r, Y(c.bouche[1]), Z_BUSE + Math.sin(a) * 0.7 * r)
+  const matTrace = (color, emissive, k = 0.35) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, emissive, emissiveIntensity: k, side: THREE.DoubleSide })
+  const coquille = matTrace('#E8E0CC', '#8C877A', 0.45), sel = matTrace('#F6F6F0', '#B8BCB8', 0.5), boue = matTrace('#5A4222', '#2E2010', 0.5), rouille = matTrace('#A4522C', '#6A2C10', 0.55)
+  const GEO = { coquille: new THREE.ConeGeometry(0.045, 0.07, 7), sel: new THREE.CircleGeometry(0.06, 9), coulure: new THREE.CapsuleGeometry(0.03, 1, 4, 8), losange: new THREE.PlaneGeometry(0.075, 0.075) }
+  for (const id of ids) {
+    const c = CONDUITS[id], gr = new THREE.Group(), n = c.nature
+    // Sur l'ovale peint, l'arc bas-gauche (on le voit le mieux) ; sur une buse, l'avant de la collerette.
+    const arc = (i, nb) => c.peint ? Math.PI * (0.55 + 0.6 * i / (nb - 1)) : Math.PI * (0.15 + 0.7 * i / (nb - 1))
+    if (n === 'mer') {
+      for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(GEO.coquille, coquille); m.position.copy(surBord(c, arc(i, 9) + Math.sin(i * 7) * 0.05, 1 + Math.sin(i * 3.1) * 0.05)); m.rotation.set(c.peint ? Math.PI / 2 : 0, 0, i); m.scale.setScalar(0.8 + (i % 3) * 0.25); gr.add(m) }
+      for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(GEO.sel, sel); m.position.copy(surBord(c, arc(i, 6) + 0.12, 0.97)); m.position.z += 0.01; if (!c.peint) m.rotation.x = -Math.PI / 2; m.scale.set(1 + (i % 2), 0.6, 1); gr.add(m) }
+    }
+    if (n === 'vase') {
+      for (let i = 0; i < 4; i++) {
+        const l = 0.15 + (i % 3) * 0.12, m = new THREE.Mesh(GEO.coulure, boue), p = surBord(c, c.peint ? Math.PI * (0.62 + 0.1 * i) : Math.PI * (0.25 + 0.17 * i))
+        m.scale.set(1, l, 0.5); m.position.set(p.x, p.y - l / 2 - 0.03, p.z + 0.02); gr.add(m)
+      }
+    }
+    if (n === 'grille') {
+      for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(GEO.losange, rouille); m.position.copy(surBord(c, arc(i, 7), 1 + (i % 2 ? 0.06 : -0.04))); m.position.z += 0.02; if (!c.peint) m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI / 4; gr.add(m) }
+    }
+    d.ajouter(gr)
+  }
+
+  // --- Le courant : quelques grains flottent devant chaque bouche ; seule celle de la mer les aspire ---
+  const matGrain = new THREE.MeshStandardMaterial({ color: '#D8CFAE', roughness: 1, emissive: '#8A8470', emissiveIntensity: 0.6, transparent: true })
+  const geoGrain = new THREE.SphereGeometry(0.032, 6, 5)
+  const grains = []
+  for (const id of ids) {
+    const c = CONDUITS[id], [bx, by] = c.bouche
+    for (let i = 0; i < 6; i++) {
+      // Point de départ : dans la salle, devant la bouche ; point d'arrivée (la mer seulement) : dedans.
+      const depart = c.peint ? [bx - 120 - Math.random() * 110, by + (Math.random() - 0.5) * 200, -0.5]
+        : [bx + (Math.random() - 0.5) * 170, by - c.dir[1] * (70 + Math.random() * 110), Z_BUSE + 0.25 + Math.random() * 0.3]
+      const arrivee = c.peint ? [bx + 40, by + (depart[1] - by) * 0.3, -1.15] : [bx + (depart[0] - bx) * 0.2, by + c.dir[1] * 60, Z_BUSE]
+      const m = new THREE.Mesh(geoGrain, matGrain); m.scale.setScalar(0.7 + Math.random() * 0.8)
+      grains.push({ m: d.ajouter(m), mer: c.nature === 'mer', depart, arrivee, k: i / 6, ph: Math.random() * 6 })
+    }
+  }
+  const bougerGrains = (t, dt) => {
+    for (const g of grains) {
+      if (g.mer) {
+        // Aspiré : il glisse de plus en plus vite vers la bouche, s'y efface, et un autre arrive.
+        g.k = (g.k + dt * 0.22) % 1; const e = g.k * g.k
+        g.m.position.copy(d.versMonde(g.depart[0] + (g.arrivee[0] - g.depart[0]) * e, g.depart[1] + (g.arrivee[1] - g.depart[1]) * e + Math.sin(t * 2 + g.ph) * 6 * (1 - e), g.depart[2] + (g.arrivee[2] - g.depart[2]) * e))
+        g.m.visible = g.k > 0.04 && g.k < 0.94
+      } else g.m.position.copy(d.versMonde(g.depart[0] + Math.sin(t * 0.5 + g.ph) * 14, g.depart[1] + Math.sin(t * 0.37 + g.ph * 2) * 18, g.depart[2]))
+    }
+  }
+
+  // --- Le plan de l'égoutier, en trois morceaux : chacun barre un conduit bouché ---
+  // Il reste toujours deux conduits possibles : la mer, et un autre (s'il le peut, son voisin par la rouille).
+  const garde = FUITE[idMer] || ids.find((id) => CONDUITS[id].nature === 'vase')
+  const barrables = ids.filter((id) => id !== idMer && id !== garde)
+  const papier = (() => {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 96; const g = cv.getContext('2d')
+    g.fillStyle = '#D9CCA6'; g.beginPath(); g.moveTo(4, 10); g.lineTo(60, 2); g.lineTo(124, 12); g.lineTo(118, 50); g.lineTo(126, 90); g.lineTo(50, 94); g.lineTo(2, 86); g.lineTo(10, 46); g.closePath(); g.fill()
+    g.strokeStyle = '#3D5A78'; g.lineWidth = 3; for (const y of [26, 48, 70]) { g.beginPath(); g.moveTo(18, y); g.lineTo(108, y); g.stroke() }
+    g.strokeStyle = '#A8382A'; g.lineWidth = 5; g.beginPath(); g.moveTo(50, 36); g.lineTo(78, 60); g.moveTo(78, 36); g.lineTo(50, 60); g.stroke()
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; return tx
+  })()
+  const matPapier = new THREE.MeshStandardMaterial({ map: papier, transparent: true, alphaTest: 0.5, roughness: 1, emissive: '#6E644C', emissiveIntensity: 0.35, side: THREE.DoubleSide })
+  for (const b of BOUTS) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.32), matPapier.clone()) // chacun le sien : il s'efface seul
+    m.position.copy(d.versMonde(b.x, b.y, b.z)); m.rotation.set(b.id === 'gravats' ? -0.9 : 0, 0, b.rot)
+    b.m = d.ajouter(m); if (trouves.has(b.id)) m.visible = false
+  }
+  async function ramasser(b, z) {
+    if (occupe || parti || trouves.has(b.id)) return
+    trouves.add(b.id); z.hidden = true; sons.papier()
+    await anime(0.35, (k) => { b.m.scale.setScalar(1 + k * 0.6); b.m.material.opacity = 1 - k }, undefined, true)
+    b.m.visible = false; b.m.scale.setScalar(1)
+    const id = barrables.find((x) => !CONDUITS[x].connu), n = trouves.size
+    const quoi = n === 1 ? "Un bout de papier… le plan des égouts ! Déchiré, évidemment." : n === 2 ? 'Encore un bout du plan.' : 'Le dernier bout du plan.'
+    if (!id) { garder(); return parler([P, quoi], [P, "Il barre un conduit que je connais déjà. Merci du renseignement."]) }
+    reveler(id)
+    await parler([P, quoi], [P, `${CONDUITS[id].nom} y est barré à l'encre rouge : ${NATURES[CONDUITS[id].nature].plan}.`])
+    if (n === BOUTS.length && !CONDUITS[idMer].connu) await parler([P, "Avec les trois bouts, il ne reste que deux conduits possibles. Une onde bien placée, et je saurai."])
+  }
+
+  // --- La poche d'air : une bulle coincée derrière une grille du mur ; on la récupère ---
+  const grilleMur = new THREE.Group(), fer = matTrace('#6E8A8C', '#2A3A3C', 0.4)
+  for (const [w, h, x, y] of [[0.62, 0.05, 0, 0.29], [0.62, 0.05, 0, -0.29], [0.05, 0.62, 0.29, 0], [0.05, 0.62, -0.29, 0], [0.035, 0.58, -0.1, 0], [0.035, 0.58, 0.1, 0]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.05), fer); m.position.set(x, y, 0); grilleMur.add(m)
+  }
+  const trouNoir = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.56), new THREE.MeshBasicMaterial({ color: '#050A0C' })); trouNoir.position.z = -0.08; grilleMur.add(trouNoir)
+  grilleMur.position.copy(d.versMonde(POCHE.x, POCHE.y, POCHE.z)); grilleMur.traverse((m) => { if (m.isMesh) m.castShadow = true })
+  d.ajouter(grilleMur)
+  const bullePoche = d.ajouter(new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), new THREE.MeshStandardMaterial({ color: '#DFF6F8', transparent: true, opacity: 0.55, roughness: 0.05, emissive: '#8FD3DC', emissiveIntensity: 0.7, depthWrite: false })))
+  bullePoche.visible = !poche
+  async function prendrePoche(z) {
+    if (occupe || parti || poche) return
+    poche = true; z.hidden = true; occupe = true; sons.bulle(1)
+    const a = bullePoche.position.clone(), b = d.versMonde(heros.x, heros.y - 85, -0.5)
+    await anime(0.8, (k) => { bullePoche.position.lerpVectors(a, b, k) }, undefined, true)
+    bullePoche.visible = false
+    bulles++; const g = reserve[bulles - 1]; g.userData.partie = false; g.scale.setScalar(1)
+    plusDAir = false; majZones(); garder(); occupe = false
+    await parler([P, "Une poche d'air, coincée derrière la grille ! Une bulle de plus."])
+  }
 
   // --- Les bulles d'air : elles flottent au-dessus du poisson ; chaque onde en consomme une ---
   const verre = new THREE.MeshStandardMaterial({ color: '#DFF6F8', transparent: true, opacity: 0.5, roughness: 0.05, emissive: '#8FD3DC', emissiveIntensity: 0.6, depthWrite: false })
   const blanc = new THREE.MeshBasicMaterial({ color: '#FFFFFF' })
-  const reserve = Array.from({ length: AIR }, () => {
+  const reserve = Array.from({ length: AIR + 1 }, () => { // une de plus : la poche d'air cachée
     const g = new THREE.Group(), s = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 14), verre), r = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), blanc)
     r.position.set(-0.06, 0.07, 0.12); g.add(s, r); s.renderOrder = r.renderOrder = 15
     return d.ajouter(g)
@@ -159,6 +278,8 @@ export async function salle5(finir) {
       b.m.scale.setScalar(0.3 + k * 1.4); b.m.material.opacity = 0.7 * (1 - k); b.m.position.y += dt * 0.15
     }
     lueur.placer(heros.x, heros.y, 1.6)
+    bougerGrains(t, dt)
+    if (bullePoche.visible && !poche) bullePoche.position.copy(d.versMonde(POCHE.x + Math.sin(t * 1.7) * 6, POCHE.y + Math.sin(t * 2.3) * 5, POCHE.z - 0.12))
     reserve.forEach((g, i) => { if (!g.userData.partie) { g.visible = i < bulles; g.position.copy(d.versMonde(heros.x - 40 + i * 40, heros.y - 85 - Math.sin(t * 2.2 + i * 1.3) * 7, -0.5)) } })
     ids.forEach((id, i) => {
       const c = CONDUITS[id]
@@ -251,7 +372,7 @@ export async function salle5(finir) {
     for (const id of ids) {
       const c = CONDUITS[id], z = zones[id]; if (!z) continue
       const nom = c.connu ? (c.nature === 'mer' ? `${c.nom} : la mer ! Y aller` : `${c.nom} : ${NATURES[c.nature].dit}`)
-        : bulles ? `${c.nom} : envoyer une onde (${bulles} bulle${bulles > 1 ? 's' : ''})` : `${c.nom} : y aller sans savoir`
+        : `${c.nom}, ${NATURES[c.nature].trace} : ${bulles ? `envoyer une onde (${bulles} bulle${bulles > 1 ? 's' : ''})` : 'y aller sans savoir'}`
       z.dataset.nom = nom; z.setAttribute('aria-label', nom)
       z.classList.toggle('sortie', c.connu && c.nature === 'mer')
     }
@@ -270,15 +391,23 @@ export async function salle5(finir) {
     [P, "Ce qui passe dans l'un passe un peu dans l'autre. Une onde, par exemple."]
   ), [P, 'La rouille. Un trou entre le haut et le milieu.'])
   document.querySelector('#z-rouille').dataset.z = -1.45
+  for (const b of BOUTS) {
+    const z = zone(touches, 'bout-' + b.id, `${b.nom} : un bout de papier`, [b.x - 50, b.y - 45, 100, 90], () => ramasser(b, z))
+    z.dataset.z = b.z; z.hidden = trouves.has(b.id)
+  }
+  const zPoche = zone(touches, 'poche', 'Une petite grille dans le mur : quelque chose brille derrière', [POCHE.x - 50, POCHE.y - 50, 100, 100], () => prendrePoche(zPoche))
+  zPoche.dataset.z = POCHE.z; zPoche.hidden = poche
 
   const INDICES = [
-    [[H, "Trois bulles d'air, gamin. Une onde par bulle, et cinq trous. Fais le compte avant de souffler."]],
+    [[H, "Deux bulles d'air, gamin, et cinq trous. Fais le compte : avant de souffler, fouille."]],
+    [[H, "Regarde les bords des bouches : ce qu'il y a au bout y laisse sa trace. Et ce qui flotte devant sait où va le courant."]],
+    [[H, "Les égoutiers perdent toujours leurs plans. Il y en a des bouts par terre, dans l'échelle… Et une grille dans le mur qui cache de l'air."]],
     [[H, 'Un mur répond TOC. Une grille répond en morceaux. La vase avale tout et ne rend rien. La mer, elle, te renvoie une houle lente.']],
     [[H, "Regarde la rouille entre le conduit du haut et celui du milieu. Ils sont percés l'un dans l'autre : une onde pour deux."]],
     [[H, `La mer, c'est ${CONDUITS[idMer].nom.toLowerCase()}. Ne me remercie pas, ça me gêne.`]]
   ]
   return {
     aider: () => indices('s5', INDICES),
-    debut: () => parler([P, 'Il fait noir. Complètement noir. Même mes écailles ont peur.'], [P, "Cinq trous. Et trois bulles d'air en réserve : une onde chacune. Il va falloir viser juste."])
+    debut: () => parler([P, 'Il fait noir. Complètement noir. Même mes écailles ont peur.'], [P, "Cinq trous. Et deux bulles d'air en réserve : une onde chacune. Il va falloir viser juste… ou chercher un peu."])
   }
 }
