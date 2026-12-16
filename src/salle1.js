@@ -174,7 +174,6 @@ export async function salle1(finir) {
     const dialogue = parler([H, 'Trois. Eh bien voilà.'], [P, 'Et vous ?'], [H, 'Regarde mes pinces. File, gamin. Le bac du bar est juste à côté. On se retrouvera.'])
     if (clavier) document.querySelector('#suite').focus()
     await dialogue
-    if (clavier) trappe.focus()
   }
   async function sauter() {
     if (jeu.parti) return

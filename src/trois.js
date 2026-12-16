@@ -339,12 +339,12 @@ export async function diorama(n, reglages = {}) {
   // pour que maintenir (mordre le tuyau) et glisser (tirer le levier) marchent aussi, et que le clic qui suit tombe sur elle.
   const appuyer = (e) => {
     presser(true)
-    if (!zoneVisee || e.target.closest?.('.zone,button,dialog')) return
+    if (!zoneVisee || document.body.classList.contains('repos') || e.target.closest?.('.zone,button,dialog')) return
     const { clientX, clientY, pointerId, pointerType, button, buttons, isPrimary } = e
     zoneVisee.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX, clientY, pointerId, pointerType, button, buttons, isPrimary }))
     try { zoneVisee.setPointerCapture(pointerId) } catch { /* pointeur déjà relâché */ }
   }
-  const cliquer = (e) => { if (zoneVisee && !e.target.closest?.('.zone,button,dialog')) zoneVisee.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: e.clientX, clientY: e.clientY })) }
+  const cliquer = (e) => { if (zoneVisee && !document.body.classList.contains('repos') && !e.target.closest?.('.zone,button,dialog')) zoneVisee.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: e.clientX, clientY: e.clientY })) }
   const relacher = () => presser(false)
   const surFocus = (e) => survoler(e.target.closest?.('.zone') || null)
   addEventListener('pointermove', bouger); scene.addEventListener('pointerdown', appuyer, true); scene.addEventListener('click', cliquer); scene.addEventListener('focusin', surFocus)

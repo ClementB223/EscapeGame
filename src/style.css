@@ -33,11 +33,10 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer 
   white-space:nowrap; padding:4px 16px; background:var(--blanc); color:var(--noir); font:400 32px/1.2 var(--titre);
   clip-path:polygon(0 6%,98% 0,100% 92%,2% 100%);
 }
-/* Au survol, l'objet lui-même s'éclaire (trois.js) : le rond n'apparaît plus qu'au clavier, en repères et sur la sortie. */
-.zone:focus-visible::before,.reperes .zone::before,.sortie::before { opacity:1 }
-.zone:is(.vise,:focus-visible)::after,.sortie::after { opacity:1 }
-.zone.sortie::before { --c:var(--saumon) }
-.zone.sortie::after { background:var(--saumon) }
+/* Au survol, l'objet lui-même s'éclaire (trois.js) : le rond n'apparaît plus qu'au clavier et en repères.
+   Une sortie ne se distingue pas des autres objets : c'est au joueur de la trouver. */
+.zone:focus-visible::before,.reperes .zone::before { opacity:1 }
+.zone:is(.vise,:focus-visible)::after { opacity:1 }
 #z-trappe::after { bottom:auto; top:100%; translate:-50% 10px }
 #z-loquet::after { bottom:auto; top:20%; left:100%; translate:14px 0 }
 
@@ -215,24 +214,12 @@ body::after { content:''; position:fixed; inset:-10% -20%; z-index:5; pointer-ev
 
 /* Survol : une bulle de papier autour de l'objet, et l'étiquette en bulle arrondie. */
 .zone::before { inset:-10px; border-radius:50%; --c:var(--blanc); background:radial-gradient(circle at 28% 26%,#EADFCB99 0 6%,transparent 7%),radial-gradient(circle at 36% 18%,#EADFCB55 0 3%,transparent 4%),#EADFCB14; border:5px solid var(--c); box-shadow:4px 6px 0 #0B222966,inset -6px -8px 0 #0B22291f; scale:.82; transition:opacity .15s steps(2),scale .25s steps(3) }
-.zone:focus-visible::before,.reperes .zone::before,.sortie::before { scale:1 }
-.reperes .zone:not(:hover,:focus-visible,.sortie)::before { opacity:.5; border-style:dashed }
+.zone:focus-visible::before,.reperes .zone::before { scale:1 }
+.reperes .zone:not(:hover,:focus-visible)::before { opacity:.5; border-style:dashed }
 .zone::after { clip-path:none; border-radius:999px; padding:5px 22px 7px; box-shadow:3px 5px 0 #0B222980; rotate:0deg; translate:-50% -14px; scale:.8; transition:opacity .15s steps(2),scale .2s steps(2) }
-.zone:is(.vise,:focus-visible)::after,.sortie::after { scale:1 }
-.zone.sortie::before { --c:var(--saumon); background:radial-gradient(circle at 28% 26%,#E9705C99 0 6%,transparent 7%),#E9705C1f }
-
-
-/* Sorties : l'étiquette est un vrai bouton, avec une flèche, et la bulle appelle doucement. */
-.zone.sortie::after { content:attr(data-nom) '  ➜'; pointer-events:auto; cursor:pointer; font-size:36px; padding:6px 26px 8px }
-.zone.sortie:hover::after { background:var(--blanc) }
-.zone.sortie::before { animation:appel 1.4s steps(4) infinite }
-@keyframes appel { 50% { scale:1.07; opacity:.75 } }
-.calme .zone.sortie::before { animation:none }
-
-/* Une sortie ne se montre jamais d'elle-même : il faut la trouver au survol, comme le reste. */
-body:not(.reperes) .zone.sortie:not(:hover):not(:focus-visible)::before,
-body:not(.reperes) .zone.sortie:not(:hover):not(:focus-visible)::after { opacity:0; scale:.82; animation:none }
-.zone.sortie:not(:hover):not(:focus-visible)::after { pointer-events:none }
+.zone:is(.vise,:focus-visible)::after { scale:1 }
+/* Juste après un dialogue, le clic qui l'a fermé (ou un double clic) ne doit rien déclencher dans la salle. */
+.repos .zone { pointer-events:none }
 
 /* Étiquettes des objets en haut à droite : jamais sous le chrono */
 #z-loquet::after { left:auto; right:100%; top:22%; bottom:auto; translate:-14px 0 }

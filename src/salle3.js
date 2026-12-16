@@ -118,7 +118,6 @@ export async function salle3(finir) {
     jeu.occupe = false
   }
   async function reussir() {
-    const clavier = document.activeElement === zPlaque
     jeu.fini = etat.ticket = true; sauver(); montrer(); bruitage('[le ticket noircit]')
     await parler([C, "Qu'est-ce que c'est que ce ticket ? On ne lit plus rien !"], [C, "La sept ! Qu'est-ce qu'elle voulait, la sept ?"])
     // Il se retourne, file vers la porte du fond et disparaît dans la salle.
@@ -128,7 +127,6 @@ export async function salle3(finir) {
     jeu.libre = true; montrer() // il a disparu : la rigole est à nous
     await parler([H, 'Il est allé redemander. Tu as deux minutes. Trois, si le client est bavard.'], [P, "Qu'est-ce que vous faites dans l'évier ?"], [H, "On m'a déplacé. Ne pose pas de questions. Glisse."])
     jeu.occupe = false
-    if (clavier) zRigole.focus()
   }
   async function glisser() {
     if (jeu.parti || !jeu.libre) return

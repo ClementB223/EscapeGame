@@ -145,7 +145,6 @@ export async function salle2(finir) {
     // La vague n'est sauvegardée qu'une fois l'épuisette passée : recharger la page ne permet pas d'y échapper.
     if (jeu.sel < 3) { await pause(0.7); await epuisette(); etat.sel = jeu.sel; sauver(); jeu.occupe = false; return }
     etat.sel = jeu.sel; sauver()
-    const clavier = document.activeElement === zSel || document.activeElement === document.body
     sons.sel(); pa.sel(520, 570, 930)
     await pause(1.5)
     anime(2, (k) => { o.sel = k })
@@ -153,7 +152,6 @@ export async function salle2(finir) {
     await anime(1.5, (k) => { jeu.monte = k }, rebond)
     jeu.monte = 1; montrer()
     await parler([P, "C'est salé ! On dirait la maison."], [P, "Et le bouchon est remonté tout seul."], [H, "Tu vois l'épuisette ? Moi oui. Elle vient par ici. Ne m'attends pas."])
-    if (clavier) zBouchon.focus()
     jeu.occupe = false
   }
   // --- L'épuisette : une ombre sur l'eau, trois secondes pour se cacher, puis elle plonge. ---

@@ -10,6 +10,7 @@ const boite = $('#parole'), dit = $('#dit'), qui = $('#qui'), lu = $('#lu'), vis
 let clavier = false
 addEventListener('keydown', () => { clavier = true }, true)
 addEventListener('pointerdown', () => { clavier = false }, true)
+let repos = 0
 let file = [], apres = null, voix = 0, retour = null, auto, parleur = null, present = false, debut = 0
 const lecture = (texte) => 1700 + texte.length * 52
 const FACE = { Vous: 0, 'Le homard': 1, 'Le chef': 2, 'La crevette': 3 } // la colonne dans portraits.webp (outils/portraits.py)
@@ -64,7 +65,10 @@ export function suite() {
   if (file.length) return afficher(file.shift())
   const auClavier = clavier && document.activeElement === bSuite
   boite.hidden = true; clearInterval(voix); clearTimeout(auto); parleur = null; cinema.jouer(false)
-  if (auClavier) (retour?.isConnected && !retour.hidden ? retour : $('.zone.sortie:not([hidden])') || $('.zone:not([hidden])'))?.focus()
+  // Un court repos : le clic qui ferme le dialogue (ou le suivant, trop rapide) ne tombe pas sur l'objet en dessous.
+  document.body.classList.add('repos'); clearTimeout(repos); repos = setTimeout(() => document.body.classList.remove('repos'), 450)
+  // Au clavier, on revient où l'on était ; jamais sur la sortie, ce serait donner la solution.
+  if (auClavier) (retour?.isConnected && !retour.hidden ? retour : $('.zone:not([hidden]):not(.sortie)'))?.focus()
   retour = null
   const f = apres; apres = null; f?.()
 }
