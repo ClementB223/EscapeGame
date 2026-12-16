@@ -52,14 +52,18 @@ function ombreDecoupee(mesh, map) {
   mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5 })
 }
 
+// Mode léger : retenu pour cet ordinateur dès qu'une salle a ramé même à la plus basse résolution.
+// Sans anticrénelage, ombres plus grossières et plus rares, résolution plafonnée : les petites cartes graphiques respirent.
+let leger = (() => { try { return localStorage.getItem('plat-leger') === '1' } catch { return false } })()
 export async function diorama(n, reglages = {}) {
   arreter3d()
   R = { ...DEFAUT, ...reglages, calques: { ...DEFAUT.calques, ...reglages.calques } }
   const CAMERA = { ...R.camera, position: new THREE.Vector3(...R.camera.position), cible: new THREE.Vector3(...R.camera.cible) }
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+  const renderer = new THREE.WebGLRenderer({ antialias: !leger, powerPreference: 'high-performance' })
   // Résolution adaptative : on part de 1,25 au plus (au-delà, la carte graphique rame pour presque rien), et on baisse
   // tout seul si l'ordinateur peine, jusqu'à 0,6 ; on remonte quand ça va mieux.
-  const finesse = { max: Math.min(1.25, devicePixelRatio), k: Math.min(1.25, devicePixelRatio), lent: 0, vite: 0, avant: performance.now() }
+  const MAX = Math.min(leger ? 1 : 1.25, devicePixelRatio), MIN = 0.5
+  const finesse = { max: MAX, k: MAX, lent: 0, vite: 0, avant: performance.now(), bas: 0 }
   renderer.setPixelRatio(finesse.k)
   renderer.setSize(L, H, false)
   renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -100,7 +104,7 @@ export async function diorama(n, reglages = {}) {
   lampe.position.set(3, 14, 8)
   lampe.castShadow = true
   Object.assign(lampe.shadow.camera, { left: -12, right: 12, top: 10, bottom: -10, near: 1, far: 40 })
-  lampe.shadow.mapSize.set(1024, 1024)
+  lampe.shadow.mapSize.setScalar(leger ? 512 : 1024)
   lampe.shadow.bias = -0.0005
   monde.add(lampe)
   const chaude = new THREE.PointLight(new THREE.Color(couleur('saumon')), 30, 30) // la porte de la cuisine, au fond
@@ -329,10 +333,16 @@ export async function diorama(n, reglages = {}) {
   const ajusterFinesse = () => {
     const now = performance.now(), dt = now - finesse.avant; finesse.avant = now
     if (dt > 250) return // onglet caché, chargement : on ne juge pas là-dessus
-    if (dt > 22) { finesse.lent++; finesse.vite = 0 } else if (dt < 13) { finesse.vite++; finesse.lent = Math.max(0, finesse.lent - 1) } else finesse.vite = 0
+    if (dt > 22) { finesse.lent++; finesse.vite = 0 } else if (dt < 19) { finesse.vite++; finesse.lent = Math.max(0, finesse.lent - 1) } else finesse.vite = 0
     let k = finesse.k
-    if (finesse.lent > 45) k = Math.max(0.6, k - 0.15) // environ une seconde sous 45 images/s
-    else if (finesse.vite > 240 && k < finesse.max) k = Math.min(finesse.max, k + 0.1) // quatre secondes bien fluides
+    if (finesse.lent > 30) { // environ une demi-seconde sous 45 images/s
+      if (k > MIN) k = Math.max(MIN, k - 0.15)
+      else if (!leger && ++finesse.bas >= 2) { // déjà au plus bas, et ça rame encore : mode léger, tout de suite et pour la suite
+        leger = true; try { localStorage.setItem('plat-leger', '1') } catch { /* sans sauvegarde */ }
+        finesse.max = Math.min(finesse.max, 1); lampe.shadow.mapSize.setScalar(512); lampe.shadow.map?.dispose(); lampe.shadow.map = null
+      }
+      finesse.lent = 0
+    } else if (finesse.vite > 240 && k < finesse.max) k = Math.min(finesse.max, k + 0.1) // quatre secondes bien fluides
     if (k !== finesse.k) { finesse.k = k; finesse.lent = finesse.vite = 0; renderer.setPixelRatio(k); recadrer() }
   }
 
@@ -346,8 +356,12 @@ export async function diorama(n, reglages = {}) {
       if (a) return tete.copy(versMonde(a.x, a.y, profAncre[nom] ?? 0))
     }
   }
-  const rendre = () => {
+  let derniere = 0
+  const rendre = (maintenant) => {
     if (!enCours) return
+    // Au plus ~60 images/s : un écran à 120 ou 144 Hz ne fait pas travailler la carte graphique deux fois plus pour rien.
+    if (maintenant - derniere < 13) { requestAnimationFrame(rendre); return }
+    derniere = maintenant
     const k = etat.reglages.calme ? 0 : 1, t = performance.now() / 1000, titre = accueil()
     let bx = CAMERA.position.x + ((ecran.x - 960) / 960) * R.bouge[0] * k, by = CAMERA.position.y - ((ecran.y - 540) / 540) * R.bouge[1] * k, bz = CAMERA.position.z
     if (titre) { bx += Math.sin(t * 0.13) * 2.2 * k; by += Math.sin(t * 0.21) * 0.5 * k; bz += 3.5 }
@@ -363,11 +377,11 @@ export async function diorama(n, reglages = {}) {
     camera.position.y += (by - camera.position.y) * v
     camera.position.z += (bz - camera.position.z) * (titre ? 0.05 : 0.035)
     camera.lookAt(regard)
-    if (aViser || (zoneVisee && (zoneVisee.hidden || !zoneVisee.isConnected || document.body.matches('.cinema,.fige')))) viserSouris() // une fois par image, pas à chaque mouvement
+    if ((aViser && tour % 2 === 0) || (zoneVisee && (zoneVisee.hidden || !zoneVisee.isConnected || document.body.matches('.cinema,.fige')))) viserSouris() // une fois par image, pas à chaque mouvement
     if (flaque.intensity) flaque.intensity = 7 + Math.sin(t * 4) * 1.2
     LISERE_UNIF.gonfle.value = (Math.sin(t * 5) + 1) * 0.012
     if (++tour % 3 === 0) placerZones() // écrire le style des zones à chaque image force la page à tout recalculer
-    if (tour % 2 === 0) renderer.shadowMap.needsUpdate = true
+    if (tour % (leger ? 4 : 3) === 0) renderer.shadowMap.needsUpdate = true // les ombres bougent peu : une image sur trois suffit
     renderer.render(monde, camera)
     ajusterFinesse()
     requestAnimationFrame(rendre)

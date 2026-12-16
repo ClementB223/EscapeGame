@@ -3,7 +3,7 @@ const VUES = {
   carte: ['La carte postale', '<img src="/img/s1/carte_zoom.webp" alt="Le restaurant vu depuis la mer. Sous le quai, une sortie d\'eau est fermée par une grille en losange.">'],
   ardoise: ["Le reflet de l'ardoise", `
     <div class="ardoise" role="img" aria-label="Ardoise vue à l'envers dans la vitre. On y lit : Plat du jour, table 7. La dernière ligne est cachée par une antenne du homard.">
-      <div class="craie"><i>Plat du jour</i><b>Table 7</b><em>homard grillé</em></div>
+      <div class="craie"><i>Plat du jour</i><b>Table 7</b><em>poisson et homard grillés</em></div>
       <svg viewBox="0 0 900 560"><path d="M-20 420C160 318 420 282 640 292S850 330 930 300L930 372C850 402 740 382 640 372 420 356 190 392-20 500Z"/><path class="chant" d="M-20 420C160 318 420 282 640 292S850 330 930 300"/></svg>
     </div>`],
   horloge: ["L'horloge des marées", '<img src="/img/s2/horloge_zoom.webp" alt="Une horloge sans chiffres. Sa grosse flèche pointe vers le bas, et l\'eau gravée est basse : la marée descend.">'],

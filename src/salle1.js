@@ -217,6 +217,6 @@ async function refletArdoise() {
   g.font = '40px "Caveat Brush"'; g.fillText('Plat du jour', 0, y + 62)
   g.font = '54px "Caveat Brush"'; g.fillText('Table 7', 0, y + 116)
   g.filter = 'blur(5px)'; g.globalAlpha = 0.25
-  g.font = '26px "Caveat Brush"'; g.fillText('homard grillé', 0, y + 152)
+  g.font = '24px "Caveat Brush"'; g.fillText('poisson et', 0, y + 146); g.fillText('homard grillés', 0, y + 170)
   return c
 }

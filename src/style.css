@@ -100,7 +100,7 @@ dialog h2 { font:900 2em/1 var(--titre); margin-bottom:.5em }
 .ardoise { position:relative; aspect-ratio:900/560; background:var(--fonce); border:16px solid var(--brique); overflow:hidden; container-type:inline-size }
 .craie { padding-top:5cqw; font-size:12cqw; line-height:1.02 }
 .craie b { font-size:13cqw }
-.craie em { font-size:8.5cqw; margin-top:1.2cqw; opacity:.8 }
+.craie em { font-size:6cqw; margin-top:1.2cqw; opacity:.8 }
 .ardoise svg { position:absolute; inset:0; width:100%; height:100% }
 .ardoise path { fill:var(--saumon) }
 .ardoise .chant { fill:none; stroke:var(--blanc); stroke-width:5 }
@@ -131,7 +131,7 @@ body::after { content:''; position:fixed; inset:-10% -20%; z-index:5; pointer-ev
 .note b { font-weight:400; text-decoration:underline }
 .finale { position:absolute; left:520px; top:210px; width:880px; text-align:center; color:var(--blanc); font:400 118px/1.08 var(--craie) }
 .finale > * { display:block; font-style:normal; font-weight:400 }
-.finale em { color:var(--saumon) }
+.finale em { color:var(--saumon); font-size:.72em; line-height:1.2 }
 
 /* Mémoire de poisson */
 #memoire { width:min(72em,94vw,108vh); max-width:none }

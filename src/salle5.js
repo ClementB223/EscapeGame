@@ -103,7 +103,7 @@ export async function salle5(finir) {
     const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: COULEURS.onde })
     ARCS.forEach((geo) => g.add(new THREE.Mesh(geo, mat)))
     // Quatre ondes seulement portent une lampe : chaque lampe se paie à chaque image, sur tout l'écran.
-    g.lampe = i < 4 ? g.add(new THREE.PointLight(COULEURS.onde, 0, 5, 1.6)).children.at(-1) : null; g.mat = mat
+    g.lampe = i < 2 ? g.add(new THREE.PointLight(COULEURS.onde, 0, 5, 1.6)).children.at(-1) : null; g.mat = mat
     g.scale.setScalar(0.0001); g.libre = true
     return d.ajouter(g)
   })

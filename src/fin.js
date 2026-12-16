@@ -23,7 +23,7 @@ export async function mer() {
   const heros = creerHeros(4, 24, [520, 540, 1640, 860], [200, 700], b.souffler)
   Object.assign(heros, { fixe: true, sens: 1 })
   const ardoise = poser('ardoise', 0, 8); ardoise.style.opacity = 0
-  ardoise.insertAdjacentHTML('beforeend', '<div class="finale"><i>Plat du jour</i><b>Table 7</b><em>Homard grillé</em></div>')
+  ardoise.insertAdjacentHTML('beforeend', '<div class="finale"><i>Plat du jour</i><b>Table 7</b><em>Poisson et homard grillés</em></div>')
   // Travelling final : les deux évadés nagent vers le large, la caméra les suit en plongeant vers le phare.
   async function travelling() {
     const cam = d.camera, p0 = cam.position.clone(), c0 = cam.cible.clone()
@@ -52,11 +52,11 @@ export async function mer() {
       await anime(1.5, (k) => { homard.x = 150 + 560 * k; homard.pied = 850 + 90 * k; homard.rot = -14 * (1 - k) }, sortie)
       await parler([H, 'Pas mal. Un peu humide.'], [P, 'Vous ! Mais vos pinces ?'], [H, "J'ai scié l'élastique sur la grille que tu as si gentiment choisie."], [P, 'Vous auriez pu me dire que vous veniez.'], [H, "Tu n'as jamais lu la dernière ligne de l'ardoise, hein ?"])
       // L'ardoise couvre la scène : pendant qu'elle est affichée, on parle dans la boîte du bas,
-      // pour qu'aucune bulle ne cache « Homard grillé ».
+      // pour qu'aucune bulle ne cache « Poisson et homard grillés ».
       const cachees = new Map(ancres); ancres.clear()
       sons.papier(); await anime(0.6, (k) => { ardoise.style.opacity = k })
       await pause(1.4)
-      await parler([P, "C'était vous, le plat du jour."], [H, "Huit ans que j'attends quelqu'un d'assez petit pour ouvrir le chemin, et d'assez inquiet pour ne pas poser de questions."], [H, 'Merci, gamin. Viens. Je connais un coin sans restaurant.'])
+      await parler([P, "Poisson ET homard... On était le plat du jour. Tous les deux."], [H, "Toi en entrée, moi en plat. Huit ans que j'attends quelqu'un d'assez petit pour ouvrir le chemin, et d'assez inquiet pour ne pas poser de questions."], [H, 'Merci, gamin. Viens. Je connais un coin sans restaurant.'])
       await anime(0.4, (k) => { ardoise.style.opacity = 1 - k })
       for (const [nom, ancre] of cachees) ancres.set(nom, ancre)
       await travelling()
@@ -73,7 +73,7 @@ function generique() {
     ['Évasion, 8 salles', `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`],
     ['Conseils du homard', indices ? `${indices} × 0,00 €` : 'aucun'],
     ['Curiosités goûtées', `${Math.min(curieux, CURIOSITES)} / ${CURIOSITES}`],
-    ['Homard grillé', 'annulé'],
+    ['Poisson et homard grillés', 'annulés'],
     ['Pourboire', 'une pince']
   ]
   $('#recu-lignes').replaceChildren(...lignes.map(([a, b]) => {
