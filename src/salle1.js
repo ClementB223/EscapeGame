@@ -4,7 +4,7 @@ import { charger, creerHeros, creerHomard, creerChef, indices, touche, piste, HO
 import { bulles } from './eau.js'
 import { chaqueImage, plusTard, anime, pause, entree } from './temps.js'
 import { etat, sauver, marquer, vu } from './etat.js'
-import { sons, tendre } from './son.js'
+import { sons, tendre, musique, caler } from './son.js'
 import { parler, bruitage } from './parole.js'
 import { zoomer } from './zoom.js'
 import { diorama, profondeur } from './trois.js'
@@ -13,6 +13,9 @@ import { creerMain } from './main_chef.js'
 import { creerVisage } from './visage_chef.js'
 
 const SEUIL = 0.8
+// La musique de tension : son grand temps fort (s, dans le morceau), et le moment où la main se referme sous la queue
+// du poisson (s, depuis le début du saut) : on recale la musique pour qu'ils tombent ensemble.
+const PIC = 8.35, CLAQUE = () => etat.reglages.calme ? 0.25 * 3 : 0.5 + 0.35 + 0.5 // mouvements réduits : chaque étape dure 0,25 s
 const INDICES = [
   [[H, "Tu vois ces petites bulles ? Huit ans qu'elles tapent dans la coupelle, là-haut. Huit ans que le loquet s'en moque."]],
   [[H, "Une petite bulle chatouille. Une grosse, ça cogne. Et l'air, tu sais d'où il vient : du tuyau."]],
@@ -101,7 +104,7 @@ export async function salle1(finir) {
     const x0 = 1230 + (borne()[0] - 1230) * 0.35
     await bouger(0.7, (k) => {
       main.poser(1230 + (x0 - 1230) * k, -200 + 430 * k, 0, frisson += 0.08)
-      if (!mouille && main.y > 40) { mouille = true; sons.plouf(); b.eclater(main.x, 190, 18); jeu.secousse = 12 }
+      if (!mouille && main.y > 40) { mouille = true; if (premiere) sons.plouf(); else sons.clapot(); b.eclater(main.x, 190, 18); jeu.secousse = 12 }
     })
     if (premiere && silence() && !jeu.parti) parler(jeu.crans === 3 ? [H, 'La trappe, gamin ! Saute !'] : [H, 'Sa main ! Reste en bas, il a le bras trop court pour le gravier. Et dépêche-toi !'])
     // Elle cherche le poisson, puis elle frappe.
@@ -203,7 +206,7 @@ export async function salle1(finir) {
     sons.cran(); bruitage('[CLAC]'); b.eclater(bulle.x, 200); jeu.secousse = 26
     const clavier = tuyau.matches(':focus-visible')
     jeu.crans++; etat.crans = jeu.crans; sauver(); montrerCrans(); marques[jeu.crans - 1].userData.pop = 1
-    if (jeu.crans === 1) { jeu.pres = 1; chef.place = PLACES[1] } // la porte s'ouvre
+    if (jeu.crans === 1) { jeu.pres = 1; chef.place = PLACES[1]; musique('tension') } // la porte s'ouvre : il arrive
     jeu.occupe = false
     if (jeu.crans === 3) return ouvrir(clavier)
     sons.pas()
@@ -233,6 +236,7 @@ export async function salle1(finir) {
   async function sauter() {
     if (jeu.parti) return
     jeu.parti = true; trappe.hidden = true
+    caler('tension', PIC - CLAQUE())
     Object.assign(heros, { fixe: true, sens: 1, vigueur: 1 })
     // Sauvé in extremis : il prend son élan, la main plonge sur lui, et se referme juste sous sa queue.
     const x0 = heros.x, y0 = heros.y, m0 = [main.x, main.y]

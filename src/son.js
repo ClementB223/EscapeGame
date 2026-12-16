@@ -42,6 +42,15 @@ export function allumer(nom = 'base') {
 const PISTES = { base: ['/son/ambiance.mp3', 0.9], tension: ['/son/tension.mp3', 0.75], fin: ['/son/fin.mp3', 0.9] }
 const pistes = {}
 let enCours = null
+// Recale une musique à l'instant t (s) du morceau, avec un très court fondu, pour qu'un temps fort tombe pile sur
+// une action (la main du chef qui se referme). La lancer d'abord si ce n'est pas elle qui joue.
+export function caler(nom, t) {
+  if (!ctx || !lance) return
+  musique(nom)
+  const p = pistes[nom], g = p.g.gain, now = ctx.currentTime
+  p.el.currentTime = t
+  g.cancelScheduledValues(now); g.setValueAtTime(0.0001, now); g.exponentialRampToValueAtTime(PISTES[nom][1], now + 0.15)
+}
 export function musique(nom) {
   if (!ctx || !lance || nom === enCours) return
   const t = ctx.currentTime, ancien = enCours && pistes[enCours]
@@ -90,7 +99,8 @@ export const sons = {
   goutte: () => jouer('goutte', { vol: 0.3, duree: 0.9 }),
   interface: () => jouer('interface', { vol: 0.45, duree: 1 }),
   papier: () => bruit(0.14, 1.6, 2600),
-  pas: () => { note('sine', 85, 45, 0.18, 0.5); note('sine', 80, 42, 0.18, 0.4, 0.55) },
+  // Un pas sourd, étouffé par la vitre : un bruit grave et court, sans glissando (sinon on croit entendre une bulle).
+  pas: () => { bruit(0.12, 1.4, 160); note('sine', 58, 52, 0.09, 0.22); bruit(0.1, 1, 150, 0.5); note('sine', 56, 50, 0.08, 0.16, 0.5) },
   plouf: () => { bruit(0.9, 3, 800); note('sine', 400, 60, 0.4, 0.4) },
   sel: () => { for (let i = 0; i < 12; i++) bruit(0.08, 1.5, 4000 + Math.random() * 2500, i * 0.07) },
   clapot: () => bruit(0.25, 2.2, 700),

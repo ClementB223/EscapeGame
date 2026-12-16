@@ -92,7 +92,8 @@ async function passer(n) {
   if (partie.finie || enRoute) return
   enRoute = true; suspendre(true)
   $('#scene').inert = true; document.body.classList.add('rideau'); sons.transition()
-  etat.salle = n; if (n === FIN) { arreter(); musique('fin') } sauver()
+  etat.salle = n; if (n === FIN) arreter(); sauver()
+  musique(n >= FIN ? 'fin' : etat.temps <= 180 ? 'tension' : 'base') // le chef est loin : on souffle, sauf s'il reste peu de temps
   try { await pause(0.9); await ouvrir(n) } catch (e) { return panne(e) }
   etouffer(SON[n])
   document.body.classList.remove('rideau'); $('#scene').inert = false
@@ -107,7 +108,7 @@ let lance = false // un double clic sur « S'échapper » ne lance pas deux part
 async function lancer() {
   if (lance) return
   lance = true; $('#jouer').disabled = $('#reprendre').disabled = true
-  allumer(etat.salle >= FIN ? 'fin' : etat.temps <= 180 ? 'tension' : 'base'); await pret
+  allumer(etat.salle >= FIN ? 'fin' : etat.temps <= 180 || (etat.salle === 1 && etat.crans >= 1) ? 'tension' : 'base'); await pret
   document.body.classList.remove('titre')
   $('#accueil').inert = true; $('#outils').hidden = false; $('#scene').inert = false
   await pause(0.7); $('#accueil').hidden = true
