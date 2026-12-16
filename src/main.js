@@ -107,11 +107,12 @@ async function passer(n) {
   // Temps écoulé : c'est perdu, même si l'animation de sortie était déjà lancée.
   if (partie.finie || enRoute) return
   enRoute = true; suspendre(true)
+  taire(); fermerAide() // une réplique de la salle d'avant ne suit pas le poisson pendant le rideau
   $('#scene').inert = true; document.body.classList.add('rideau'); sons.transition()
   etat.salle = n; if (n === FIN) arreter(); sauver()
   musique(n >= FIN ? 'fin' : etat.temps <= 180 && n !== FIN - 1 ? 'tension' : 'base') // le chef est loin : on souffle, sauf s'il reste peu de temps
   try { await pause(0.9); await ouvrir(n) } catch (e) { return panne(e) }
-  etouffer(SON[n])
+  etouffer(SON[n]); taire() // ni ce qui a pu se dire pendant le rideau
   document.body.classList.remove('rideau'); $('#scene').inert = false
   await pause(0.7); enRoute = false; suspendre(false)
   if (!partie.finie) cinema.entrer(salle.debut)
