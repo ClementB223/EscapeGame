@@ -3,7 +3,7 @@
 // Qui fouille en sait plus : chaque bouche porte la trace de ce qu'il y a derrière, le courant file vers la mer,
 // trois bouts du plan de l'égoutier barrent des conduits, et une poche d'air cachée rend une bulle.
 // Un mur répond sec, une grille en morceaux, la vase avale tout, la mer renvoie une houle lente.
-// La rouille perce le conduit du haut dans celui du milieu : une onde envoyée dans l'un sonde aussi l'autre.
+// Une onde ne sonde que le conduit visé : pour en savoir plus, il faut observer et fouiller.
 // Bien s'y prendre suffit toujours ; s'engager dans un conduit bouché coûte une minute.
 import * as THREE from 'three'
 import { plan, zone } from './scene.js'
@@ -27,7 +27,6 @@ const MODELE = {
   bas: { nom: 'Le conduit du bas', bouche: [1050, 868], dir: [1, 0], peint: true, h: 242, zone: [990, 743, 620, 250] },
   sol: { nom: 'Le regard du sol', bouche: [BUSES.sol.x, BUSES.sol.y], dir: [0, 1], z: Z_BUSE, zone: [BUSES.sol.x - 85, BUSES.sol.y - 50, 170, 200] }
 }
-const FUITE = { haut: 'milieu', milieu: 'haut' }
 const NATURES = {
   mur: { dit: 'un mur', fin: 1500, couleur: '#E9705C', trace: 'un bord propre, rien dessus', plan: '« muré »' },
   grille: { dit: 'une grille', fin: 1535, couleur: '#E9705C', trace: 'des taches de rouille en losanges', plan: '« grille »' },
@@ -104,7 +103,7 @@ export async function salle5(finir) {
   }
   // Les lampes du fond des conduits peints : prêtes dès le début, éteintes (même raison que les ondes, plus bas).
   for (const id of ids) { const c = CONDUITS[id]; if (!c.peint) continue; c.lampeFond = d.lueur('#E9705C', 0, c.nature === 'mer' ? 8 : 4); if (c.nature === 'mer') c.lampeFond.placer(1880, c.bouche[1], -0.6); else c.lampeFond.placer(1530, c.bouche[1], 0.2) }
-  let occupe = false, parti = false, jour = 0, bulles = AIR, fuiteVue = false, plusDAir = false, erreurs = 0, poche = false
+  let occupe = false, parti = false, jour = 0, bulles = AIR, plusDAir = false, erreurs = 0, poche = false
   const trouves = new Set()
   if (valide) {
     poche = memo.poche === true
@@ -167,8 +166,8 @@ export async function salle5(finir) {
   }
 
   // --- Le plan de l'égoutier, en trois morceaux : chacun barre un conduit bouché ---
-  // Il reste toujours deux conduits possibles : la mer, et un autre (s'il le peut, son voisin par la rouille).
-  const garde = FUITE[idMer] || ids.find((id) => CONDUITS[id].nature === 'vase')
+  // Il reste toujours deux conduits possibles : la mer, et la vase. Une seule onde suffit alors à trancher.
+  const garde = ids.find((id) => CONDUITS[id].nature === 'vase')
   const barrables = ids.filter((id) => id !== idMer && id !== garde)
   const papier = (() => {
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 96; const g = cv.getContext('2d')
@@ -274,7 +273,6 @@ export async function salle5(finir) {
     ondes.push({ pts: p, L, t: -retard, duree: L / vitesse, genre, retour, dedans, z, fin })
   })
   const chemin = (c) => [[heros.x, heros.y], c.bouche, boutDe(c)]
-  const cheminFuite = (de, vers) => [[FISSURE[0], CONDUITS[de].bouche[1]], [FISSURE[0], CONDUITS[vers].bouche[1]], boutDe(CONDUITS[vers])]
 
   chaqueImage((t, dt) => {
     for (let i = ondes.length - 1; i >= 0; i--) {
@@ -336,21 +334,15 @@ export async function salle5(finir) {
     majZones(); garder()
   }
 
-  // --- Sonder : une bulle, une onde (et la rouille en fait passer une partie dans le conduit voisin) ---
+  // --- Sonder : une bulle, une onde, un seul conduit ---
   async function sonder(id) {
     const c = CONDUITS[id]
     occupe = true; heros.vigueur = 1; heros.sens = c.bouche[0] >= heros.x ? 1 : -1
     await souffler()
     bruitage(bulles ? `[onde — encore ${bulles} bulle${bulles > 1 ? 's' : ''} d'air]` : "[onde — c'était la dernière bulle d'air]")
-    const pts = chemin(c), taches = [lancer(pts, 'onde').then(() => repondre(id, pts, false))]
-    const autre = FUITE[id]
-    if (autre) {
-      const jusque = longueur([pts[0], pts[1], [FISSURE[0], c.bouche[1]]]) / VITESSE, pf = cheminFuite(id, autre)
-      taches.push(pause(jusque).then(() => lancer(pf, 'onde', { dedans: true })).then(() => repondre(autre, pf, true)))
-    }
-    await Promise.all(taches)
+    const pts = chemin(c)
+    await lancer(pts, 'onde'); await repondre(id, pts, false)
     heros.vigueur = 0; occupe = false
-    if (autre && !fuiteVue) { fuiteVue = true; await parler([P, "Mon onde est passée par la rouille ! J'entends aussi le conduit d'à côté."], [P, 'Deux conduits pour une bulle. Voilà qui est économique.']) }
     if (CONDUITS[idMer].connu) return parler([P, `La houle ! Elle vient de ${CONDUITS[idMer].nom.toLowerCase()}.`])
     if (!bulles && !plusDAir) { plusDAir = true; await parler([P, "Plus d'air pour sonder. Maintenant, il faut réfléchir."], [H, "Et si tu te trompes de trou, c'est une minute de perdue. Le chef, lui, ne se trompe jamais de casserole."]) }
   }
@@ -408,9 +400,9 @@ export async function salle5(finir) {
   if (valide && Array.isArray(memo.connus)) for (const id of memo.connus) if (CONDUITS[id]) reveler(id)
   garder()
   piste(touches, 'rouille', 'Une plaque de rouille, entre deux conduits', [FISSURE[0] - 70, FISSURE[1] - 45, 140, 90], () => parler(
-    [P, "La rouille a rongé le métal. Le conduit du haut et celui du milieu sont percés l'un dans l'autre."],
-    [P, "Ce qui passe dans l'un passe un peu dans l'autre. Une onde, par exemple."]
-  ), [P, 'La rouille. Un trou entre le haut et le milieu.'])
+    [P, "Un trou dans la rouille, entre deux conduits ! Je pourrais passer de l'un à l'autre ?"],
+    [P, "Un trou d'épingle. Même pas de quoi y glisser une nageoire. Ni une onde."]
+  ), [P, "La rouille. Un trou d'épingle, rien ne passe."])
   document.querySelector('#z-rouille').dataset.z = -1.45
   for (const b of BOUTS) {
     const z = zone(touches, 'bout-' + b.id, `${b.nom} : un bout de papier`, [b.x - 50, b.y - 45, 100, 90], () => ramasser(b, z))
@@ -432,7 +424,7 @@ export async function salle5(finir) {
     [[H, "Regarde les bords des bouches : ce qu'il y a au bout y laisse sa trace. Et ce qui flotte devant sait où va le courant."]],
     [[H, "Les égoutiers perdent toujours leurs plans. Il y en a des bouts par terre, dans l'échelle… Et une grille dans le mur qui cache de l'air."]],
     [[H, 'Un mur répond TOC. Une grille répond en morceaux. La vase avale tout et ne rend rien. La mer, elle, te renvoie une houle lente.']],
-    [[H, "Regarde la rouille entre le conduit du haut et celui du milieu. Ils sont percés l'un dans l'autre : une onde pour deux."]],
+    [[H, "Une bulle, une onde, un seul conduit. Ne souffle pas au hasard : élimine d'abord avec les traces, le courant et le plan. Souffle quand il n'en reste que deux."]],
     [[H, `La mer, c'est ${CONDUITS[idMer].nom.toLowerCase()}. Ne me remercie pas, ça me gêne.`]]
   ]
   return {
