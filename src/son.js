@@ -35,7 +35,7 @@ function jouer(nom, { vol = 1, vitesse = 1, duree } = {}) {
 ;(window.requestIdleCallback || setTimeout)(() => { try { preparer() } catch { /* sans son */ } })
 // nom : la musique du moment où l'on reprend (l'ambiance, la tension, ou la fin).
 export function allumer(nom = 'base') {
-  preparer(); ctx.resume()
+  try { preparer(); ctx.resume() } catch { return } // pas de son (navigateur, réglages) : on joue en silence
   if (lance) return musique(nom) // déjà allumé à l'accueil : on passe juste à la bonne musique
   lance = true
   musique(nom)
@@ -113,13 +113,4 @@ export const sons = {
   vapeur: () => jouer('vapeur', { vol: 0.75, duree: 3 }) || (bruit(1.3, 4, 5200), bruit(0.8, 2, 2500)),
   // Chacun sa voix : le poisson couine, le homard bougonne, le chef gronde.
   parle: (nom) => { const f = { Vous: 430, 'Le homard': 170, 'Le chef': 85, 'La crevette': 640 }[nom] ?? 200; note('square', f * (0.95 + Math.random() * 0.1), f * 0.9, 0.05, 0.035) }
-}
-let tension
-export function tendre(k) {
-  return // retour de test : plus de bourdonnement synthétisé quand la main serre
-  // eslint-disable-next-line no-unreachable
-  if (!ctx) return
-  if (k === null) { tension?.o.stop(); tension = null; return }
-  if (!tension) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; g.gain.value = 0.05; o.connect(g).connect(maitre); o.start(); tension = { o } }
-  tension.o.frequency.value = 90 + k * 190
 }

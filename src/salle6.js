@@ -8,6 +8,7 @@ import { chaqueImage, pause, anime, rebond, entree } from './temps.js'
 import { sons } from './son.js'
 import { parler, bruitage, parleEnCours } from './parole.js'
 import { penalite } from './chrono.js'
+import { etat, sauver } from './etat.js'
 
 const ROUES = {
   grille: { x: 480, nom: 'La grille de sortie', bon: 2, choix: [['grille_ronds', 'Trous ronds'], ['grille_barres', 'Barreaux'], ['grille_losange', 'Losanges']] },
@@ -57,9 +58,9 @@ export async function salle6(finir, perdre) {
       for (const e of calques[id]) e.poser(ROUES[id].x, 470, saut[id])
     }
     n.levier.position.y = n.levier.userData.base.position.y - (baisse ? 110 : tire * 0.5) / 100
-    const t = performance.now() / 1000
+    const t = performance.now() / 1000, va = etat.reglages.calme ? 0 : 1 // mouvements réduits : elle ne se dandine plus
     k.tremble *= 0.8
-    kv.poser(k.x + (Math.random() - 0.5) * k.tremble * 14, k.y + Math.sin(t * 2.2) * 6 + (k.aide ? tire * 0.5 : 0), k.rot + Math.sin(t * 1.7) * 4)
+    kv.poser(k.x + (Math.random() - 0.5) * k.tremble * 14 * va, k.y + Math.sin(t * 2.2) * 6 * va + (k.aide ? tire * 0.5 : 0), k.rot + Math.sin(t * 1.7) * 4 * va)
   })
   function montrer(id) {
     const r = ROUES[id], z = document.querySelector('#z-' + id), actuel = r.choix[pos[id]][1]
@@ -69,15 +70,15 @@ export async function salle6(finir, perdre) {
   for (const id in ROUES) {
     zone(touches, id, '', [ROUES[id].x - 175, 295, 350, 350], () => {
       if (baisse) return
-      pos[id] = (pos[id] + 1) % ROUES[id].choix.length; saut[id] = 38; sons.vanne(); montrer(id)
+      pos[id] = (pos[id] + 1) % ROUES[id].choix.length; saut[id] = 38; sons.vanne(); montrer(id); garder()
     })
     montrer(id)
   }
   const zF = zone(touches, 'filtre', 'Le filtre. Cliquer plusieurs fois pour ronger les mailles', [FILTRE.x - FILTRE.r, FILTRE.y - FILTRE.r, FILTRE.r * 2, FILTRE.r * 2], async () => {
     if (k.libre) return
-    if (!k.parle) { k.parle = true; return parler([K, 'Psst ! Toi ! Oui, le poisson.'], [K, "Je suis coincée dans ce filtre depuis mardi. Ronge les mailles, et je te donne un coup de pince."], [P, "Une crevette qui parle. J'aurai tout vu, ce soir."]) }
+    if (!k.parle) { k.parle = true; garder(); return parler([K, 'Psst ! Toi ! Oui, le poisson.'], [K, "Je suis coincée dans ce filtre depuis mardi. Ronge les mailles, et je te donne un coup de pince."], [P, "Une crevette qui parle. J'aurai tout vu, ce soir."]) }
     if (ronge) return
-    ronge = true; k.mailles++
+    ronge = true; k.mailles++; garder()
     // Le poisson prend de l'élan, fonce sur le filtre, mord une maille et tire en secouant la tête. Elle casse.
     const m = k.mailles, hy = FILTRE.y + [-45, 35, -10, 55][m - 1], bord = FILTRE.x - FILTRE.r + 25, x0 = heros.x, y0 = heros.y
     Object.assign(heros, { fixe: true, sens: 1, vigueur: 1 })
@@ -102,7 +103,7 @@ export async function salle6(finir, perdre) {
     k.rot = 0
     await parler([K, 'Libre ! Merci, le poisson.'], [K, "La grille de sortie, tout au bout ? Je l'ai vue de près, j'y suis restée collée trois jours. Des losanges. Partout. Je les vois encore en fermant les yeux."], [K, "Et l'eau, chaude ! J'ai vu la sortie fumer, l'autre soir. Chaude, j'en mettrais mes antennes à couper."], [K, 'Et ce levier, je le connais. Tout seul, personne ne le baisse. On tire ensemble quand tu es prêt.'])
     await anime(0.7, (q) => { k.x = FILTRE.x - 260 + (1040 - FILTRE.x + 260) * q; k.y = FILTRE.y - 40 + (760 - FILTRE.y + 40) * q })
-    k.aide = true // elle est au levier : maintenant seulement, on peut tirer à deux
+    k.aide = true; garder() // elle est au levier : maintenant seulement, on peut tirer à deux
   })
   zF.dataset.nom = 'Le filtre'; zF.dataset.z = -0.5
   // Un autre poisson est passé par là. Il avait tort.
@@ -136,11 +137,22 @@ export async function salle6(finir, perdre) {
     if (Object.keys(ROUES).every((id) => pos[id] === ROUES[id].bon)) return finir()
     // Un mauvais réglage coûte trente secondes : on réfléchit avant d'essayer toutes les combinaisons.
     penalite(30)
-    try { await perdre() } finally { baisse = false } // même si le gag plante, le levier reste utilisable
+    try { await perdre() } catch (e) { console.warn(e) } finally { baisse = false } // sans réseau, pas d'assiette : on reste à la vanne // même si le gag plante, le levier reste utilisable
     // Elle avait juré « chaude »… Elle se rattrape, une fois.
     if (k.libre && pos.temp === 0 && !k.avoue) { k.avoue = true; await parler([K, "Bon. La fumée, c'était peut-être la cuisine. Je suis une crevette, pas un thermomètre."]) }
   }
-  return { aider: () => k.aide ? indices('s6', INDICES) : dire(SEUL), debut: () => parler([P, 'La dernière vanne. Trois roues, et pas une étiquette. Merci les plombiers.'], [P, 'Un mauvais réglage, et je remonte en cuisine. Trente secondes de perdues, au bas mot.'], [P, "J'ai déjà vu ces signes quelque part. Dans les salles d'avant."], [K, 'Psst...']) }
+  // Reprise : la crevette libérée, les mailles rongées et les roues réglées sont sauvegardées.
+  function garder() { etat.vanne = { pos: { ...pos }, mailles: k.mailles, parle: !!k.parle, aide: k.aide }; sauver() }
+  const sv = etat.vanne
+  if (sv && typeof sv === 'object') {
+    for (const id in ROUES) if (Number.isInteger(sv.pos?.[id]) && sv.pos[id] >= 0 && sv.pos[id] < ROUES[id].choix.length) { pos[id] = sv.pos[id]; montrer(id) }
+    k.parle = sv.parle === true
+    k.mailles = Math.max(0, Math.min(MAILLES, Number.isInteger(sv.mailles) ? sv.mailles : 0))
+    traits.forEach((f, i) => { if (i % MAILLES < k.mailles) f.visible = false })
+    if (k.mailles >= MAILLES) { Object.assign(k, { libre: true, aide: true, x: 1040, y: 760 }); zF.hidden = true }
+  }
+  const reprise = !!sv
+  return { aider: () => k.aide ? indices('s6', INDICES) : k.libre ? dire([H, 'Elle arrive au levier, gamin. Laisse-lui une seconde.']) : dire(SEUL), debut: () => reprise ? null : parler([P, 'La dernière vanne. Trois roues, et pas une étiquette. Merci les plombiers.'], [P, 'Un mauvais réglage, et je remonte en cuisine. Trente secondes de perdues, au bas mot.'], [P, "J'ai déjà vu ces signes quelque part. Dans les salles d'avant."], [K, 'Psst...']) }
 }
 
 // La marque à la craie de Gérard, sous la roue de la marée.

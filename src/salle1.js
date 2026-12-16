@@ -4,7 +4,7 @@ import { charger, creerHeros, creerHomard, creerChef, indices, dire, touche, pis
 import { bulles } from './eau.js'
 import { chaqueImage, plusTard, anime, pause, entree } from './temps.js'
 import { etat, sauver, marquer, vu } from './etat.js'
-import { sons, tendre, musique, caler } from './son.js'
+import { sons, musique, caler } from './son.js'
 import { parler, bruitage } from './parole.js'
 import { zoomer } from './zoom.js'
 import { diorama, profondeur } from './trois.js'
@@ -54,7 +54,10 @@ export async function salle1(finir) {
     if (!etat.reglages.calme) n.surface.position.y = n.surface.userData.base.position.y + Math.sin(t * 1.3) * 0.04
 
     // Tuyau pincé : il gonfle, il tremble, et les petites bulles s'arrêtent.
-    if (jeu.pince) { jeu.k = Math.min(1, jeu.k + dt / 1.5); tendre(jeu.k); heros.tremble = jeu.k } else jeu.k = Math.max(0, jeu.k - dt * 5)
+    if (jeu.pince) {
+      const k0 = jeu.k; jeu.k = Math.min(1, jeu.k + dt / 1.5); heros.tremble = jeu.k
+      if (k0 < SEUIL && jeu.k >= SEUIL) bruitage('[le tuyau est gonflé à bloc]') // ce qu'on voit, dit au lecteur d'écran
+    } else jeu.k = Math.max(0, jeu.k - dt * 5)
     b.debit = jeu.pince || jeu.crans === 3 || jeu.coupe ? 0 : 1
     // Tant qu'on n'y a pas touché, le tuyau respire au rythme des bulles : l'air vient de là.
     const souffle = !jeu.mordu && !jeu.pince && jeu.crans < 3 && t % 1.8 < 0.34 ? 0.4 : 0
@@ -166,8 +169,8 @@ export async function salle1(finir) {
     plusTard(() => { jeu.coupe = false; sons.cran(); bruitage('[la pompe repart]') }, 4000)
   }, [P, "La pompe. Elle fait les bulles. Le reste, c'est à moi de le faire."])
   piste(touches, 'gravier', 'Le gravier', [150, 950, 1130, 125], () => {
-    heros.cible = [heros.x, 900, 70]; sons.papier(); b.eclater(heros.x, 900, 10)
-    plusTard(() => { heros.cible = null }, 900)
+    const ici = heros.cible = [heros.x, 900, 70]; sons.papier(); b.eclater(heros.x, 900, 10)
+    plusTard(() => { if (heros.cible === ici) heros.cible = null }, 900) // sauf si autre chose l'a appelé ailleurs entre-temps
     parler([P, 'Il y a quelque chose sous le gravier !'], [P, "Une clé ! Une petite clé en métal !"], [H, "Une clé de boîte de sardines. Garde-la en souvenir de la famille."])
   }, [P, 'Du gravier. Toujours du gravier. Le décorateur manquait d\'ambition.'])
 
@@ -191,7 +194,7 @@ export async function salle1(finir) {
   async function lacher() {
     if (!jeu.pince) return
     const k = jeu.k
-    jeu.pince = false; tendre(null); jeu.occupe = true
+    jeu.pince = false; jeu.occupe = true
     // Il lâche : le souffle le projette en arrière.
     Object.assign(heros, { cible: null, tremble: 0, vigueur: 0, vx: -500 - k * 1300, vy: -250 - k * 450 })
     if (k < SEUIL) {
@@ -205,7 +208,7 @@ export async function salle1(finir) {
     const bulle = await b.grosse(62, 225)
     sons.cran(); bruitage('[CLAC]'); b.eclater(bulle.x, 200); jeu.secousse = 26
     const clavier = tuyau.matches(':focus-visible')
-    jeu.crans++; etat.crans = jeu.crans; sauver(); montrerCrans(); marques[jeu.crans - 1].userData.pop = 1
+    jeu.crans++; etat.crans = jeu.crans; sauver(); bruitage(`[pression : ${jeu.crans} cran${jeu.crans > 1 ? 's' : ''} sur 3]`); montrerCrans(); marques[jeu.crans - 1].userData.pop = 1
     if (jeu.crans === 1) { jeu.pres = 1; chef.place = PLACES[1]; musique('tension') } // la porte s'ouvre : il arrive
     jeu.occupe = false
     if (jeu.crans === 3) return ouvrir(clavier)

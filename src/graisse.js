@@ -281,7 +281,6 @@ export async function graisse(finir) {
   // La bonde : on regarde dedans (bonde.js). Quelque chose est coincé derrière quatre anneaux.
   zone(touches, 'bonde', "L'évacuation, au fond du bac. Regarder dedans", [BONDE[0] - 66, BONDE[1] - 138, 132, 132], async () => {
     if (jeu.occupe || jeu.creuse || jeu.parti) return
-    marquer('?bonde')
     if (fourchette.ou !== 'bonde') return parler([P, "Plus rien ne brille, là-dedans. Et ça reste trop étroit pour moi."])
     jeu.occupe = true; heros.cible = [BONDE[0] - 60, BONDE[1] - 110, 40]; sons.bouchon(); o.agite = 0.6
     await pause(0.5); if (partie.finie) return
@@ -352,7 +351,7 @@ export async function graisse(finir) {
     return c
   }
   return {
-    aider: () => jeu.ouvert ? dire([H, 'La sortie, à droite. Tu attends que ça refige ?']) : ['bonde', 'libre'].includes(fourchette.ou) ? indices('g', INDICES_BONDE) : indices('g2', INDICES_ROBINETS),
+    aider: () => jeu.robinet === 'chaud' && !jeu.ouvert ? dire([H, 'Laisse couler le chaud, gamin. La croûte fond, il faut juste attendre.']) : jeu.ouvert ? dire([H, 'La sortie, à droite. Tu attends que ça refige ?']) : ['bonde', 'libre'].includes(fourchette.ou) ? indices('g', INDICES_BONDE) : indices('g2', INDICES_ROBINETS),
     async debut() {
       sons.plouf(); b.eclater(ARRIVEE[0] + 60, 600, 16)
       await pause(0.3)

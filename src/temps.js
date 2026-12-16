@@ -5,9 +5,14 @@ const abonnes = new Set(), permanents = new Set()
 let dernier = -1
 function boucle(ms) {
   const n = Math.floor(ms / (1000 / IPS))
-  if (n !== dernier) { dernier = n; for (const f of [...permanents, ...abonnes]) f(n / IPS, 1 / IPS) }
-  requestAnimationFrame(boucle)
+  requestAnimationFrame(boucle) // d'abord : une erreur dans une animation n'arrête pas toutes les autres
+  if (n === dernier) return
+  dernier = n
+  for (const f of fige ? [...permanents] : [...permanents, ...abonnes]) { try { f(n / IPS, 1 / IPS) } catch (e) { console.error(e); abonnes.delete(f) } }
 }
+// Les réglages ouverts : la salle se fige (sauf ce qui est permanent), on reprend là où on était.
+let fige = false
+export const figer = (oui) => { fige = oui }
 requestAnimationFrame(boucle)
 export const chaqueImage = (f) => { abonnes.add(f); return () => abonnes.delete(f) }
 export const toujours = (f) => permanents.add(f)

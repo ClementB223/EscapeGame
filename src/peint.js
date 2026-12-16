@@ -5,7 +5,7 @@ import * as THREE from 'three'
 
 export const X = (px) => (px - 960) / 100, Y = (py) => (540 - py) / 100
 export const reglages = (mur, calques) => ({
-  modele: false, tons: false, relief: true,
+  tons: false, relief: true,
   camera: { position: [3.4, 1.2, 17.6], cible: [0.3, -0.3, -1], fov: 2 * Math.atan(5.4 / 16.6) * 180 / Math.PI }, // le cadrage de l'aquarium
   fond: { z: mur, k: 1, x: 0, y: 0 }, calques, bouge: [1.7, 0.7]
 })

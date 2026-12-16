@@ -7,7 +7,7 @@ import './style.css'
 import { etat, sauver, partieEnCours, remettreAZero, partie } from './etat.js'
 import { allumer, musique, regler, etouffer, sons } from './son.js'
 import { suite, taire } from './parole.js'
-import { pause } from './temps.js'
+import { pause, oublier, figer } from './temps.js'
 import { salle1 } from './salle1.js'
 import { salle2 } from './salle2.js'
 import { salle3 } from './salle3.js'
@@ -28,8 +28,8 @@ const session = {
   ecrire: (k, v) => { try { sessionStorage.setItem(k, v) } catch { /* sans relance automatique */ } },
   oter: (k) => { try { sessionStorage.removeItem(k) } catch { /* idem */ } }
 }
-// Une partie perdue ne se reprend pas : on repart de zéro (les réglages restent).
-if (etat.temps <= 0) remettreAZero()
+// Une partie perdue, ou gagnée, ne se reprend pas : on repart de zéro (les réglages restent).
+if (etat.temps <= 0 || etat.salle >= 8 /* la mer : c'est gagné */) remettreAZero()
 
 // Titre en lettres découpées, posées une par une.
 let n = 0
@@ -48,7 +48,7 @@ const r = etat.reglages
 function appliquer() {
   document.body.classList.toggle('calme', r.calme)
   document.body.classList.toggle('reperes', r.reperes)
-  const fort = r.son && r.volume > 0, nom = `Volume : ${fort ? Math.round(r.volume * 100) + ' %' : 'coupé'}`
+  const fort = r.son && r.volume > 0, nom = `Son : ${fort ? 'volume ' + Math.round(r.volume * 100) + ' %' : 'coupé'}`
   for (const id of ['#b-son', '#a-son']) { $(id).setAttribute('aria-pressed', fort); $(id).setAttribute('aria-label', nom); $(id).title = nom; $(id).setAttribute('aria-expanded', String(!barre.hidden)) }
   regler(); sauver()
 }
@@ -70,10 +70,13 @@ for (const id of ['#b-son', '#a-son']) $(id).addEventListener('click', (e) => {
 })
 curseur.addEventListener('input', () => { r.volume = curseur.value / 100; r.son = r.volume > 0; appliquer() })
 addEventListener('pointerdown', (e) => { if (!barre.hidden && !e.target.closest('#volume,#b-son,#a-son')) { barre.hidden = true; sous = null; appliquer() } }, true)
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && !barre.hidden) fermerVolume() })
-for (const id of ['#b-reglages', '#a-reglages']) $(id).addEventListener('click', () => $('#reglages').showModal())
+for (const id of ['#b-reglages', '#a-reglages']) $(id).addEventListener('click', () => { figer(true); $('#reglages').showModal() })
+$('#reglages').addEventListener('close', () => { figer(false); zero(false) }) // la salle reprend où elle en était
 $('#a-credits').addEventListener('click', () => $('#credits').showModal())
-$('#r-zero').addEventListener('click', () => { remettreAZero(); location.reload() })
+// Recommencer efface la partie : un premier clic demande confirmation, le second efface.
+const bZero = $('#r-zero'), texteZero = bZero.textContent
+const zero = (arme) => { bZero.dataset.arme = arme ? 1 : ''; bZero.textContent = arme ? 'Sûr ? Toute la partie sera effacée. Cliquer encore pour confirmer' : texteZero }
+bZero.addEventListener('click', () => { if (!bZero.dataset.arme) return zero(true); remettreAZero(); location.reload() })
 appliquer()
 
 // Déroulé : les salles s'enchaînent derrière un rideau de papier.
@@ -108,12 +111,12 @@ async function passer(n) {
   if (partie.finie || enRoute) return
   enRoute = true; suspendre(true)
   taire(); fermerAide() // une réplique de la salle d'avant ne suit pas le poisson pendant le rideau
-  $('#scene').inert = true; document.body.classList.add('rideau'); sons.transition()
+  $('#scene').inert = $('#outils').inert = true; document.body.classList.add('rideau'); sons.transition()
   etat.salle = n; if (n === FIN) arreter(); sauver()
   musique(n >= FIN ? 'fin' : etat.temps <= 180 && n !== FIN - 1 ? 'tension' : 'base') // le chef est loin : on souffle, sauf s'il reste peu de temps
-  try { await pause(0.9); await ouvrir(n) } catch (e) { return panne(e) }
+  try { await pause(0.9); await Promise.race([ouvrir(n), pause(40).then(() => { throw new Error('salle ' + n + ' : chargement trop long') })]) } catch (e) { return panne(e) }
   etouffer(SON[n]); taire() // ni ce qui a pu se dire pendant le rideau
-  document.body.classList.remove('rideau'); $('#scene').inert = false
+  document.body.classList.remove('rideau'); $('#scene').inert = $('#outils').inert = false
   await pause(0.7); enRoute = false; suspendre(false)
   if (!partie.finie) cinema.entrer(salle.debut)
 }
@@ -167,7 +170,6 @@ menuAide.addEventListener('click', (e) => {
   signaler()
 })
 addEventListener('pointerdown', (e) => { if (!menuAide.hidden && !e.target.closest('#menu-aide,#b-aide')) fermerAide() }, true)
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menuAide.hidden) { fermerAide(); bAide.focus() } })
 // De temps en temps, s'il y a longtemps qu'on n'a rien demandé, le bouton saute avec un « ! » : on peut demander.
 const rappel = document.createElement('span'); rappel.id = 'rappel-aide'; rappel.hidden = true; rappel.setAttribute('aria-hidden', 'true')
 rappel.innerHTML = '<b>!</b> Bloqué ? Le homard aide (−15 s)'; $('#outils').append(rappel)
@@ -191,6 +193,7 @@ setInterval(() => {
 // Le temps est écoulé : la table 7 est servie.
 function servi() {
   partie.finie = true; document.body.classList.add('servi')
+  oublier() // les animations et minuteries de la salle s'arrêtent avec elle
   taire() // le dialogue en cours s'arrête, et ce qui devait suivre n'arrivera pas
   $('#scene').inert = true; $('#outils').hidden = true; $('#parole').hidden = true
   for (const d of document.querySelectorAll('dialog[open]')) d.close()
@@ -199,4 +202,10 @@ function servi() {
 $('#rejouer-perdu').addEventListener('click', () => { remettreAZero(); session.ecrire('go', 1); location.reload() })
 $('#b-memoire').addEventListener('click', seSouvenir)
 // Chaque bouton de l'interface (pas les zones de la salle, ni « Suite » des dialogues) fait son petit bruit.
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('dialog[open]')) suite() })
+// Échap, une seule chose à la fois : le volume, puis le menu du homard, puis le dialogue.
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return
+  if (!barre.hidden) return fermerVolume()
+  if (!menuAide.hidden) { fermerAide(); bAide.focus(); return }
+  if (!$('dialog[open]')) suite()
+})

@@ -8,7 +8,7 @@ import { relief } from './relief.js'
 import { creerFilet } from './filet.js'
 import { particules } from './liquide.js'
 import { chaqueImage, anime, pause, entree, rebond } from './temps.js'
-import { etat } from './etat.js'
+import { etat, sauver } from './etat.js'
 import { sons } from './son.js'
 import { parler, bruitage } from './parole.js'
 
@@ -203,8 +203,9 @@ export async function salle4(finir) {
     for (const c of glacons) {
       if (!c.flotte) continue
       c.fonte = Math.max(0, c.fonte - dt / 35)
-      c.m.position.copy(d.versMonde(c.x + Math.sin(t * 0.7 + c.ph) * 8, niveau[1] - 5 + Math.sin(t * 2 + c.ph) * 2, c.z))
-      c.m.rotation.set(Math.sin(t + c.ph) * 0.15, Math.sin(t * 0.5 + c.ph) * 0.35, Math.sin(t * 1.3 + c.ph) * 0.25); c.m.scale.setScalar(Math.max(0.0001, c.fonte))
+      const va = etat.reglages.calme ? 0 : 1 // mouvements réduits : ce qui flotte ne dérive plus
+      c.m.position.copy(d.versMonde(c.x + Math.sin(t * 0.7 + c.ph) * 8 * va, niveau[1] - 5 + Math.sin(t * 2 + c.ph) * 2 * va, c.z))
+      c.m.rotation.set(Math.sin(t + c.ph) * 0.15 * va, Math.sin(t * 0.5 + c.ph) * 0.35 * va, Math.sin(t * 1.3 + c.ph) * 0.25 * va); c.m.scale.setScalar(Math.max(0.0001, c.fonte))
     }
     if (jeu.eponge && jeu.ouvert && niveau[1] >= EPONGE_NIV - 1 && !jeu.ditEponge && !jeu.occupe) {
       jeu.ditEponge = 1; parler([P, "L'eau ne monte plus ! Elle passe à travers l'éponge et file dans le tuyau."], [H, "Une éponge, gamin, c'est plein de trous. Comme ton plan."])
@@ -215,8 +216,9 @@ export async function salle4(finir) {
       const k = jeu.mousse * (1 - Math.abs(b.x - 860) / 700)
       if (k < 0.02) { b.m.scale.setScalar(0.0001); continue }
       const e = b.r * k * 2.7 // la ligne d'eau du dessin est 18 px sous son milieu
-      b.m.position.copy(d.versMonde(b.x + Math.sin(t * 0.6 + b.ph) * 10, niveau[1] - 18 * e, b.z)); b.m.rotation.z = Math.sin(t * 0.9 + b.ph) * 0.03
-      b.m.scale.set(e * b.sens, e * (1 + 0.04 * Math.sin(t * 2 + b.ph)), e)
+      const vb = etat.reglages.calme ? 0 : 1
+      b.m.position.copy(d.versMonde(b.x + Math.sin(t * 0.6 + b.ph) * 10 * vb, niveau[1] - 18 * e, b.z)); b.m.rotation.z = Math.sin(t * 0.9 + b.ph) * 0.03 * vb
+      b.m.scale.set(e * b.sens, e * (1 + 0.04 * Math.sin(t * 2 + b.ph) * vb), e)
     }
     if (eco.ou === 'bouche') porter(econome, 0.6, 1.1, 0) // le manche dans la bouche, la lame devant
     if (fl.ou === 'bouche') porter(flacon, -0.3, 0.7, -Math.PI / 2) // couché, tenu par le ventre, le bec devant
@@ -238,14 +240,14 @@ export async function salle4(finir) {
   const deplacer = (z, r, prof) => { z.dataset.r = r.join(','); z.dataset.z = prof }
   const epBonde = d.versMonde(EP_BAS[0] + 80, EP_BAS[1] + 42, 0.15)
   const ecraser = (sx, sy) => n.eponge.scale.set((1 + jeu.gonfle * 0.18) * sx, (1 + jeu.gonfle * 0.3) * sy, 1)
-  const rebond = (k, f = 1) => ecraser(1 + 0.18 * f * Math.sin(k * Math.PI), 1 - 0.28 * f * Math.sin(k * Math.PI))
+  const tasser = (k, f = 1) => ecraser(1 + 0.18 * f * Math.sin(k * Math.PI), 1 - 0.28 * f * Math.sin(k * Math.PI))
   async function eponge() {
     if (jeu.parti || jeu.occupe || jeu.bougeEp) return
     jeu.bougeEp = true
     const e = n.eponge, a = e.position.clone(), r0 = e.rotation.z
     if (jeu.ep === 'haut') {
       // Elle se tasse, saute du plan de travail en tournoyant, plonge, puis coule en se dandinant jusqu'à la bonde.
-      await anime(0.22, (k) => rebond(k), undefined, true)
+      await anime(0.22, (k) => tasser(k), undefined, true)
       const surface = d.versMonde(EP_BAS[0] + 80, niveau[1] - 10, 0.15)
       await anime(0.7, (k) => {
         e.position.lerpVectors(a, surface, k); e.position.y += Math.sin(k * Math.PI) * 0.9
@@ -258,7 +260,7 @@ export async function salle4(finir) {
         e.rotation.z = Math.sin(k * Math.PI * 3) * 0.25 * (1 - k)
         if (Math.random() < 0.25) b.souffler(EP_BAS[0] + 60 + Math.random() * 40, EP_BAS[1] + 30)
       }, (x) => 1 - (1 - x) * (1 - x), true)
-      sons.clapot(); await anime(0.3, (k) => rebond(k), undefined, true)
+      sons.clapot(); await anime(0.3, (k) => tasser(k), undefined, true)
       jeu.ep = 'bonde'; jeu.eponge = true
     } else {
       // On l'a vue tout laisser filer : elle se décolle, saute hors de l'eau, s'essore et retourne sur le plan de travail.
@@ -306,6 +308,7 @@ export async function salle4(finir) {
   }
   zFlacon.addEventListener('click', async () => {
     if (jeu.parti || jeu.occupe || fl.ou !== 'plan') return
+    if (eco.ou === 'bouche') return parler([P, "J'ai déjà l'épluche-légumes dans la bouche. Un truc à la fois."])
     jeu.occupe = true; zFlacon.hidden = true
     Object.assign(heros, { fixe: true, sens: 1, cible: null })
     // Il prend son élan, jaillit, et happe le flacon au sommet du saut.
@@ -352,7 +355,7 @@ export async function salle4(finir) {
     await Promise.all([chute, retour])
     b.eclater(470, 590, 6)
     for (const m of [...tartre, ...ecume]) m.visible = false
-    jeu.libre = true; jeu.verse = true; jeu.occupe = false
+    jeu.libre = true; jeu.verse = true; jeu.occupe = false; garder()
     await parler([P, 'Ça grésille… La croûte fond !'])
   }
   // --- Le gant : cinq doigts, et le poisson n'en a aucun. Fausse piste. ---
@@ -364,7 +367,9 @@ export async function salle4(finir) {
   // --- L'épluche-légumes : le poisson le prend dans la bouche (comme la fourchette), puis on scie l'élastique soi-même. ---
   const zEco = zone(touches, 'econome', "Un épluche-légumes, au fond de l'évier. Le prendre", [ECONOME[0] - 80, ECONOME[1] - 40, 170, 70], async () => {
     if (jeu.parti || jeu.occupe || eco.ou !== 'fond') return
-    if (!jeu.glisse) return parler([P, "Un épluche-légumes. Je n'ai rien à éplucher. Pour l'instant."])
+    // On ne le prend qu'une fois qu'on sait à quoi il sert : la chaînette a glissé, l'élastique est repéré, ou le homard l'a dit.
+    if (!jeu.glisse && !jeu.ditEl && !etat.indices.s4p) return parler([P, "Un épluche-légumes. Je n'ai rien à éplucher. Pour l'instant."])
+    if (fl.ou === 'bouche') return parler([P, "J'ai déjà le vinaigre dans la bouche. Un truc à la fois."])
     jeu.occupe = true; zEco.hidden = true
     heros.cible = [ECONOME[0] - 100, ECONOME[1] - 25, 20]; await pause(0.45)
     eco.ou = 'bouche'; sons.tinte(); await pause(0.15)
@@ -387,7 +392,7 @@ export async function salle4(finir) {
       b.eclater(ELAST[0], ELAST[1], 2)
     }
     // L'élastique saute : la pince est libre. L'épluche-légumes retombe au fond, il a servi.
-    homard.libre = true; jeu.pince = true; zEl.hidden = true; sons.bouchon(); bruitage('[TCHAK]'); b.eclater(ELAST[0], ELAST[1], 12)
+    homard.libre = true; jeu.pince = true; zEl.hidden = true; garder(); sons.bouchon(); bruitage('[TCHAK]'); b.eclater(ELAST[0], ELAST[1], 12)
     eco.ou = 'fini'; heros.cible = null
     const de = econome.position.clone(), fond = d.versMonde(ELAST[0] - 120, ECONOME[1], 0.55)
     await anime(0.7, (k) => { econome.position.lerpVectors(de, fond, k); econome.rotation.set(0.9 * k, 0.3, -0.12 + 1.4 * (1 - k)) }, (x) => x * x, true)
@@ -444,6 +449,7 @@ export async function salle4(finir) {
   for (const [id, z] of [['eponge', -0.6], ['homard', -0.84], ['tropplein', -1.25], ['bidon', 'fond'], ['seau', 'fond'], ['robinet', -0.6]]) document.querySelector('#z-' + id).dataset.z = z
   const couler = (oui) => {
     if (jeu.parti || jeu.ouvert === oui) return
+    if (oui && jeu.geste) return // le homard tire la chaînette : on ne rouvre pas en plein geste
     if (oui && !jeu.libre) return fl.ou === 'bouche' ? asperger() : coince()
     jeu.ouvert = oui; sons.vanne()
     if (oui) { sons.clapot(); bruitage("[l'eau coule]") } else if (niveau[1] <= COUDE - 15 && !jeu.dit) { jeu.dit = 1; parler([P, "L'eau est plus haute que la bosse, maintenant."]) }
@@ -531,11 +537,25 @@ export async function salle4(finir) {
   // Le conseil dépend de l'étape : on ne reparle pas du vinaigre une fois le robinet décapé.
   const aider = () => {
     if (jeu.parti) return dire([H, 'Laisse-toi aspirer, gamin. Je te suis.'])
-    if (!jeu.libre) return indices('s4v', [INDICES[0]])
+    if (!jeu.libre) return fl.ou === 'bouche' ? dire([H, 'Tu as le vinaigre dans la bouche. Va en asperger le levier du robinet, gamin.']) : indices('s4v', [INDICES[0]])
     if (eco.ou === 'bouche' && !jeu.pince) return dire([H, "Tu as de quoi couper dans la bouche. Viens scier mon élastique, gamin."])
+    if (jeu.eponge && niveau[1] > COUDE - 15) return dire([H, "Ton éponge, gamin : c'est plein de trous, l'eau file dessous. Tant qu'elle est sur le bouchon, l'évier ne montera pas plus haut."])
     if (niveau[1] > COUDE - 15) return indices('s4e', [INDICES[1]])
     if (!jeu.pince) return indices('s4p', [INDICES[2]])
     return dire([H, "J'ai une pince, tu as une chaînette. Tire, je m'occupe du reste."])
   }
-  return { aider, debut: () => parler([H, "Bienvenue dans l'évier. C'est comme l'aquarium, avec moins de gravier et plus de spaghettis."], [P, 'Et la mer ?'], [H, "Au bout du tuyau. Mais il fait une bosse, regarde. Sans élan, l'eau ne passe pas."]) }
+  // La partie est sauvegardée : un robinet décapé et une pince libre le restent, même si on recharge la page.
+  function garder() { etat.evier = { libre: jeu.libre, pince: jeu.pince }; sauver() }
+  const sv = etat.evier || {}
+  if (sv.libre === true) {
+    fl.ou = 'vide'; jeu.libre = jeu.verse = true; zFlacon.hidden = true
+    for (const m of [...tartre, ...ecume]) m.visible = false
+    flacon.position.copy(d.versMonde(470, 598, 0.6)); flacon.rotation.set(0, 0, Math.PI / 2); flacon.scale.setScalar(0.7)
+  }
+  if (sv.pince === true) {
+    homard.libre = jeu.pince = true; zEl.hidden = zEco.hidden = true; eco.ou = 'fini'
+    econome.position.copy(d.versMonde(ELAST[0] - 120, ECONOME[1], 0.55)); econome.rotation.set(0.9, 0.3, -0.12)
+  }
+  const reprise = sv.libre === true
+  return { aider, debut: () => reprise ? null : parler([H, "Bienvenue dans l'évier. C'est comme l'aquarium, avec moins de gravier et plus de spaghettis."], [P, 'Et la mer ?'], [H, "Au bout du tuyau. Mais il fait une bosse, regarde. Sans élan, l'eau ne passe pas."]) }
 }

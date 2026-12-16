@@ -1,5 +1,4 @@
-// Les membres du groupe, affichés au générique de fin. À compléter.
+// Les membres du groupe, affichés au générique de fin.
 export const EQUIPE = {
-  Web: [],
-  'Multimédia': []
+  Équipe: ['Clément', 'Noa', 'Fatema', 'Ahmad', 'Simon']
 }

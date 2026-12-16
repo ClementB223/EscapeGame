@@ -1,11 +1,10 @@
-// Le rendu 3D : une salle modélisée dans Blender (public/3d/salle<n>.glb, script outils/blender/salle<n>.py).
+// Le rendu 3D : chaque salle pose ses dessins en volume (decor<n>.js), devant une caméra de trois quarts.
 //
 // Repère : x à droite, y en haut, z vers la caméra, en mètres. Le « plan de jeu » est le plan z = 0 :
 // un point (px, py) des anciennes coordonnées 2D 1920×1080 y est posé en ((px - 960) / 100, -(py - 540) / 100).
 // Le code des salles garde donc ses coordonnées en px : la souris est projetée sur ce plan,
 // et les zones cliquables suivent les objets à l'écran.
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { plan, souris, scene, ancres, cinema, marges, L, H } from './scene.js'
 import { chaqueImage } from './temps.js'
 import { etat } from './etat.js'
@@ -21,7 +20,6 @@ const DEFAUT = {
   fond: { z: -12, k: 1.75, x: 1.2, y: 0.4 }, // le décor peint : profondeur, agrandissement, décalage
   calques: { 0: 'fond', 1: -3.94, 2: -6.5 }, // calques de l'ancien jeu 2D qui ne suivent pas la règle générale
   bouge: [1.2, 0.6], // amplitude du mouvement de caméra avec la souris
-  modele: true, // charger salle<n>.glb et le décor peint ; sinon la salle construit tout elle-même
   tons: true, // rendu « cinéma » (ACES) ; sinon les couleurs des dessins sortent telles quelles
   relief: false // gonfler les pantins
 }
@@ -118,28 +116,7 @@ export async function diorama(n, reglages = {}) {
   monde.add(chaude)
 
   const n3d = {}
-  if (R.modele) {
-  // Le décor peint, loin derrière.
-  const decor = await new THREE.TextureLoader().loadAsync(R.fond.src ?? `/img/s${n}/fond.webp`)
-  decor.colorSpace = THREE.SRGBColorSpace
-  const toile = new THREE.Mesh(new THREE.PlaneGeometry(19.2 * R.fond.k, 10.8 * R.fond.k), R.piece ? new THREE.MeshStandardMaterial({ map: decor, roughness: 0.95 }) : new THREE.MeshBasicMaterial({ map: decor, fog: false })) // une salle fermée : le mur prend la lumière
-  toile.position.set(R.fond.x, R.fond.y, R.fond.z)
-  toile.receiveShadow = !!R.piece
-  monde.add(toile)
-  if (R.piece) monde.add(piece(decor, R.fond, R.piece))
-
-  // La salle modélisée.
-  const gltf = await new GLTFLoader().loadAsync(`/3d/salle${n}.glb`)
-  // Un objet à plusieurs matériaux arrive en groupe de plusieurs meshes : on garde le groupe sous son nom.
-  gltf.scene.traverse((o) => {
-    if (o === gltf.scene) return
-    if (!o.isMesh || !o.parent.userData.base) { n3d[o.name] = o; o.userData.base = { position: o.position.clone(), rotation: o.rotation.clone() } }
-    if (!o.isMesh) return
-    o.material = o.material.clone()
-    if (o.material.transparent) { o.material.depthWrite = false; o.renderOrder = 10 } else ombres(o)
-  })
-  monde.add(gltf.scene)
-  } else monde.fog = null
+  monde.fog = null // chaque salle construit son décor elle-même (decor<n>.js)
 
   // --- Souris : projetée sur le plan de jeu (z = 0), en px de l'ancien repère 2D ---
   const ecran = { x: 960, y: 540 }, rayon = new THREE.Raycaster(), planJeu = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), point = new THREE.Vector3()
@@ -301,7 +278,7 @@ export async function diorama(n, reglages = {}) {
     // Rien de détaché : on éclaire l'endroit du mur, juste devant.
     const [x, y, w, h] = (zoneEl.dataset.r || '').split(',').map(Number), z = zoneEl.dataset.z === 'fond' ? R.fond.z : Number(zoneEl.dataset.z || 0)
     if (!w) return
-    const zMur = R.modele ? z : Math.min(z, R.fond.z)
+    const zMur = Math.min(z, R.fond.z)
     flaque.position.copy(versMonde(x + w / 2, y + h / 2, zMur)).add(new THREE.Vector3(0, 0, 0.9 + Math.max(w, h) * M * 0.3))
     flaque.distance = 1.4 + Math.max(w, h) * M * 0.6; flaque.intensity = 7
   }
@@ -338,6 +315,7 @@ export async function diorama(n, reglages = {}) {
   // Hors du rectangle, appuyer sur l'objet visé vaut appuyer sur sa zone : on lui passe l'appui et on lui confie le pointeur,
   // pour que maintenir (mordre le tuyau) et glisser (tirer le levier) marchent aussi, et que le clic qui suit tombe sur elle.
   const appuyer = (e) => {
+    pointeur = e; viserSouris() // la cible se recalcule ici : au doigt, aucun survol ne l'a préparée
     presser(true)
     if (!zoneVisee || document.body.classList.contains('repos') || e.target.closest?.('.zone,button,dialog')) return
     const { clientX, clientY, pointerId, pointerType, button, buttons, isPrimary } = e
@@ -515,6 +493,7 @@ export async function diorama(n, reglages = {}) {
     // Ajouter un objet three.js à la scène (pour les effets propres à une salle).
     ajouter(o) { monde.add(o); return o },
     versMonde,
+    get leger() { return leger }, // mode léger : les décors allègent leurs ombres
     projeter, // un point de la scène (px, profondeur) -> où il tombe à l'écran
     pantin: (nom, z, echelle, donnees) => pantin3d(monde, donnees, nom, profondeur(z), echelle),
     detruire() {
@@ -541,31 +520,6 @@ export async function diorama(n, reglages = {}) {
     }
   }
   return actif
-}
-
-// --- La pièce autour du décor peint : sol, plafond, murs, faits des bords de l'image étirés ---
-// Le décor peint sert de mur du fond ; vu de trois quarts, on verrait ses bords : on referme la pièce.
-function piece(decor, f, { profondeur: P = 16 } = {}) {
-  const g = new THREE.Group(), W = 19.2 * f.k, Hh = 10.8 * f.k, z0 = f.z
-  // Couleur moyenne de chaque bord de l'image, un peu assombrie : la pièce prolonge le décor sans le copier.
-  const c = document.createElement('canvas'); c.width = 16; c.height = 9
-  const cx2 = c.getContext('2d'); cx2.drawImage(decor.image, 0, 0, 16, 9)
-  const px_ = cx2.getImageData(0, 0, 16, 9).data
-  const moyenne = (x0, y0, x1, y1) => {
-    const t = [0, 0, 0]; let k = 0
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * 16 + x) * 4; t[0] += px_[i]; t[1] += px_[i + 1]; t[2] += px_[i + 2]; k++ }
-    return new THREE.Color(`rgb(${t.map((v) => Math.round(v / k * 0.8)).join(',')})`)
-  }
-  const pan = (w, h, teinte, pos, rot) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ color: teinte, roughness: 0.9 }))
-    m.position.set(...pos); m.rotation.set(...rot); m.receiveShadow = true; g.add(m)
-  }
-  const { x: cx, y: cy } = f
-  pan(W, P, moyenne(0, 8, 16, 9), [cx, cy - Hh / 2, z0 + P / 2], [-Math.PI / 2, 0, 0]) // sol
-  pan(W, P, moyenne(0, 0, 16, 1), [cx, cy + Hh / 2, z0 + P / 2], [Math.PI / 2, 0, 0]) // plafond
-  pan(P, Hh, moyenne(0, 0, 1, 9), [cx - W / 2, cy, z0 + P / 2], [0, Math.PI / 2, 0]) // mur gauche
-  pan(P, Hh, moyenne(15, 0, 16, 9), [cx + W / 2, cy, z0 + P / 2], [0, -Math.PI / 2, 0]) // mur droit
-  return g
 }
 
 // --- Pantins (personnages en pièces SVG), posés dans le volume à la profondeur z ---

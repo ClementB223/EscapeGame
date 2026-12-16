@@ -6,7 +6,7 @@ import { grain } from './decor1.js'
 
 const MUR = { z: -10, k: 1.55, x: 0.9, y: -1.5 }
 export const REGLAGES = {
-  modele: false, tons: false, relief: true,
+  tons: false, relief: true,
   camera: { position: [-3.2, 3.4, 15.5], cible: [0.3, -1.4, -1.5], fov: 42 },
   fond: MUR, calques: { 1: 'fond' }, // le homard, dans son aquarium peint
   bouge: [1.2, 0.6]
@@ -165,7 +165,7 @@ export async function decor2(d) {
   hemi.color.set('#DDE6E2'); hemi.groundColor.set('#3A4C50'); hemi.intensity = 1.75
   lampe.color.set('#FFE4C6'); lampe.intensity = 1.9; lampe.position.set(-5, 13, 9)
   Object.assign(lampe.shadow.camera, { left: -17, right: 17, top: 10, bottom: -10 }); lampe.shadow.camera.updateProjectionMatrix()
-  lampe.shadow.mapSize.set(2048, 2048); lampe.shadow.radius = 4; lampe.shadow.normalBias = 0.03
+  lampe.shadow.mapSize.setScalar(d.leger ? 512 : 2048); lampe.shadow.radius = 4; lampe.shadow.normalBias = 0.03
   chaude.color.set('#FF9A72'); chaude.intensity = 45; chaude.distance = 13; chaude.position.set(-5.4, 3.6, -5)
   const l2 = new THREE.PointLight('#FF9A72', 45, 13); l2.position.set(13.5, 4.4, -5); pose(l2)
   return { vivre(t, calme) { if (!calme) ondes.forEach((m, i) => m.offset.set(Math.sin(t * 0.22 + i * 2) * 0.12 + t * (i ? -0.012 : 0.015), Math.cos(t * 0.3 + i) * 0.06)) } }

@@ -101,7 +101,13 @@ export async function salle3(finir) {
   zPlaque.addEventListener('pointermove', viser); zPlaque.addEventListener('pointerdown', viser)
   zPlaque.addEventListener('keydown', (e) => {
     const d = { ArrowLeft: -35, ArrowRight: 35 }[e.key]
-    if (d) { e.preventDefault(); if (!jeu.occupe) jeu.x = borner(jeu.x + d) }
+    if (d) {
+      e.preventDefault(); if (jeu.occupe) return
+      jeu.x = borner(jeu.x + d)
+      // Au lecteur d'écran : où l'on vise, au-dessus de la plaque (pas où la vapeur ira : ça, c'est l'énigme).
+      const t = TICKETS.find((q) => Math.abs(jeu.x - q.x) <= 48), pc = Math.round((jeu.x - 800) / 650 * 100)
+      bruitage(t ? `Visée : au-dessus du ticket de la table ${{ a: 3, b: 5, 7: 7 }[t.id]}` : `Visée : ${pc} % de la plaque, de gauche à droite`)
+    }
   })
   async function cracher() {
     if (jeu.occupe || jeu.fini) return
@@ -142,7 +148,7 @@ export async function salle3(finir) {
     await anime(0.35, (k) => { heros.x = 1540 + 120 * k; heros.y = 935 + 250 * k; heros.rot = 60 * k })
     finir()
   }
-  const aider = () => jeu.libre ? dire([H, "La voie est libre. La rigole, gamin. C'est le truc qui descend."]) : indices('s3', INDICES)
+  const aider = () => jeu.fini && !jeu.libre ? dire([H, 'Laisse-le partir, gamin. Quand il aura tourné le dos, la rigole est à toi.']) : jeu.libre ? dire([H, "La voie est libre. La rigole, gamin. C'est le truc qui descend."]) : indices('s3', INDICES)
   montrer()
   return { aider, debut: () => jeu.fini ? null : parler([P, "Une cuisine. Des couteaux. Du citron. Je n'aime pas cette recette."], [C, 'Table 7, plat du jour... Où est passée mon épuisette ?'], [P, "L'évier est de l'autre côté. Il faut qu'il s'en aille."]) }
 }

@@ -6,7 +6,7 @@ import { particules } from './liquide.js'
 import { chaqueImage, plusTard, anime, pause, entree, rebond } from './temps.js'
 import { etat, sauver } from './etat.js'
 import { sons } from './son.js'
-import { parler, bruitage, suite } from './parole.js'
+import { parler, crier, bruitage, suite } from './parole.js'
 import { zoomer } from './zoom.js'
 import { diorama, profondeur } from './trois.js'
 import { decor2, REGLAGES } from './decor2.js'
@@ -79,6 +79,7 @@ export async function salle2(finir) {
     placer(anim)
     const libre = jeu.monte === 1
     zSel.hidden = jeu.sel >= 3
+    const zs = document.querySelector('#z-soucoupe'); if (zs) zs.hidden = jeu.sel >= 3 // vidée, elle n'est plus une piste
     zBouchon.classList.toggle('sortie', libre)
     zBouchon.dataset.nom = libre ? 'Plonger' : 'Le bouchon'
     zBouchon.setAttribute('aria-label', libre ? "L'évacuation est ouverte : plonger" : "Le bouchon de l'évacuation")
@@ -179,7 +180,7 @@ export async function salle2(finir) {
     sons.pas(); bruitage("[des pas au-dessus du bac]")
     // Le homard prévient sans bloquer le jeu : on peut filer se cacher pendant qu'il parle.
     const premier = !jeu.prevenu
-    if (premier) { jeu.prevenu = true; parler([H, "L'épuisette ! Cache-toi, vite !"]) }
+    if (premier) { jeu.prevenu = true; crier([H, "L'épuisette ! Cache-toi, vite !"]) } // urgent : ça ne fait pas la queue
     else bruitage("[l'épuisette revient : cache-toi !]")
     // L'ombre grandit là où est le poisson, pendant qu'on a le temps de filer.
     const delai = (etat.reglages.simple ? 5 : 3) + (premier ? 1.5 : 0), vise = { x: heros.x }
@@ -229,7 +230,7 @@ export async function salle2(finir) {
     heros.pantin.voir?.(false); if (heros.el) heros.el.style.visibility = 'hidden'
     finir()
   }
-  const aider = () => jeu.monte === 1 ? dire([H, "L'évacuation est ouverte. Plonge, avant que je change d'avis pour toi."]) : indices('s2', INDICES)
+  const aider = () => jeu.sel >= 3 && jeu.monte < 1 ? dire([H, 'Le sel est dans l\'eau, gamin. Regarde le bouchon, et attends.']) : jeu.monte === 1 ? dire([H, "L'évacuation est ouverte. Plonge, avant que je change d'avis pour toi."]) : indices('s2', INDICES)
   montrer()
   return { aider, debut: () => jeu.sel ? null : parler([P, "De l'eau du robinet. Fade. Zéro étoile."], [H, "Le bac du bar. L'évacuation au fond mène à la cuisine. Enfin, sous le bouchon."], [P, 'La cuisine ? Mais c\'est là que...'], [H, "La mer est derrière la cuisine, gamin. Je n'ai pas dessiné les plans."]) }
 }

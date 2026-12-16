@@ -20,12 +20,13 @@ function afficher() {
   if (s % 5 === 0) sauver()
 }
 setInterval(() => {
-  const now = performance.now(), dt = (now - dernier) / 1000; dernier = now
+  const now = performance.now(), dt = Math.min(1, (now - dernier) / 1000); dernier = now // onglet en veille, machine qui rame : jamais plus d'une seconde d'un coup
   // Le temps s'arrête pendant les cinématiques et les rideaux (on ne peut rien y faire), et quand l'onglet est caché.
   if (!actif || cinema.actif || suspendu || document.hidden) return
   etat.temps = Math.max(0, etat.temps - dt); afficher()
   if (etat.temps <= 0) perdre()
 }, 200)
+document.addEventListener('visibilitychange', () => { dernier = performance.now() })
 function perdre() { actif = false; partie.finie = true; sauver(); auBout?.() }
 export function demarrer(fin) { auBout = fin; dernier = performance.now(); actif = etat.temps > 0; el.hidden = false; afficher(); if (!actif) perdre() }
 export function arreter() { actif = false; sauver() }
@@ -35,6 +36,7 @@ export const ecoule = () => DUREE - etat.temps
 export function penalite(s) {
   if (partie.finie) return
   etat.temps = Math.max(0, etat.temps - s); vu = -1; afficher(); sauver()
+  if (etat.temps <= 0 && actif) return perdre() // la pénalité a mangé les dernières secondes : c'est servi tout de suite
   sons.cran(); sons.grosseBulle()
   el.classList.remove('coup', 'blesse'); void el.offsetWidth; el.classList.add('coup', 'blesse'); setTimeout(() => el.classList.remove('blesse'), 3500)
   const voile = document.createElement('div'); voile.className = 'alerte'; document.body.append(voile); setTimeout(() => voile.remove(), 1200)

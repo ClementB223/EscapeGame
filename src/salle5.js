@@ -11,7 +11,7 @@ import { diorama } from './trois.js'
 import { decor5, REGLAGES, BUSES, FISSURE, Z_BUSE } from './decor5.js'
 import { relief } from './relief.js'
 import { decoupe, ROND, X, Y } from './peint.js'
-import { charger, creerHeros, indices, piste, HOMARD as H, VOUS as P } from './monde.js'
+import { charger, creerHeros, indices, dire, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { chaqueImage, plusTard, anime, pause, entree } from './temps.js'
 import { penalite } from './chrono.js'
 import { etat, sauver, marquer } from './etat.js'
@@ -69,11 +69,11 @@ export async function salle5(finir) {
   const ids = Object.keys(CONDUITS)
   // Le tirage est sauvegardé avec la partie : recharger la page ne change pas la solution, ni ce qu'on a déjà sondé.
   const NATURES_TIREES = ['mer', 'vase', 'grille', 'mur', 'mur']
-  const memo = etat.conduits, valide = memo && memo.natures && ids.every((id) => NATURES[memo.natures[id]]) &&
+  const memo = etat.conduits, valide = memo && memo.natures && ids.every((id) => typeof memo.natures[id] === 'string' && Object.hasOwn(NATURES, memo.natures[id])) &&
     [...ids.map((id) => memo.natures[id])].sort().join() === [...NATURES_TIREES].sort().join()
   if (valide) ids.forEach((id) => Object.assign(CONDUITS[id], { nature: memo.natures[id], connu: false }))
   else melanger(NATURES_TIREES).forEach((n, i) => Object.assign(CONDUITS[ids[i]], { nature: n, connu: false }))
-  const garder = () => { etat.conduits = { natures: Object.fromEntries(ids.map((id) => [id, CONDUITS[id].nature])), connus: ids.filter((id) => CONDUITS[id].connu), bulles, erreurs, bouts: [...trouves], poche }; sauver() }
+  const garder = () => { etat.conduits = { natures: Object.fromEntries(ids.map((id) => [id, CONDUITS[id].nature])), connus: ids.filter((id) => CONDUITS[id].connu || id === enCours), bulles, erreurs, bouts: [...trouves], poche, plan: pieces.filter((p) => !p.place).map((p) => p.id) }; sauver() }
   const idMer = ids.find((id) => CONDUITS[id].nature === 'mer')
   const finDe = (c) => c.peint ? NATURES[c.nature].fin : c.nature === 'mer' ? 700 : 330 // px : où l'onde s'arrête
   const boutDe = (c) => c.peint ? [finDe(c), c.bouche[1]] : [c.bouche[0] + c.dir[0] * finDe(c), c.bouche[1] + c.dir[1] * finDe(c)]
@@ -118,6 +118,7 @@ export async function salle5(finir) {
   }
   // Les lampes du fond des conduits peints : prêtes dès le début, éteintes (même raison que les ondes, plus bas).
   for (const id of ids) { const c = CONDUITS[id]; if (!c.peint) continue; c.lampeFond = d.lueur('#E9705C', 0, c.nature === 'mer' ? 8 : 4); if (c.nature === 'mer') c.lampeFond.placer(1880, c.bouche[1], -0.6); else c.lampeFond.placer(1530, c.bouche[1], 0.2) }
+  let enCours = null // le conduit qu'une onde est en train de sonder : rechargé, il est révélé (la bulle est déjà payée)
   let occupe = false, parti = false, jour = 0, bulles = AIR, plusDAir = false, erreurs = 0, poche = false
   const trouves = new Set()
   if (valide) {
@@ -255,10 +256,12 @@ export async function salle5(finir) {
     g.restore(); g.strokeStyle = '#8C7A50'; g.lineWidth = 1.5; g.stroke()
     return { id, cv, w, h, x: 0, y: 0, tx, ty, place: false }
   }
-  let dlg = document.querySelector('#plan-egout')
-  if (!dlg) {
+  // Recréé à chaque visite : pas d'écouteurs en double, rien de la visite précédente.
+  document.querySelector('#plan-egout')?.remove()
+  let dlg
+  {
     dlg = document.createElement('dialog'); dlg.id = 'plan-egout'; dlg.setAttribute('aria-labelledby', 'plan-titre')
-    dlg.innerHTML = '<h2 id="plan-titre">Le plan de l\'égoutier</h2><p id="plan-dit"></p><canvas width="640" height="550" style="position:static;display:block;width:min(640px,86vw,100vh);touch-action:none;cursor:grab"></canvas><button class="bouton" type="button" id="plan-tard">Plus tard</button>'
+    dlg.innerHTML = '<h2 id="plan-titre">Le plan de l\'égoutier</h2><p id="plan-dit" role="status"></p><p class="plan-clavier" id="plan-clavier">Au clavier : Espace pour changer de bout, les flèches pour le déplacer, Entrée pour le poser.</p><canvas width="640" height="550" tabindex="0" role="application" aria-label="Le plan : recoller les bouts" aria-describedby="plan-clavier plan-dit" style="position:static;display:block;width:min(640px,86vw,100vh);touch-action:none;cursor:grab"></canvas><button class="bouton" type="button" id="plan-tard">Plus tard</button>'
     document.body.append(dlg)
   }
   dlg.addEventListener('cancel', (e) => e.preventDefault()) // il se ferme par son bouton, pas par Échap au milieu d'un geste
@@ -299,6 +302,25 @@ export async function salle5(finir) {
     if (Math.hypot(x - x0, y - y0) > 6) { choisie = null; poser(p) } else choisie = choisie === p ? null : p
     peindre()
   })
+  // Au clavier : Espace choisit un bout, les flèches le déplacent (Maj : plus vite), Entrée le pose.
+  toile.addEventListener('keydown', (e) => {
+    const libres = pieces.filter((p) => !p.place)
+    if (e.key === ' ' || e.key === 'Spacebar') {
+      e.preventDefault(); if (!libres.length) return
+      choisie = libres[(libres.indexOf(choisie) + 1) % libres.length]
+      if (choisie.y >= HP) { choisie.x = Math.round((LP - choisie.w) / 2); choisie.y = Math.round((HP - choisie.h) / 2) } // on l'amène sur le carton
+      dit.textContent = `Bout ${libres.indexOf(choisie) + 1} sur ${libres.length} choisi. Déplacez-le avec les flèches.`; peindre(); return
+    }
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
+    if (d && choisie) {
+      e.preventDefault(); const v = e.shiftKey ? 40 : 10
+      choisie.x = Math.max(-40, Math.min(LP - choisie.w + 40, choisie.x + d[0] * v)); choisie.y = Math.max(-20, Math.min(HP - choisie.h + 20, choisie.y + d[1] * v))
+      const pres = Math.hypot(choisie.x - choisie.tx, choisie.y - choisie.ty) < 30
+      if (pres !== choisie.pres) { choisie.pres = pres; dit.textContent = pres ? 'Le dessin semble se raccorder ici. Entrée pour le poser.' : '' }
+      peindre(); return
+    }
+    if (e.key === 'Enter' && choisie) { e.preventDefault(); poser(choisie); peindre() }
+  })
   // Des bouts gardés sur soi, pas encore recollés : un bouton pour rouvrir le plan.
   let bPlan = document.querySelector('#b-plan')
   if (!bPlan) { bPlan = document.createElement('button'); bPlan.id = 'b-plan'; bPlan.type = 'button'; bPlan.className = 'icone'; bPlan.setAttribute('aria-label', 'Le plan de l\'égoutier : recoller les bouts'); bPlan.title = 'Le plan'; bPlan.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2.5 6 2.5 6-2.5v14.5l-6 2.5-6-2.5-6 2.5Z"/><path d="M9 3.5v14.5M15 6v14.5"/></svg>'; document.querySelector('#b-memoire').after(bPlan) }
@@ -311,23 +333,23 @@ export async function salle5(finir) {
     rates = 0; choisie = null; dit.textContent = 'Déchiré. Mais le carton du plan a gardé la trace du dessin : chaque bout a sa place.'
     const fermer = () => { fini = null; dlg.close(); rendre(pieces.filter((p) => p.place && !avant.has(p.id)).map((p) => p.id)) }
     fini = fermer; dlg.querySelector('#plan-tard').onclick = fermer
-    peindre(); dlg.showModal()
+    peindre(); dlg.showModal(); toile.focus()
   })
 
   async function ramasser(b, z) {
     if (occupe || parti || trouves.has(b.id)) return
-    trouves.add(b.id); z.hidden = true; sons.papier()
+    occupe = true; trouves.add(b.id); z.hidden = true; sons.papier()
     await anime(0.35, (k) => { b.m.scale.setScalar(1 + k * 0.6); b.m.material.opacity = 1 - k }, undefined, true)
-    b.m.visible = false; b.m.scale.setScalar(1)
+    b.m.visible = false; b.m.scale.setScalar(1); occupe = false
     if (b.faux) {
       majZones(); garder()
-      return parler([P, `Un bout de plan ! ${CONDUITS[idMer].nom} y est barré d'une grosse croix bleue.`], [P, "Bizarre. Celui-là est sur du papier quadrillé, à l'encre bleue. Les autres bouts étaient jaunes, à l'encre rouge."])
+      const vrais = BOUTS.some((x) => !x.faux && trouves.has(x.id))
+      return parler([P, `Un bout de plan ! ${CONDUITS[idMer].nom} y est barré d'une grosse croix bleue.`], [P, vrais ? "Bizarre. Celui-là est sur du papier quadrillé, à l'encre bleue. Les autres bouts étaient jaunes, à l'encre rouge." : "Bizarre. Du papier quadrillé, à l'encre bleue. Ça ressemble plus à un plan de restaurant qu'à un plan d'égout."])
     }
     const id = barrables.find((x) => !CONDUITS[x].connu && !pieces.some((p) => p.id === x)), n = BOUTS.filter((x) => !x.faux && trouves.has(x.id)).length
     const quoi = n === 1 ? "Un bout de papier… le plan des égouts ! Déchiré, évidemment. Il y a une croix rouge dessus." : n === 2 ? 'Encore un bout du plan.' : 'Le dernier bout du plan.'
-    garder()
-    if (!id) return parler([P, quoi], [P, "Il barre un conduit que je connais déjà. Merci du renseignement."])
-    pieces.push(fabriquerPiece(id))
+    if (!id) { garder(); return parler([P, quoi], [P, "Il barre un conduit que je connais déjà. Merci du renseignement."]) }
+    pieces.push(fabriquerPiece(id)); garder()
     await parler([P, quoi], [P, 'Une croix, oui… mais sur quel conduit ? Il faut le remettre à sa place.'])
     await recolles()
   }
@@ -476,11 +498,12 @@ export async function salle5(finir) {
   // --- Sonder : une bulle, une onde, un seul conduit ---
   async function sonder(id) {
     const c = CONDUITS[id]
-    occupe = true; heros.vigueur = 1; heros.sens = c.bouche[0] >= heros.x ? 1 : -1
+    occupe = true; enCours = id; heros.vigueur = 1; heros.sens = c.bouche[0] >= heros.x ? 1 : -1
     await souffler()
     bruitage(bulles ? `[onde — encore ${bulles} bulle${bulles > 1 ? 's' : ''} d'air]` : "[onde — c'était la dernière bulle d'air]")
     const pts = chemin(c)
     sons.goutte(); await lancer(pts, 'onde'); await repondre(id, pts, false) // le son de l'onde : seulement ici, dans les conduits
+    enCours = null; garder()
     heros.vigueur = 0; occupe = false
     if (CONDUITS[idMer].connu) return parler([P, `La houle ! Elle vient de ${CONDUITS[idMer].nom.toLowerCase()}.`])
     if (!bulles && !plusDAir) { plusDAir = true; await parler([P, "Plus d'air pour sonder. Maintenant, il faut réfléchir."], [H, "Et si tu te trompes de trou, c'est une minute de perdue. Le chef, lui, ne se trompe jamais de casserole."]) }
@@ -548,7 +571,8 @@ export async function salle5(finir) {
     z.dataset.z = b.z; z.hidden = trouves.has(b.id) || !b.vu; b.zone = z // caché tant que la lueur ne l'a pas trouvé
   }
   // Reprise de partie : les bouts ramassés mais pas encore recollés sont toujours sur le poisson.
-  if (valide) {
+  if (valide && Array.isArray(memo.plan)) { for (const id of memo.plan) if (barrables.includes(id) && !CONDUITS[id].connu && !pieces.some((p) => p.id === id)) pieces.push(fabriquerPiece(id)) }
+  else if (valide) { // ancienne sauvegarde, sans la liste des bouts : on la reconstitue au mieux
     let reste = BOUTS.filter((b) => !b.faux && trouves.has(b.id)).length - barrables.filter((id) => CONDUITS[id].connu).length
     for (const id of barrables) if (reste > 0 && !CONDUITS[id].connu) { pieces.push(fabriquerPiece(id)); reste-- }
   }
@@ -564,16 +588,18 @@ export async function salle5(finir) {
   const zPoche = zone(touches, 'poche', 'Une petite grille dans le mur : quelque chose brille derrière', [POCHE.x - 50, POCHE.y - 50, 100, 100], () => prendrePoche(zPoche))
   zPoche.dataset.z = POCHE.z; zPoche.hidden = poche
 
-  const INDICES = [
-    [[H, "Une bulle d'air, gamin, et cinq trous. Fais le compte : avant de souffler, fouille."]],
+  // Les conseils suivent l'air qui reste : sans bulle, on ne parle plus de souffler.
+  const conseils = () => [
+    [[H, bulles ? "Une bulle d'air, gamin, et cinq trous. Fais le compte : avant de souffler, fouille." : "Plus d'air, gamin. Il reste tes yeux : fouille, et élimine."]],
     [[H, "Regarde les bords des bouches : ce qu'il y a au bout y laisse sa trace. Et ce qui flotte devant sait où va le courant."]],
     [[H, "Les égoutiers perdent toujours leurs plans. Dans le noir, promène ta lueur au ras du sol, dans l'échelle… Les bouts, recolle-les : la croix dit quel conduit est bouché. Et une grille dans le mur cache de l'air."]],
-    [[H, 'Un mur répond TOC. Une grille répond en morceaux. La vase avale tout et ne rend rien. La mer, elle, te renvoie une houle lente.']],
-    [[H, "Une bulle, une onde, un seul conduit. Ne souffle pas au hasard : élimine d'abord avec les traces, le courant et le plan. Souffle quand il n'en reste que deux."]],
+    [[H, bulles ? 'Un mur répond TOC. Une grille répond en morceaux. La vase avale tout et ne rend rien. La mer, elle, te renvoie une houle lente.' : "Les traces au bord des bouches, le courant, le plan : à eux trois, ils barrent tout ce qui n'est pas la mer."]],
+    [[H, !bulles ? "Sans air, élimine : ce qui reste après les traces, le courant et le plan, c'est la sortie." : "Une bulle, une onde, un seul conduit. Ne souffle pas au hasard : élimine d'abord avec les traces, le courant et le plan. Quand il n'en reste que deux, une onde tranche. Sans air, élimine, puis vas-y."]],
     [[H, `La mer, c'est ${CONDUITS[idMer].nom.toLowerCase()}. Ne me remercie pas, ça me gêne.`]]
   ]
+  const reprise = valide && (trouves.size > 0 || ids.some((id) => CONDUITS[id].connu) || bulles !== AIR)
   return {
-    aider: () => indices('s5', INDICES),
-    debut: () => parler([P, 'Il fait noir. Complètement noir. Même mes écailles ont peur.'], [P, "Cinq trous. Et une seule bulle d'air en réserve : une seule onde. Il va falloir viser juste… ou chercher un peu."])
+    aider: () => CONDUITS[idMer].connu ? dire([H, `La mer, c'est ${CONDUITS[idMer].nom.toLowerCase()}. Tu l'as trouvée : vas-y.`]) : indices('s5', conseils()),
+    debut: () => reprise ? null : parler([P, 'Il fait noir. Complètement noir. Même mes écailles ont peur.'], [P, "Cinq trous. Et une seule bulle d'air en réserve : une seule onde. Il va falloir viser juste… ou chercher un peu."])
   }
 }

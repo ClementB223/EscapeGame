@@ -8,7 +8,7 @@ export const DISTANCE = 16.6 // de la caméra au plan de jeu (z = 0)
 const FOND = -12
 const face = (z) => (DISTANCE - z) / DISTANCE
 export const REGLAGES = {
-  modele: false, tons: false, relief: true,
+  tons: false, relief: true,
   camera: { position: [3.6, 1.3, DISTANCE + 3.6], cible: [0.3, -0.25, 0], // reculée : on voit le bac entier, ses vitres et son cadre // un peu de côté, pour voir l'épaisseur des choses
     fov: 2 * Math.atan(5.4 / DISTANCE) * 180 / Math.PI },
   fond: { z: FOND, k: face(FOND), x: 0, y: 0 },

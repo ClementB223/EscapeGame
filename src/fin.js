@@ -28,7 +28,7 @@ export async function mer() {
   const d = await diorama('fin', REGLAGES)
   await decorfin(d)
   const algues = Object.entries(d.n).filter(([nom]) => nom.startsWith('algue')).map(([, o]) => o)
-  chaqueImage((t) => algues.forEach((a, i) => { a.rotation.z = a.userData.base.rotation.z + Math.sin(t * 1.1 + i) * 0.05 }))
+  chaqueImage((t) => { if (!etat.reglages.calme) algues.forEach((a, i) => { a.rotation.z = a.userData.base.rotation.z + Math.sin(t * 1.1 + i) * 0.05 }) }) // mouvements réduits : les algues se tiennent tranquilles
   const b = bulles(3, { x: 0, y: 0, haut: 440, plafond: 440 }, 24); b.debit = 0
   const homard = creerHomard(2, 24, -900, 800, 0.62)
   homard.voir?.(false) // la caméra 3D voit plus large : il reste caché jusqu'à son entrée
@@ -81,14 +81,23 @@ export async function mer() {
   }
 }
 // Le générique : un ticket de caisse, avec ce que la partie a coûté.
-const CURIOSITES = 18 // les « pistes » et petits gags des salles (marquer('?' + id))
+// Les « pistes » et petits gags des salles (marquer('?' + id)) : la liste fait foi, le total s'en déduit.
+const CURIOSITES = [
+  'ruine', 'plante', 'pompe', 'gravier', // l'aquarium
+  'soucoupe', 'bouteilles', // le bar
+  'citron', 'gants', 'poeles', 'four', // la cuisine
+  'gant', 'tropplein', 'bidon', 'seau', // l'évier
+  'fourchette', 'etiquette', 'trappe', // le bac à graisse
+  'rouille', 'fleche', // les conduits
+  'graffiti', 'craie' // la vanne
+]
 function generique() {
   const s = Math.round(15 * 60 - etat.temps), indices = etat.demandes || Object.values(etat.indices).reduce((a, n) => a + n, 0)
-  const curieux = etat.vus.filter((v) => v.startsWith('?')).length
+  const curieux = CURIOSITES.filter((id) => etat.vus.includes('?' + id)).length
   const lignes = [
-    ['Évasion, 8 salles', `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`],
+    ['Évasion, 7 énigmes', `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`],
     ['Conseils du homard', indices ? `${indices} × 15 s` : 'aucun'],
-    ['Curiosités goûtées', `${Math.min(curieux, CURIOSITES)} / ${CURIOSITES}`],
+    ['Curiosités goûtées', `${curieux} / ${CURIOSITES.length}`],
     ['Poisson et homard grillés', 'annulés'],
     ['Pourboire', 'une pince']
   ]
@@ -109,7 +118,10 @@ function generique() {
 
 // Mauvais réglage : un gag, puis retour immédiat au collecteur.
 export async function assiette() {
-  const { poser } = await charger('fin')
+  let poser
+  try { ({ poser } = await charger('fin')) } catch (e) { // sans réseau, pas d'assiette : on le dit quand même
+    console.warn(e); return parler([P, 'Mauvais réglage. Je remonte en cuisine… et je redescends. Ces signes, je les ai déjà vus quelque part.'])
+  }
   const avant = Map.prototype.get.call(ancres, P) // le poisson de l'assiette prend la parole : on rendra la sienne au vrai poisson
   const p = poser('assiette', 0, 30)
   etendre(p, '#A6A199') // la nappe continue jusqu'aux bords

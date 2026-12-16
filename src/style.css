@@ -284,7 +284,13 @@ body::after { content:''; position:fixed; inset:-10% -20%; z-index:5; pointer-ev
 #visage { grid-row:1/3; align-self:center; width:5.1em; aspect-ratio:240/224; background:url(/img/perso/portraits.webp) calc(var(--face,0) * 100% / 3) 0/400% 200% no-repeat var(--ton); clip-path:polygon(0 2%,97% 0,100% 98%,3% 100%); rotate:-1.5deg }
 #visage.ouvert { background-position-y:100% }
 #qui { font:900 1.1em/1.1 var(--titre); color:var(--brique) }
-#lu { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) } /* pour les lecteurs d'écran */
+/* Au doigt : un appui long sur une zone n'ouvre ni menu ni sélection. */
+.zone { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none }
+/* Téléphone tenu en hauteur : la scène est en 16/9, on demande de le tourner. */
+@media (orientation:portrait) and (pointer:coarse) {
+  body::after { content:'Tourne ton téléphone : le restaurant se visite en largeur.'; position:fixed; inset:0; z-index:10000; display:grid; place-items:center; padding:2em; background:var(--noir); color:var(--blanc); font:400 1.6em/1.3 var(--titre); text-align:center }
+}
+#lu,#annonce { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) } /* pour les lecteurs d'écran */
 #dit { grid-column:2/4; font-size:.98em; line-height:1.32; padding-top:.1em }
 #dit .reste { opacity:0 }
 #suite { grid-column:3; grid-row:1; pointer-events:auto; min-height:30px; margin:-.1em 0; padding:0 .6em; background:var(--noir); color:var(--blanc); font:400 .95em/1.2 var(--titre); clip-path:polygon(0 4%,98% 0,100% 96%,2% 100%) }
