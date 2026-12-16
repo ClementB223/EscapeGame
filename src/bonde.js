@@ -66,6 +66,7 @@ export function creerBonde(d, touches, [cx, cy], ouverte) {
   })
   const nommer = () => zones.forEach((z, i) => z.setAttribute('aria-label', `${NOMS[i]}, encoche ${OU[places[i]]}${places[i] === CIBLE ? ' : ça brille' : ''}. Pousser`))
   let vus = 0
+  const alignes = new Set() // les alignements ratés déjà commentés
 
   return {
     vivre() { anneaux.forEach((g, i) => { g.rotation.z += (angle(tours[i]) - g.rotation.z) * 0.45 }) },
@@ -97,6 +98,11 @@ export function creerBonde(d, touches, [cx, cy], ouverte) {
             else parler([P, "C'est long. Et ça ne demande qu'à sortir."], [H, 'Moi, ce qui brille au fond d\'un égout, je le laisse.'])
           }
           if (n === 4) fini(true)
+          // Les quatre encoches alignées, mais pas sur ce qui brille : ça ressemble à une réussite, il faut le dire.
+          else if (places.every((q) => q === places[0]) && !alignes.has(places[0])) {
+            alignes.add(places[0])
+            parler([P, `Les quatre encoches sont alignées, ${OU[places[0]]}… Mais rien ne sort. Ce qui brille est ${OU[CIBLE]}.`], ...(alignes.size === 1 ? [[H, "Un passage qui ne mène nulle part, c'est un mur avec de l'ambition. Mets-le devant ce qui brille."]] : []))
+          }
         }
       })
       if (trouve) { await pause(0.6); sons.bouchon() }
