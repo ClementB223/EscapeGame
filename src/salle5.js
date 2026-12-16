@@ -1,5 +1,5 @@
 // Les conduits : il fait noir, cinq conduits partent de la salle et un seul mène à la mer.
-// Le poisson n'a que deux bulles d'air : chacune envoie une onde, et ce qui revient dit ce qu'il y a au bout.
+// Le poisson n'a qu'une bulle d'air (et une autre, cachée) : chacune envoie une onde, et ce qui revient dit ce qu'il y a au bout.
 // Qui fouille en sait plus : chaque bouche porte la trace de ce qu'il y a derrière, le courant file vers la mer,
 // trois bouts du plan de l'égoutier barrent des conduits, et une poche d'air cachée rend une bulle.
 // Un mur répond sec, une grille en morceaux, la vase avale tout, la mer renvoie une houle lente.
@@ -18,7 +18,7 @@ import { etat, sauver, marquer } from './etat.js'
 import { sons } from './son.js'
 import { parler, bruitage } from './parole.js'
 
-const X0 = 420, Y0 = 540, AIR = 2, VITESSE = 1500, PERTE = 60
+const X0 = 420, Y0 = 540, AIR = 1, VITESSE = 1500, PERTE = 60
 // bouche : où l'on entre ; dir : vers où file le conduit ; peint : un des trois conduits du dessin (on en voit le fond).
 const MODELE = {
   plafond: { nom: 'La buse du plafond', bouche: [BUSES.plafond.x, BUSES.plafond.y], dir: [0, -1], z: Z_BUSE, zone: [BUSES.plafond.x - 85, 0, 170, BUSES.plafond.y + 50] },
@@ -288,7 +288,7 @@ export async function salle5(finir) {
   })
   // Des bouts gardés sur soi, pas encore recollés : un bouton pour rouvrir le plan.
   let bPlan = document.querySelector('#b-plan')
-  if (!bPlan) { bPlan = document.createElement('button'); bPlan.id = 'b-plan'; bPlan.type = 'button'; bPlan.textContent = 'Le plan'; document.querySelector('#b-memoire').after(bPlan) }
+  if (!bPlan) { bPlan = document.createElement('button'); bPlan.id = 'b-plan'; bPlan.type = 'button'; bPlan.className = 'icone'; bPlan.setAttribute('aria-label', 'Le plan de l\'égoutier : recoller les bouts'); bPlan.title = 'Le plan'; bPlan.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2.5 6 2.5 6-2.5v14.5l-6 2.5-6-2.5-6 2.5Z"/><path d="M9 3.5v14.5M15 6v14.5"/></svg>'; document.querySelector('#b-memoire').after(bPlan) }
   const majPlan = () => { bPlan.hidden = parti || !pieces.some((p) => !p.place) }
   bPlan.onclick = () => { if (!occupe && !parti) recolles() }
   // Ouvre le plan avec les bouts pas encore placés ; rend la liste des conduits barrés qu'on vient de raccorder.
@@ -552,7 +552,7 @@ export async function salle5(finir) {
   zPoche.dataset.z = POCHE.z; zPoche.hidden = poche
 
   const INDICES = [
-    [[H, "Deux bulles d'air, gamin, et cinq trous. Fais le compte : avant de souffler, fouille."]],
+    [[H, "Une bulle d'air, gamin, et cinq trous. Fais le compte : avant de souffler, fouille."]],
     [[H, "Regarde les bords des bouches : ce qu'il y a au bout y laisse sa trace. Et ce qui flotte devant sait où va le courant."]],
     [[H, "Les égoutiers perdent toujours leurs plans. Dans le noir, promène ta lueur au ras du sol, dans l'échelle… Les bouts, recolle-les : la croix dit quel conduit est bouché. Et une grille dans le mur cache de l'air."]],
     [[H, 'Un mur répond TOC. Une grille répond en morceaux. La vase avale tout et ne rend rien. La mer, elle, te renvoie une houle lente.']],
@@ -561,6 +561,6 @@ export async function salle5(finir) {
   ]
   return {
     aider: () => indices('s5', INDICES),
-    debut: () => parler([P, 'Il fait noir. Complètement noir. Même mes écailles ont peur.'], [P, "Cinq trous. Et deux bulles d'air en réserve : une onde chacune. Il va falloir viser juste… ou chercher un peu."])
+    debut: () => parler([P, 'Il fait noir. Complètement noir. Même mes écailles ont peur.'], [P, "Cinq trous. Et une seule bulle d'air en réserve : une seule onde. Il va falloir viser juste… ou chercher un peu."])
   }
 }
