@@ -104,7 +104,7 @@ export async function salle1(finir) {
     const x0 = 1230 + (borne()[0] - 1230) * 0.35
     await bouger(0.7, (k) => {
       main.poser(1230 + (x0 - 1230) * k, -200 + 430 * k, 0, frisson += 0.08)
-      if (!mouille && main.y > 40) { mouille = true; if (premiere) sons.plouf(); else sons.clapot(); b.eclater(main.x, 190, 18); jeu.secousse = 12 }
+      if (!mouille && main.y > 40) { mouille = true; if (premiere) sons.plouf(); else sons.clapot(0.4); b.eclater(main.x, 190, 18); jeu.secousse = 12 }
     })
     if (premiere && silence() && !jeu.parti) parler(jeu.crans === 3 ? [H, 'La trappe, gamin ! Saute !'] : [H, 'Sa main ! Reste en bas, il a le bras trop court pour le gravier. Et dépêche-toi !'])
     // Elle cherche le poisson, puis elle frappe.
@@ -113,7 +113,7 @@ export async function salle1(finir) {
     await bouger(0.22, (k) => main.poser(ax + (vx - ax) * k, ay + (vy - ay) * k), entree)
     await bouger(0.12, (k) => main.poser(vx, vy, k))
     if (!jeu.parti) {
-      sons.clapot(); b.eclater(vx, vy + 40, 9)
+      sons.clapot(0.6); b.eclater(vx, vy + 40, 9)
       // Touché : il glisse entre les doigts et file.
       if (!heros.cible && Math.hypot(heros.x - vx, heros.y - vy) < 110) {
         Object.assign(heros, { vx: (heros.x < vx ? -1 : 1) * 1100, vy: 420 }); sons.bulle(0.6)

@@ -83,7 +83,8 @@ function bruit(duree, vol, freq, retard = 0) {
   if (!ctx) return
   const t = ctx.currentTime + retard, s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter()
   s.buffer = souffle; f.type = 'bandpass'; f.frequency.value = freq
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + duree)
+  // Une attaque de quelques millisecondes : un bruit qui part d'un coup à plein volume fait « clac » dans le haut-parleur.
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + duree)
   s.connect(f).connect(g).connect(maitre); s.start(t, Math.random() * 2, duree)
 }
 export const sons = {
@@ -103,7 +104,7 @@ export const sons = {
   pas: () => { bruit(0.12, 1.4, 160); note('sine', 58, 52, 0.09, 0.22); bruit(0.1, 1, 150, 0.5); note('sine', 56, 50, 0.08, 0.16, 0.5) },
   plouf: () => { bruit(0.9, 3, 800); note('sine', 400, 60, 0.4, 0.4) },
   sel: () => { for (let i = 0; i < 12; i++) bruit(0.08, 1.5, 4000 + Math.random() * 2500, i * 0.07) },
-  clapot: () => bruit(0.25, 2.2, 700),
+  clapot: (k = 1) => bruit(0.25, 2.2 * k, 700),
   bouchon: () => { note('sine', 120, 520, 0.16, 0.5, 0); bruit(0.7, 2, 500, 0.1) },
   vapeur: () => jouer('vapeur', { vol: 0.75, duree: 3 }) || (bruit(1.3, 4, 5200), bruit(0.8, 2, 2500)),
   // Chacun sa voix : le poisson couine, le homard bougonne, le chef gronde.
