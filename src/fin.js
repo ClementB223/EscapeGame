@@ -1,4 +1,4 @@
-import { plan, ancres, retirerPlan } from './scene.js'
+import { plan, ancres, retirerPlan, marges } from './scene.js'
 import { charger, creerHeros, creerHomard, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
 import { anime, pause, sortie, chaqueImage } from './temps.js'
@@ -95,7 +95,12 @@ function generique() {
 export async function assiette() {
   const { poser } = await charger('fin')
   const avant = Map.prototype.get.call(ancres, P) // le poisson de l'assiette prend la parole : on rendra la sienne au vrai poisson
-  const p = poser('assiette', 0, 30), h = creerHeros(31, 0, [0, 0, 1, 1], [960, 550], null, true) // par-dessus la 3D, en papier
+  const p = poser('assiette', 0, 30), m = marges()
+  // Sur un écran plus large (ou plus haut) que l'image, la nappe continue jusqu'aux bords : on ne voit plus la salle derrière.
+  const nappe = document.createElement('div')
+  Object.assign(nappe.style, { position: 'absolute', left: -m.x - 4 + 'px', top: -m.y - 4 + 'px', width: 1928 + 2 * m.x + 'px', height: 1088 + 2 * m.y + 'px', background: '#A6A199' })
+  p.prepend(nappe)
+  const h = creerHeros(31, 0, [0, 0, 1, 1], [960, 550], null, true) // par-dessus la 3D, en papier
   Object.assign(h, { fixe: true, rot: 4, vigueur: 0.2 }); h.el.parentElement.style.scale = 1.9; h.el.parentElement.style.transformOrigin = '960px 550px'
   sons.tinte(); bruitage('[cling]')
   await parler([P, "Retour en cuisine. C'est tiède, ici. Ça sent le persil."], [P, 'Mauvais réglage. Je redescends, et on ne le dit à personne.'])

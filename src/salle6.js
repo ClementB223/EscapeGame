@@ -7,6 +7,7 @@ import { bulles } from './eau.js'
 import { chaqueImage, pause, anime, rebond } from './temps.js'
 import { sons } from './son.js'
 import { parler, bruitage, parleEnCours } from './parole.js'
+import { penalite } from './chrono.js'
 
 const ROUES = {
   grille: { x: 480, nom: 'La grille de sortie', bon: 2, choix: [['grille_ronds', 'Trous ronds'], ['grille_barres', 'Barreaux'], ['grille_losange', 'Losanges']] },
@@ -110,9 +111,11 @@ export async function salle6(finir, perdre) {
     baisse = true; tire = 0; sons.cran(); sons.grosseBulle(); bruitage('[la vanne tourne]'); b.eclater(960, 700, 26)
     await pause(1.2)
     if (Object.keys(ROUES).every((id) => pos[id] === ROUES[id].bon)) return finir()
+    // Un mauvais réglage coûte trente secondes : on réfléchit avant d'essayer toutes les combinaisons.
+    penalite(30)
     try { await perdre() } finally { baisse = false } // même si le gag plante, le levier reste utilisable
   }
-  return { aider: () => k.aide ? indices('s6', INDICES) : parler(SEUL), debut: () => parler([P, 'La dernière vanne. Trois roues, et pas une étiquette. Merci les plombiers.'], [P, 'Un mauvais réglage, et je remonte en cuisine.'], [P, "J'ai déjà vu ces signes quelque part. Dans les salles d'avant."], [K, 'Psst...']) }
+  return { aider: () => k.aide ? indices('s6', INDICES) : parler(SEUL), debut: () => parler([P, 'La dernière vanne. Trois roues, et pas une étiquette. Merci les plombiers.'], [P, 'Un mauvais réglage, et je remonte en cuisine. Trente secondes de perdues, au bas mot.'], [P, "J'ai déjà vu ces signes quelque part. Dans les salles d'avant."], [K, 'Psst...']) }
 }
 
 // « Gérard est passé ici » : gratté sur le mur, comme .graffiti dans style.css.
