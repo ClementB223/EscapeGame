@@ -65,7 +65,7 @@ export async function mer() {
   }
 }
 // Le générique : un ticket de caisse, avec ce que la partie a coûté.
-const CURIOSITES = 17 // les « pistes » et petits gags des salles (marquer('?' + id))
+const CURIOSITES = 18 // les « pistes » et petits gags des salles (marquer('?' + id))
 function generique() {
   const s = Math.round(15 * 60 - etat.temps), indices = Object.values(etat.indices).reduce((a, n) => a + n, 0)
   const curieux = etat.vus.filter((v) => v.startsWith('?')).length
@@ -94,9 +94,10 @@ function generique() {
 // Mauvais réglage : un gag, puis retour immédiat au collecteur.
 export async function assiette() {
   const { poser } = await charger('fin')
+  const avant = Map.prototype.get.call(ancres, P) // le poisson de l'assiette prend la parole : on rendra la sienne au vrai poisson
   const p = poser('assiette', 0, 30), h = creerHeros(31, 0, [0, 0, 1, 1], [960, 550], null, true) // par-dessus la 3D, en papier
   Object.assign(h, { fixe: true, rot: 4, vigueur: 0.2 }); h.el.parentElement.style.scale = 1.9; h.el.parentElement.style.transformOrigin = '960px 550px'
   sons.tinte(); bruitage('[cling]')
   await parler([P, "Retour en cuisine. C'est tiède, ici. Ça sent le persil."], [P, 'Mauvais réglage. Je redescends, et on ne le dit à personne.'])
-  p.remove(); h.el.parentElement.remove(); sons.plouf(); bruitage('[retour au collecteur]')
+  p.remove(); h.el.parentElement.remove(); if (avant) ancres.set(P, avant); sons.plouf(); bruitage('[retour au collecteur]')
 }

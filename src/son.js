@@ -1,4 +1,5 @@
-// Sons fabriqués en direct (Web Audio) : aucun fichier, aucune licence à gérer.
+// Bruitages fabriqués en direct (Web Audio) ; l'ambiance de fond est un fichier (public/son/ambiance.mp3),
+// déjà sous-marine, elle ne passe pas par le filtre d'etouffer (les bruitages, si).
 import { etat } from './etat.js'
 let ctx, maitre, filtre, souffle
 export function allumer() {
@@ -10,9 +11,9 @@ export function allumer() {
   let v = 0
   for (let i = 0; i < d.length; i++) { v = v * 0.985 + (Math.random() * 2 - 1) * 0.015; d[i] = v * 5 }
   souffle = b
-  const s = ctx.createBufferSource(); s.buffer = b; s.loop = true
-  const g = ctx.createGain(); g.gain.value = 0.16; s.connect(g).connect(filtre); s.start()
-  const m = ctx.createOscillator(), mg = ctx.createGain(); m.frequency.value = 50; mg.gain.value = 0.035; m.connect(mg).connect(filtre); m.start()
+  const piste = new Audio('/son/ambiance.mp3'); piste.loop = true
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.9, ctx.currentTime + 3) // entrée en fondu
+  ctx.createMediaElementSource(piste).connect(g).connect(maitre); piste.play().catch(() => {}) // déjà sous-marine : pas de filtre en plus
 }
 export function couper(oui) { if (maitre) maitre.gain.setTargetAtTime(oui ? 0 : 0.8, ctx.currentTime, 0.05) }
 // Hors de l'eau, on entend de nouveau les aigus.

@@ -43,7 +43,8 @@ export function matierePerso(map) {
 
 // Un groupe : le relief devant, et derrière lui la tranche de carton, couche après couche.
 export function relief(map, w, h, { pas = 4, epaisseur = 0.3, couches = 7, tranche = '#6E523A', e = 0.01, ...forme } = {}) {
-  const g = new THREE.Group(), geo = new THREE.PlaneGeometry(w * e, h * e, Math.round(w / pas), Math.round(h / pas))
+  // Pas plus de 150 mailles par côté : au-delà, le relief ne se voit pas mieux et la carte graphique peine.
+  const g = new THREE.Group(), geo = new THREE.PlaneGeometry(w * e, h * e, Math.min(150, Math.round(w / pas)), Math.min(150, Math.round(h / pas)))
   gonfler(geo, map.image, w, h, { ...forme, e })
   const face = new THREE.Mesh(geo, matierePapier(map)); face.castShadow = face.receiveShadow = true
   face.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5, side: THREE.DoubleSide })

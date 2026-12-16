@@ -16,7 +16,7 @@ export const reglages = (mur, calques) => ({
 // que les bordG premiers px, en accordéon (pour ne pas refléter un objet proche du bord, comme les volants du bac à graisse).
 export function murPeint(d, map, { mur, ampleur, pente = 0, lumiere = 0.55, echelle = 1, bordG = 0 }, peindre) {
   const gris = (z) => Math.round(64 + (z - mur) / ampleur * 191), zDe = (v) => mur + (v - 64) / 191 * ampleur
-  const NX = 320, NY = 180, c = document.createElement('canvas'); c.width = NX + 1; c.height = NY + 1
+  const NX = 256, NY = 144, c = document.createElement('canvas'); c.width = NX + 1; c.height = NY + 1
   const g = c.getContext('2d', { willReadFrequently: true }); g.scale((NX + 1) / 1920, (NY + 1) / 1080)
   const coul = (z) => { const v = gris(z); return `rgb(${v},${v},${v})` }
   const poly = (z, ...p) => { g.fillStyle = coul(z); g.beginPath(); p.forEach(([x, y]) => g.lineTo(x, y)); g.fill() }
@@ -43,7 +43,7 @@ export function murPeint(d, map, { mur, ampleur, pente = 0, lumiere = 0.55, eche
   geo.computeVertexNormals()
   map.wrapS = map.wrapT = THREE.MirroredRepeatWrapping
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, roughness: 0.95, emissive: '#FFFFFF', emissiveMap: map, emissiveIntensity: lumiere }))
-  m.receiveShadow = true; d.ajouter(m)
+  m.receiveShadow = true; m.userData.mur = true; d.ajouter(m) // le mur ne s'éclaire pas au survol (surbrillance, trois.js)
   return m
 }
 

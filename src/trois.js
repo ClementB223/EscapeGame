@@ -56,14 +56,18 @@ export async function diorama(n, reglages = {}) {
   arreter3d()
   R = { ...DEFAUT, ...reglages, calques: { ...DEFAUT.calques, ...reglages.calques } }
   const CAMERA = { ...R.camera, position: new THREE.Vector3(...R.camera.position), cible: new THREE.Vector3(...R.camera.cible) }
-  const renderer = new THREE.WebGLRenderer({ antialias: true })
-  renderer.setPixelRatio(Math.min(1.25, devicePixelRatio)) // au-delà, la carte graphique rame pour presque rien
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+  // Résolution adaptative : on part de 1,25 au plus (au-delà, la carte graphique rame pour presque rien), et on baisse
+  // tout seul si l'ordinateur peine, jusqu'à 0,6 ; on remonte quand ça va mieux.
+  const finesse = { max: Math.min(1.25, devicePixelRatio), k: Math.min(1.25, devicePixelRatio), lent: 0, vite: 0, avant: performance.now() }
+  renderer.setPixelRatio(finesse.k)
   renderer.setSize(L, H, false)
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = R.tons ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping
   renderer.toneMappingExposure = 1.05
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
+  renderer.shadowMap.autoUpdate = false // les ombres sont recalculées une image sur deux (voir la boucle)
   Object.assign(renderer.domElement.style, { width: L + 'px', height: H + 'px' })
   plan('trois', 0, 0).append(renderer.domElement)
 
@@ -158,6 +162,170 @@ export async function diorama(n, reglages = {}) {
     return f && (() => { const a = f(); if (!a) return a; const [x, y] = projeter(a.x, a.y, profAncre[nom] ?? 0); return { x, y } })
   }
 
+  // --- Surbrillance : l'objet visé s'éclaire et prend un liseré de papier blanc ---
+  // Chaque zone est reliée une fois pour toutes à l'objet 3D qu'elle désigne : on lance des rayons à travers la zone
+  // et on garde l'objet dont le contour à l'écran colle le mieux à son rectangle. Ensuite, c'est l'objet lui-même
+  // qu'on vise à la souris, au pixel près (même hors du rectangle). Un détail peint sur le mur : une flaque de lumière.
+  const sonde = new THREE.Raycaster(), boite = new THREE.Box3(), ndc = new THREE.Vector2()
+  const cibles = () => monde.children.filter((o) => !o.userData.mur && !o.isLight) // jamais le mur : 100 000 triangles pour rien
+  const visible = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true }
+  // Les découpes de papier sont des plans : on regarde la transparence du dessin au point touché (une petite copie, gardée).
+  const alphas = new WeakMap()
+  const opaque = (i) => {
+    const img = i.object.material?.map?.image; if (!img || !i.uv || !(img.width > 0)) return true
+    let a = alphas.get(img)
+    if (!a) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d', { willReadFrequently: true }); try { g.drawImage(img, 0, 0, 128, 128); a = g.getImageData(0, 0, 128, 128).data } catch { a = null } alphas.set(img, a || 1) }
+    if (a === 1) return true
+    const uv = i.uv.clone(); i.object.material.map.transformUv(uv)
+    return a[(Math.min(127, Math.floor((1 - uv.y) * 128)) * 128 + Math.min(127, Math.floor(uv.x * 128))) * 4 + 3] > 100
+  }
+  const vitre = (x) => x?.transparent && (!x.depthWrite || x.opacity < 0.9) // verre, eau : on vise à travers ; le papier détouré, non
+  const touchable = (i) => visible(i.object) && !vitre(i.object.material) && i.object.renderOrder < 20 && !i.object.userData.liseré && opaque(i) // on vise à travers les vitres
+  const ecranDe = (o) => {
+    boite.setFromObject(o); if (boite.isEmpty()) return null
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+    for (let i = 0; i < 8; i++) {
+      coin.set(i & 1 ? boite.max.x : boite.min.x, i & 2 ? boite.max.y : boite.min.y, i & 4 ? boite.max.z : boite.min.z).project(camera)
+      const x = (coin.x + 1) / 2 * vue.W - vue.bx, y = (1 - coin.y) / 2 * vue.H - vue.by
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y)
+    }
+    return [x0, y0, x1, y1]
+  }
+  const accord = (a, b) => { // recouvrement des deux rectangles / leur union
+    const ix = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])), iy = Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]))
+    const i = ix * iy, u = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - i
+    return u > 0 ? i / u : 0
+  }
+  const viserEcran = (x, y) => { ndc.set((x + vue.bx) / vue.W * 2 - 1, 1 - (y + vue.by) / vue.H * 2); sonde.setFromCamera(ndc, camera); return sonde.intersectObjects(cibles(), true).find(touchable) }
+  const objetDe = (zoneEl) => {
+    const l = parseFloat(zoneEl.style.left), t = parseFloat(zoneEl.style.top), w = parseFloat(zoneEl.style.width), h = parseFloat(zoneEl.style.height)
+    if (!w || !h) return null
+    const cadre = [l, t, l + w, t + h], vus = new Set()
+    for (const fx of [0.2, 0.5, 0.8]) for (const fy of [0.2, 0.5, 0.8]) for (let o = viserEcran(l + w * fx, t + h * fy)?.object; o && o !== monde; o = o.parent) vus.add(o)
+    let mieux = null, score = 0.12
+    // Score : la part de la zone que l'objet couvre, pénalisée si l'objet est bien plus grand qu'elle (un tuyau long et fin
+    // garde sa chance ; l'aquarium entier, non).
+    for (const o of vus) { const r = ecranDe(o); if (!r) continue; const ar = (r[2] - r[0]) * (r[3] - r[1]), s = accord(r, cadre) * (ar + w * h) / (w * h) * Math.min(1, 4 * w * h / ar) / 2; if (s > score) { score = s; mieux = o } }
+    if (!mieux) return null
+    // L'objet entier (la plante, pas une seule feuille) : on remonte tant que le contour reste raisonnable.
+    let haut = mieux
+    for (let o = mieux.parent; o && o !== monde; o = o.parent) { const r = ecranDe(o); if (r && (r[2] - r[0]) * (r[3] - r[1]) < 4 * w * h) haut = o; else break }
+    return haut
+  }
+  const liens = new Map() // zone → objet (ou null : peint sur le mur)
+  const lier = (z) => { if (!liens.has(z)) liens.set(z, objetDe(z)); return liens.get(z) }
+  // Le liseré : la silhouette de chaque morceau, en blanc papier, un peu plus grande, juste derrière.
+  const LISERE = '#FFF4DC'
+  // Un objet plat (découpe de papier) est agrandi autour de son propre centre ; un volume (tuyau, pot) est gonflé
+  // le long de ses normales : le liseré épouse sa forme sans jamais se décaler.
+  const LISERE_UNIF = { gonfle: { value: 0 } } // partagé : il pulse pour tous les liserés d'un coup
+  // Une découpe (dessin détouré) : on élargit sa silhouette dans l'image même (16 directions, 2 distances), juste derrière elle.
+  const silhouette = (m, plat, centre, taille) => new THREE.ShaderMaterial({
+    uniforms: { map: { value: m.material.map || null }, avecMap: { value: !!m.material.map && (m.material.alphaTest > 0 || m.material.transparent) } /* un dessin détouré, bombé ou non */, couleur: { value: new THREE.Color(LISERE) }, plat: { value: plat }, centre: { value: centre }, gonfle: LISERE_UNIF.gonfle,
+      rayon: { value: new THREE.Vector2(0.065 / Math.max(taille.x, 0.01), 0.065 / Math.max(taille.y, 0.01)) } },
+    vertexShader: `uniform bool plat; uniform bool avecMap; uniform vec3 centre; uniform float gonfle; varying vec2 vUv;
+      void main() { vUv = uv; vec3 p = avecMap ? position + vec3(0.0, 0.0, -0.08) : plat ? centre + (position - centre) * (1.06 + gonfle) + vec3(0.0, 0.0, -0.03) : position + normal * (0.035 + gonfle * 0.6);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+    fragmentShader: `uniform sampler2D map; uniform bool avecMap; uniform vec3 couleur; uniform vec2 rayon; uniform float gonfle; varying vec2 vUv;
+      void main() {
+        if (avecMap) { float a = texture2D(map, vUv).a; vec2 r = rayon * (1.0 + gonfle * 20.0);
+          for (int i = 0; i < 16; i++) { float t = float(i) * 0.3927; vec2 d = vec2(cos(t), sin(t)) * r; a = max(a, max(texture2D(map, vUv + d).a, texture2D(map, vUv + d * 0.5).a)); }
+          if (a < 0.5) discard; }
+        gl_FragColor = vec4(couleur, 1.0); }`,
+    side: THREE.DoubleSide
+  })
+  const mesurer = (g) => { g.computeBoundingBox(); const s = new THREE.Vector3(), c = new THREE.Vector3(); g.boundingBox.getSize(s); g.boundingBox.getCenter(c); return { plat: s.z < Math.min(s.x, s.y) * 0.35, c, s } }
+  const liserer = (o) => {
+    const liste = []
+    o.traverse((m) => {
+      if (!m.isMesh || m.userData.liseré || !m.geometry || vitre(m.material) || m.material?.color?.getHex() === 0) return // pas les tranches noires des reliefs
+      if (!m.visible) return
+      const { plat, c: centre, s: taille } = mesurer(m.geometry)
+      const c = new THREE.Mesh(m.geometry, silhouette(m, plat, centre, taille)); c.userData.liseré = true; c.renderOrder = m.renderOrder // juste derrière l'objet : il le recouvre, sauf au bord
+      if (!plat && !c.material.uniforms.avecMap.value) c.material.side = THREE.BackSide
+      c.raycast = () => {}; m.add(c); liste.push(c)
+    })
+    return liste
+  }
+  // Le liseré est compilé dès le chargement (un morceau minuscule) : le premier survol ne fige pas le jeu.
+  { const amorce = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), silhouette({ material: {} }, true, new THREE.Vector3(), new THREE.Vector3(1, 1, 1))); amorce.position.set(0, 0, -20); /* dans le champ (sinon pas dessinée, donc pas compilée), cachée derrière le mur */ amorce.raycast = () => {}; amorce.userData.liseré = true; monde.add(amorce) }
+  let usages = null // matériaux utilisés par plusieurs objets (calculé une fois)
+  const partage = () => {
+    if (usages) return usages
+    const n = new Map(); monde.traverse((m) => { if (m.isMesh && !m.userData.liseré) n.set(m.material, (n.get(m.material) || 0) + 1) })
+    usages = new Set([...n].filter(([, k]) => k > 1).map(([x]) => x)); return usages
+  }
+  const flaque = new THREE.PointLight(0xfff4e0, 0, 4, 0); monde.add(flaque) // sans affaiblissement : la portée seule dessine la flaque
+  let allume = null, liseres = [], zoneVisee = null
+  const eclairer = (o, oui) => o.traverse((m) => {
+    if (!m.isMesh || !m.material || m.userData.liseré) return
+    // Un matériau partagé avec un autre objet est copié (sinon les deux s'allumeraient) ; un matériau propre à l'objet
+    // est modifié sur place, pour que la salle garde la main dessus (le tuyau qui gonfle, par exemple).
+    if (oui && !m.userData.propre && partage().has(m.material)) { m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone(); m.userData.propre = true }
+    // On éclaircit sans délaver : la couleur (qui multiplie le dessin) monte, la teinte reste.
+    for (const x of Array.isArray(m.material) ? m.material : [m.material]) {
+      if (oui) x.userData.avant = { c: x.color?.clone(), i: x.emissiveIntensity }
+      const av = x.userData.avant; if (!av) continue
+      if (x.color && av.c) x.color.copy(av.c).multiplyScalar(oui ? 1.4 : 1)
+      if (x.emissiveMap) x.emissiveIntensity = oui ? av.i * 1.35 + 0.06 : av.i
+    }
+  })
+  const survoler = (zoneEl) => {
+    if (zoneEl === zoneVisee) return
+    if (allume) eclairer(allume, false)
+    for (const c of liseres) c.removeFromParent()
+    zoneVisee?.classList.remove('vise')
+    allume = null; liseres = []; flaque.intensity = 0; zoneVisee = zoneEl; scene.style.cursor = zoneEl ? 'pointer' : ''
+    if (!zoneEl || zoneEl.hidden) return
+    zoneEl.classList.add('vise') // son étiquette s'affiche, même si la souris est hors du rectangle
+    zoneEl.classList.toggle('etiquette-bas', zoneEl.getBoundingClientRect().top < 90) // collée en haut de l'écran : l'étiquette passe dessous
+    allume = lier(zoneEl)
+    if (allume) { eclairer(allume, true); liseres = liserer(allume); return }
+    // Rien de détaché : on éclaire l'endroit du mur, juste devant.
+    const [x, y, w, h] = (zoneEl.dataset.r || '').split(',').map(Number), z = zoneEl.dataset.z === 'fond' ? R.fond.z : Number(zoneEl.dataset.z || 0)
+    if (!w) return
+    const zMur = R.modele ? z : Math.min(z, R.fond.z)
+    flaque.position.copy(versMonde(x + w / 2, y + h / 2, zMur)).add(new THREE.Vector3(0, 0, 0.9 + Math.max(w, h) * M * 0.3))
+    flaque.distance = 1.4 + Math.max(w, h) * M * 0.6; flaque.intensity = 7
+  }
+  // Ce que la souris vise : d'abord l'objet 3D sous elle (s'il appartient à une zone), sinon la zone sous elle.
+  const zones = () => [...scene.querySelectorAll('.zone')].filter((z) => !z.hidden && !z.closest('[hidden],[inert]'))
+  const zoneDeObjet = (o) => { for (const z of zones()) { const c = lier(z); if (c) for (let p = o; p && p !== monde; p = p.parent) if (p === c) return z } return null }
+  let pointeur = null, aViser = false
+  const bouger = (e) => { pointeur = e; aViser = true }
+  const viserSouris = () => {
+    aViser = false
+    const e = pointeur; if (!e || document.body.classList.contains('titre')) return survoler(null)
+    const sous = document.elementFromPoint(e.clientX, e.clientY), zDom = sous?.closest?.('.zone')
+    if (zDom && !zDom.hidden) return survoler(zDom)
+    if (sous && !scene.contains(sous)) return survoler(null) // un bouton, un dialogue par-dessus
+    const r = renderer.domElement.getBoundingClientRect(), i = viserEcran((e.clientX - r.left) / r.width * vue.W - vue.bx, (e.clientY - r.top) / r.height * vue.H - vue.by)
+    survoler(i ? zoneDeObjet(i.object) : null)
+  }
+  // Hors du rectangle, appuyer sur l'objet visé vaut appuyer sur sa zone : on lui passe l'appui et on lui confie le pointeur,
+  // pour que maintenir (mordre le tuyau) et glisser (tirer le levier) marchent aussi, et que le clic qui suit tombe sur elle.
+  const appuyer = (e) => {
+    if (!zoneVisee || e.target.closest?.('.zone,button,dialog')) return
+    const { clientX, clientY, pointerId, pointerType, button, buttons, isPrimary } = e
+    zoneVisee.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX, clientY, pointerId, pointerType, button, buttons, isPrimary }))
+    try { zoneVisee.setPointerCapture(pointerId) } catch { /* pointeur déjà relâché */ }
+  }
+  const cliquer = (e) => { if (zoneVisee && !e.target.closest?.('.zone,button,dialog')) zoneVisee.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: e.clientX, clientY: e.clientY })) }
+  const surFocus = (e) => survoler(e.target.closest?.('.zone') || null)
+  addEventListener('pointermove', bouger); scene.addEventListener('pointerdown', appuyer); scene.addEventListener('click', cliquer); scene.addEventListener('focusin', surFocus)
+  const oublier = () => { liens.clear(); zoneVisee = null } // la salle a bougé : on relie de nouveau
+  addEventListener('resize', oublier)
+
+  const ajusterFinesse = () => {
+    const now = performance.now(), dt = now - finesse.avant; finesse.avant = now
+    if (dt > 250) return // onglet caché, chargement : on ne juge pas là-dessus
+    if (dt > 22) { finesse.lent++; finesse.vite = 0 } else if (dt < 13) { finesse.vite++; finesse.lent = Math.max(0, finesse.lent - 1) } else finesse.vite = 0
+    let k = finesse.k
+    if (finesse.lent > 45) k = Math.max(0.6, k - 0.15) // environ une seconde sous 45 images/s
+    else if (finesse.vite > 240 && k < finesse.max) k = Math.min(finesse.max, k + 0.1) // quatre secondes bien fluides
+    if (k !== finesse.k) { finesse.k = k; finesse.lent = finesse.vite = 0; renderer.setPixelRatio(k); recadrer() }
+  }
+
   // --- Boucle de rendu ---
   let enCours = true, tour = 0
   const rendre = () => {
@@ -170,8 +338,13 @@ export async function diorama(n, reglages = {}) {
     camera.position.y += (by - camera.position.y) * v
     camera.position.z += (bz - camera.position.z) * (titre ? 0.05 : 0.035)
     camera.lookAt(CAMERA.cible)
+    if (aViser || (zoneVisee && (zoneVisee.hidden || !zoneVisee.isConnected))) viserSouris() // une fois par image, pas à chaque mouvement
+    if (flaque.intensity) flaque.intensity = 7 + Math.sin(t * 4) * 1.2
+    LISERE_UNIF.gonfle.value = (Math.sin(t * 5) + 1) * 0.012
     if (++tour % 3 === 0) placerZones() // écrire le style des zones à chaque image force la page à tout recalculer
+    if (tour % 2 === 0) renderer.shadowMap.needsUpdate = true
     renderer.render(monde, camera)
+    ajusterFinesse()
     requestAnimationFrame(rendre)
   }
   camera.lookAt(CAMERA.cible)
@@ -270,6 +443,7 @@ export async function diorama(n, reglages = {}) {
     detruire() {
       enCours = false
       removeEventListener('pointermove', suivre); removeEventListener('resize', recadrer); scene.style.overflow = ''
+      removeEventListener('pointermove', bouger); scene.removeEventListener('pointerdown', appuyer); scene.removeEventListener('click', cliquer); scene.removeEventListener('focusin', surFocus); removeEventListener('resize', oublier)
       delete ancres.get
       for (const k in profAncre) delete profAncre[k]
       renderer.dispose()

@@ -24,3 +24,15 @@ setInterval(() => {
 export function demarrer(fin) { auBout = fin; dernier = performance.now(); actif = etat.temps > 0; el.hidden = false; afficher(); if (!actif) fin() }
 export function arreter() { actif = false; sauver() }
 export const ecoule = () => DUREE - etat.temps
+// Une erreur coûte du temps, et ça doit faire peur : l'écran rougit sur les bords, un gros tampon « −1:00 » s'abat
+// au milieu puis file se coller sous le chrono, qui tremble et reste rouge quelques secondes.
+export function penalite(s) {
+  etat.temps = Math.max(0, etat.temps - s); vu = -1; afficher(); sauver()
+  sons.cran(); sons.grosseBulle()
+  el.classList.remove('coup', 'blesse'); void el.offsetWidth; el.classList.add('coup', 'blesse'); setTimeout(() => el.classList.remove('blesse'), 3500)
+  const voile = document.createElement('div'); voile.className = 'alerte'; document.body.append(voile); setTimeout(() => voile.remove(), 1200)
+  const r = el.getBoundingClientRect(), t = document.createElement('div')
+  t.className = 'moins'; t.setAttribute('role', 'status'); t.textContent = `−${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+  t.style.setProperty('--vers-x', r.left + r.width / 2 - innerWidth / 2 + 'px'); t.style.setProperty('--vers-y', r.bottom + 40 - innerHeight / 2 + 'px')
+  document.body.append(t); setTimeout(() => t.remove(), 3000)
+}
