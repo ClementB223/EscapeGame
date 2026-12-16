@@ -120,7 +120,7 @@ export async function salle1(finir) {
     ? `Il reste ${3 - jeu.crans} cran${jeu.crans === 2 ? '' : 's'}.`
     : "Un loquet à trois crans, avec une coupelle retournée. Les petites bulles s'y cognent sans rien bouger."]))
   const tuyau = zone(touches, 'tuyau', "Le tuyau d'air. Maintenir pour le mordre, relâcher pour envoyer la bulle", [1440, 770, 175, 165])
-  tuyau.dataset.nom = 'Mordre le tuyau (maintenir)'
+  tuyau.dataset.nom = 'Mordre le tuyau'
   tuyau.insertAdjacentHTML('beforeend', '<span class="jauge" aria-hidden="true"></span>')
   const trappe = zone(touches, 'trappe', 'La trappe', [1180, 0, 380, 76], () => {
     if (jeu.crans === 3) sauter(); else parler([P, 'Fermée. Le loquet est juste dessous. Évidemment.'])
