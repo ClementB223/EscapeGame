@@ -2,7 +2,7 @@
 // Les dessins d'origine (public/img/s1) servent de textures ; ce qui est simple (tuyau, loquet, gravier) est modélisé ici.
 // Une règle : un objet posé à la profondeur z est agrandi ou réduit pour tomber sur ses px d'origine, vu de face.
 import * as THREE from 'three'
-import { relief } from './relief.js'
+import { relief, SAFARI } from './relief.js'
 
 export const DISTANCE = 16.6 // de la caméra au plan de jeu (z = 0)
 const FOND = -12
@@ -141,7 +141,7 @@ export async function decor1(d) {
   const surface = new THREE.Group(); surface.vagues = []
   for (const [z, dy, teinte, v] of [[-4.5, 26, '#6F8C90', 9], [-2.6, 12, '#A9BFC0', -16], [-1, 0, '#FFFFFF', 26]]) {
     const t = vague.clone(); t.repeat.x = 1.3; t.needsUpdate = true
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(24.96, 1.1), new THREE.MeshStandardMaterial({ map: t, color: teinte, alphaTest: 0.5, alphaToCoverage: true, roughness: 1, emissive: '#16343B', emissiveIntensity: 0.4 }))
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(24.96, 1.1), new THREE.MeshStandardMaterial({ map: t, color: teinte, alphaTest: 0.5, alphaToCoverage: !SAFARI, roughness: 1, emissive: '#16343B', emissiveIntensity: 0.4 }))
     pose(m, [960 - 1248, dy, 2496, 110], z); m.position.x = 0; m.scale.x = (BAC.x1 - BAC.x0 - 0.2) / 24.96; t.repeat.x = 1.3 * m.scale.x / face(z) // dans le bac seulement
     surface.add(m); surface.vagues.push({ t, v })
   }

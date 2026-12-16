@@ -9,7 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { plan, souris, scene, ancres, cinema, marges, L, H } from './scene.js'
 import { chaqueImage } from './temps.js'
 import { etat } from './etat.js'
-import { gonfler, matierePerso } from './relief.js'
+import { gonfler, matierePerso, SAFARI } from './relief.js'
 
 const M = 0.01
 const couleur = (nom) => getComputedStyle(document.documentElement).getPropertyValue('--' + nom).trim() || '#3B7480'
@@ -355,7 +355,10 @@ export async function diorama(n, reglages = {}) {
   const ajusterFinesse = () => {
     const now = performance.now(), dt = now - finesse.avant; finesse.avant = now
     if (dt > 250) return // onglet caché, chargement : on ne juge pas là-dessus
-    if (dt > 22) { finesse.lent++; finesse.vite = 0 } else if (dt < 19) { finesse.vite++; finesse.lent = Math.max(0, finesse.lent - 1) } else finesse.vite = 0
+    // Safari limite souvent l'animation à 30 images/s (économie d'énergie) et chaque changement de résolution y fait
+    // un flash : là, on ne baisse que si ça rame vraiment (moins de 22 images/s), et on ne remonte jamais.
+    if (SAFARI) { if (dt > 45) finesse.lent++; else finesse.lent = Math.max(0, finesse.lent - 1); finesse.vite = 0; if (finesse.lent <= 90) return }
+    else if (dt > 22) { finesse.lent++; finesse.vite = 0 } else if (dt < 19) { finesse.vite++; finesse.lent = Math.max(0, finesse.lent - 1) } else finesse.vite = 0
     let k = finesse.k
     if (finesse.lent > 30) { // environ une demi-seconde sous 45 images/s
       if (k > MIN) k = Math.max(MIN, k - 0.15)

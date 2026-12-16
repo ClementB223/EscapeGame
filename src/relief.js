@@ -26,13 +26,20 @@ export function gonfler(geo, img, w, h, { rayon = 20, haut = 20, e = 1, plus } =
   p.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere()
 }
 
+// Safari (et tout navigateur sur iPhone/iPad, qui tourne sous WebKit) : le détourage lissé par l'anticrénelage
+// (alphaToCoverage) y fait clignoter des pixels, qui laissent voir l'eau bleue derrière. Là, on détoure net.
+export const SAFARI = (() => {
+  const ua = navigator.userAgent
+  return /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) || (/Safari/.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|Edg|OPR|Android/.test(ua))
+})()
 export const matierePapier = (map, plus = {}) => (map.colorSpace = THREE.SRGBColorSpace) && new THREE.MeshStandardMaterial({
-  map, bumpMap: map, bumpScale: 1.6, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 1, ...plus
+  map, bumpMap: map, bumpScale: 1.6, alphaTest: 0.5, alphaToCoverage: !SAFARI, side: THREE.DoubleSide, roughness: 1, ...plus
 })
 
 // Les personnages : le même papier, mais éclairé de l'intérieur et plus saturé, pour qu'ils ressortent du décor.
 export function matierePerso(map) {
-  const m = matierePapier(map, { transparent: true, emissive: new THREE.Color('#FFFFFF'), emissiveMap: map, emissiveIntensity: 0.42 })
+  // Transparent : pas de détourage lissé en plus (les deux ensemble clignotent sur Safari).
+  const m = matierePapier(map, { transparent: true, alphaToCoverage: false, emissive: new THREE.Color('#FFFFFF'), emissiveMap: map, emissiveIntensity: 0.42 })
   m.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `float gris = dot(outgoingLight, vec3(.3, .59, .11));
       outgoingLight = max(mix(vec3(gris), outgoingLight, 1.22), 0.);
