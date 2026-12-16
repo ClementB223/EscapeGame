@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { plan, zone, L, H as HT } from './scene.js'
 import { charger, creerHeros, creerHomard, creerChef, indices, touche, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
-import { chaqueImage, anime, pause, entree } from './temps.js'
+import { chaqueImage, plusTard, anime, pause, entree } from './temps.js'
 import { etat, sauver, marquer, vu } from './etat.js'
 import { sons, tendre } from './son.js'
 import { parler, bruitage } from './parole.js'
@@ -106,11 +106,11 @@ export async function salle1(finir) {
   piste(touches, 'pompe', 'La pompe à air', [1290, 836, 150, 126], () => {
     jeu.coupe = true; sons.cran(); bruitage('[clic : la pompe se tait]')
     parler([P, 'Et si je coupais la pompe ? Plus de bulles, plus de bruit. Le chef ne nous entendrait plus.'], [H, "Plus d'air non plus, génie. Rallume ça avant qu'on finisse en conserve."])
-    setTimeout(() => { jeu.coupe = false; sons.cran(); bruitage('[la pompe repart]') }, 4000)
+    plusTard(() => { jeu.coupe = false; sons.cran(); bruitage('[la pompe repart]') }, 4000)
   }, [P, "La pompe. Elle fait les bulles. Le reste, c'est à moi de le faire."])
   piste(touches, 'gravier', 'Le gravier', [150, 950, 1130, 125], () => {
     heros.cible = [heros.x, 900, 70]; sons.papier(); b.eclater(heros.x, 900, 10)
-    setTimeout(() => { heros.cible = null }, 900)
+    plusTard(() => { heros.cible = null }, 900)
     parler([P, 'Il y a quelque chose sous le gravier !'], [P, "Une clé ! Une petite clé en métal !"], [H, "Une clé de boîte de sardines. Garde-la en souvenir de la famille."])
   }, [P, 'Du gravier. Toujours du gravier. Le décorateur manquait d\'ambition.'])
 

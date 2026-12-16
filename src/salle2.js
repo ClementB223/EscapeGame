@@ -3,7 +3,7 @@ import { zone, souris, plan } from './scene.js'
 import { charger, creerHeros, creerHomard, indices, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
 import { particules } from './liquide.js'
-import { chaqueImage, anime, pause, entree, rebond } from './temps.js'
+import { chaqueImage, plusTard, anime, pause, entree, rebond } from './temps.js'
 import { etat, sauver } from './etat.js'
 import { sons } from './son.js'
 import { parler, bruitage, suite } from './parole.js'
@@ -82,14 +82,14 @@ export async function salle2(finir) {
   cachette('eponge', 'Une éponge', [700, 890, 180, 95], [790, 905], [[P, 'Bonjour. Vous habitez ici ?'], [P, "Elle ne répond pas. Elle a l'air d'avoir tout absorbé."]])
   cachette('parasol', 'Un petit parasol', [980, 830, 160, 155], [1062, 915], [[P, "Les vacances de quelqu'un ont mal tourné."], [P, "Mais il fait de l'ombre. Ça peut servir."]])
   function cacher(id, [x, y]) {
-    if (jeu.cache) return
+    if (jeu.cache || jeu.joue) return // trop tard : l'épuisette a déjà plongé
     jeu.cache = id; heros.cible = [x, y, 0]; heros.vigueur = 1; heros.pantin.prof(-1.6)
     sons.clapot(); bruitage(id === 'eponge' ? "[il se plaque derrière l'éponge]" : '[il se glisse sous le parasol]')
   }
   function sortir() { jeu.cache = null; heros.cible = null; heros.vigueur = 0; heros.pantin.prof(PH) }
 
   piste(touches, 'soucoupe', 'La soucoupe de gros sel', [380, 462, 265, 95], () => {
-    heros.vy = -1500; heros.vigueur = 1; sons.clapot(); b.eclater(heros.x, 720, 8); setTimeout(() => { heros.vigueur = 0 }, 500)
+    heros.vy = -1500; heros.vigueur = 1; sons.clapot(); b.eclater(heros.x, 720, 8); plusTard(() => { heros.vigueur = 0 }, 500)
     parler([P, "Si je saute assez haut, je la fais tomber moi-même !"], [P, "... Je suis un poisson. Je ne saute pas. Je flotte, avec ambition."])
   }, [P, "Trop haute pour moi. Il faut que l'eau la bouscule à ma place."])
   sous('soucoupe', -1.6)
@@ -132,7 +132,7 @@ export async function salle2(finir) {
   zSel.addEventListener('click', (e) => {
     if (jeu.peche) return jeu.cache ? null : bruitage('[cache-toi !]')
     if (etat.reglages.simple || e.detail === 0) return vague()
-    heros.vigueur = 1; heros.vx += (Math.random() < 0.5 ? -1 : 1) * 380; setTimeout(() => { heros.vigueur = 0 }, 250)
+    heros.vigueur = 1; heros.vx += (Math.random() < 0.5 ? -1 : 1) * 380; plusTard(() => { heros.vigueur = 0 }, 250)
     remuer(0.36)
     if (!jeu.dit && jeu.elan < 1) { jeu.dit = 1; bruitage('[vaguelette : plus vite !]') }
   })
@@ -141,8 +141,10 @@ export async function salle2(finir) {
     jeu.occupe = true; jeu.elan = 0; o.agite = 1
     sons.plouf(); pa.gerbe(510, 620, 22, 560)
     await pause(0.25)
-    jeu.sel++; etat.sel = jeu.sel; sauver(); montrer(); sons.tinte(); bruitage(jeu.sel < 3 ? '[la soucoupe glisse]' : '[le sel tombe]')
-    if (jeu.sel < 3) { await pause(0.7); await epuisette(); jeu.occupe = false; return }
+    jeu.sel++; montrer(); sons.tinte(); bruitage(jeu.sel < 3 ? '[la soucoupe glisse]' : '[le sel tombe]')
+    // La vague n'est sauvegardée qu'une fois l'épuisette passée : recharger la page ne permet pas d'y échapper.
+    if (jeu.sel < 3) { await pause(0.7); await epuisette(); etat.sel = jeu.sel; sauver(); jeu.occupe = false; return }
+    etat.sel = jeu.sel; sauver()
     const clavier = document.activeElement === zSel || document.activeElement === document.body
     sons.sel(); pa.sel(520, 570, 930)
     await pause(1.5)
@@ -165,7 +167,8 @@ export async function salle2(finir) {
     else bruitage("[l'épuisette revient : cache-toi !]")
     // L'ombre grandit là où est le poisson, pendant qu'on a le temps de filer.
     const delai = (etat.reglages.simple ? 5 : 3) + (premier ? 1.5 : 0), vise = { x: heros.x }
-    await anime(delai, (k) => { if (!jeu.cache) vise.x = heros.x; ombre.position.x = (vise.x - 960) / 100; ombre.material.opacity = (Math.round(k * 5) / 6 + 0.1) * 0.7; ombre.scale.set(0.5 + k * 0.5, 0.45 * (0.5 + k * 0.5), 1) }, (t) => t)
+    await anime(delai, (k) => { if (!jeu.cache) vise.x = heros.x; ombre.position.x = (vise.x - 960) / 100; ombre.material.opacity = (Math.round(k * 5) / 6 + 0.1) * 0.7; ombre.scale.set(0.5 + k * 0.5, 0.45 * (0.5 + k * 0.5), 1) }, (t) => t, true)
+    jeu.joue = true // l'épuisette plonge : c'est joué, caché ou pas
     const x = jeu.cache ? (heros.x < 900 ? 1250 : 560) : vise.x, fond = 760
     if (premier && document.querySelector('#dit').textContent.startsWith("L'épuisette")) suite()
     voirNet(true); ombre.material.opacity = 0
@@ -185,10 +188,11 @@ export async function salle2(finir) {
       heros.cible = null; heros.tremble = 0; heros.vy = 500; sons.plouf(); bruitage('[PLOC]'); pa.gerbe(x, 630, 14)
       await anime(0.5, (k) => poserNet(x, fond - 380 - 600 * k, 6), entree)
       voirNet(false)
-      jeu.sel = Math.max(0, jeu.sel - 1); etat.sel = jeu.sel; sauver(); montrer(); sons.tinte(); bruitage('[la soucoupe recule]')
+      jeu.sel = Math.max(0, jeu.sel - 1); montrer(); sons.tinte(); bruitage('[la soucoupe recule]')
       parler([P, 'Les mailles ! Trop larges pour moi. Ouf.'], [H, "Et la soucoupe a reculé avec tes vagues. La prochaine fois, cache-toi."])
     }
-    jeu.peche = false
+    jeu.peche = jeu.joue = false
+    if (jeu.cache) sortir()
   }
   async function plonger() {
     if (jeu.parti) return

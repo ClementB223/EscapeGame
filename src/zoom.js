@@ -18,5 +18,6 @@ export function zoomer(nom) {
   return new Promise((r) => d.addEventListener('close', r, { once: true }))
 }
 for (const x of document.querySelectorAll('dialog')) {
+  if (x.id === 'panne') { x.addEventListener('cancel', (e) => e.preventDefault()); continue } // seul « Réessayer » en sort
   x.addEventListener('click', (e) => { if (e.target === x || e.target.closest('[data-fermer]')) x.close() })
 }

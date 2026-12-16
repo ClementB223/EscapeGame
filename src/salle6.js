@@ -6,7 +6,7 @@ import { charger, creerHeros, indices, tirer, piste, HOMARD as H, VOUS as P, CRE
 import { bulles } from './eau.js'
 import { chaqueImage, pause, anime, rebond } from './temps.js'
 import { sons } from './son.js'
-import { parler, bruitage } from './parole.js'
+import { parler, bruitage, parleEnCours } from './parole.js'
 
 const ROUES = {
   grille: { x: 480, nom: 'La grille de sortie', bon: 2, choix: [['grille_ronds', 'Trous ronds'], ['grille_barres', 'Barreaux'], ['grille_losange', 'Losanges']] },
@@ -84,8 +84,8 @@ export async function salle6(finir, perdre) {
     await anime(0.8, (q) => { k.x = FILTRE.x - 260 * q; k.y = FILTRE.y - 140 * Math.sin(q * 3.1) - 40 * q; k.rot = -360 * q }, rebond)
     k.rot = 0
     await parler([K, 'Libre ! Merci, le poisson.'], [K, "La grille de sortie, tout au bout ? Je l'ai vue de près, j'y suis restée collée trois jours. Des losanges. Partout. Je les vois encore en fermant les yeux."], [K, 'Et ce levier, je le connais. Tout seul, personne ne le baisse. On tire ensemble quand tu es prêt.'])
-    k.aide = true
     await anime(0.7, (q) => { k.x = FILTRE.x - 260 + (1040 - FILTRE.x + 260) * q; k.y = FILTRE.y - 40 + (760 - FILTRE.y + 40) * q })
+    k.aide = true // elle est au levier : maintenant seulement, on peut tirer à deux
   })
   zF.dataset.nom = 'Le filtre'; zF.dataset.z = -0.5
   // Un autre poisson est passé par là. Il avait tort.
@@ -104,12 +104,13 @@ export async function salle6(finir, perdre) {
     if (baisse) return
     if (!k.aide) {
       tire = 0; sons.cran(); bruitage('[le levier ne bouge pas]')
+      if (parleEnCours(K)) return // elle parle encore : on ne lui coupe pas la parole
       return parler(k.libre ? [K, "Attends-moi ! À deux, ça ira."] : [P, "Trop dur. Il me faudrait une pince de plus."])
     }
     baisse = true; tire = 0; sons.cran(); sons.grosseBulle(); bruitage('[la vanne tourne]'); b.eclater(960, 700, 26)
     await pause(1.2)
     if (Object.keys(ROUES).every((id) => pos[id] === ROUES[id].bon)) return finir()
-    await perdre(); baisse = false
+    try { await perdre() } finally { baisse = false } // même si le gag plante, le levier reste utilisable
   }
   return { aider: () => k.aide ? indices('s6', INDICES) : parler(SEUL), debut: () => parler([P, 'La dernière vanne. Trois roues, et pas une étiquette. Merci les plombiers.'], [P, 'Un mauvais réglage, et je remonte en cuisine.'], [P, "J'ai déjà vu ces signes quelque part. Dans les salles d'avant."], [K, 'Psst...']) }
 }

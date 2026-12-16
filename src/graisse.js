@@ -7,7 +7,7 @@ import { grain } from './decor1.js'
 import { charger, creerHeros, indices, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
 import { particules } from './liquide.js'
-import { chaqueImage, anime, pause, entree } from './temps.js'
+import { chaqueImage, plusTard, anime, pause, entree } from './temps.js'
 import { sons } from './son.js'
 import { parler, bruitage } from './parole.js'
 
@@ -144,8 +144,8 @@ export async function graisse(finir) {
     sons.tinte(); sons.clapot()
     if (!jeu.robinet) return bruitage('[le robinet se ferme]')
     bruitage(nom === 'chaud' ? "[l'eau chaude arrive]" : "[l'eau froide arrive]")
-    if (nom === 'froid' && !jeu.dit.froid) { jeu.dit.froid = 1; setTimeout(() => parler([P, 'Brr. La graisse blanchit. Elle durcit, même.'], [H, "Bravo. Tu fais de la pâte à tarte."]), 1800) }
-    if (nom === 'chaud' && !jeu.dit.chaud) { jeu.dit.chaud = 1; setTimeout(() => parler([P, 'Ça fond ! Ça sent la frite.'], [P, "Il ne faut pas que j'arrête avant que ce soit fondu jusqu'à la sortie."]), 1600) }
+    if (nom === 'froid' && !jeu.dit.froid) { jeu.dit.froid = 1; plusTard(() => parler([P, 'Brr. La graisse blanchit. Elle durcit, même.'], [H, "Bravo. Tu fais de la pâte à tarte."]), 1800) }
+    if (nom === 'chaud' && !jeu.dit.chaud) { jeu.dit.chaud = 1; plusTard(() => parler([P, 'Ça fond ! Ça sent la frite.'], [P, "Il ne faut pas que j'arrête avant que ce soit fondu jusqu'à la sortie."]), 1600) }
   }
   const [cx, cy] = ROBINETS.chaud, [fx, fy] = ROBINETS.froid
   zone(touches, 'chaud', "Le robinet rouge. Ouvrir ou fermer", [cx - 55, cy - 55, 110, 110], () => tourner('chaud')).dataset.nom = 'Le robinet rouge'
@@ -163,12 +163,12 @@ export async function graisse(finir) {
   })
   piste(touches, 'fourchette', 'Une fourchette plantée dans la graisse', [1120, CROUTE.haut - 70, 140, 200], () => {
     if (fourchette.tombe) return parler([P, 'La fourchette est tombée au fond. Bon débarras.'])
-    heros.cible = [fourchette.x - 20, CROUTE.haut + CROUTE.epais + 50, -40]; sons.papier(); setTimeout(() => { heros.cible = null }, 900)
+    heros.cible = [fourchette.x - 20, CROUTE.haut + CROUTE.epais + 50, -40]; sons.papier(); plusTard(() => { heros.cible = null }, 900)
     parler([P, "Une fourchette ! Je peux creuser un passage avec."], [P, "... J'ai gratté trois miettes. À ce rythme, je sors pour Noël."], [H, "Et encore. Noël, c'est le jour des huîtres. Évite."])
   }, [P, "La fourchette. Trois miettes par heure. Non."])
   piste(touches, 'bonde', 'La bonde, au fond du bac', [BONDE[0] - 60, BONDE[1] - 125, 120, 150], () => {
     heros.cible = [BONDE[0], BONDE[1] - 70, 80]; sons.bouchon(); bruitage('[glou... glou.]'); o.agite = 0.6
-    setTimeout(() => { heros.cible = null }, 1100)
+    plusTard(() => { heros.cible = null }, 1100)
     parler([P, "Une bonde, au fond ! Si je vide le bac, la croûte descendra avec l'eau."], [P, "Elle s'entrouvre et se rebouche aussitôt. La graisse a tout colmaté, même en bas."])
   }, [P, 'La bonde est collée. La graisse est partout. Même dans mes pensées.'])
   piste(touches, 'trappe', 'Une trappe de visite, sur le bac', [880, 392, 300, 48], () => parler(

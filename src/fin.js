@@ -1,4 +1,4 @@
-import { plan, ancres } from './scene.js'
+import { plan, ancres, retirerPlan } from './scene.js'
 import { charger, creerHeros, creerHomard, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
 import { anime, pause, sortie, chaqueImage } from './temps.js'
@@ -67,7 +67,7 @@ export async function mer() {
 // Le générique : un ticket de caisse, avec ce que la partie a coûté.
 const CURIOSITES = 18 // les « pistes » et petits gags des salles (marquer('?' + id))
 function generique() {
-  const s = Math.round(15 * 60 - etat.temps), indices = Object.values(etat.indices).reduce((a, n) => a + n, 0)
+  const s = Math.round(15 * 60 - etat.temps), indices = etat.demandes || Object.values(etat.indices).reduce((a, n) => a + n, 0)
   const curieux = etat.vus.filter((v) => v.startsWith('?')).length
   const lignes = [
     ['Évasion, 8 salles', `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`],
@@ -99,5 +99,5 @@ export async function assiette() {
   Object.assign(h, { fixe: true, rot: 4, vigueur: 0.2 }); h.el.parentElement.style.scale = 1.9; h.el.parentElement.style.transformOrigin = '960px 550px'
   sons.tinte(); bruitage('[cling]')
   await parler([P, "Retour en cuisine. C'est tiède, ici. Ça sent le persil."], [P, 'Mauvais réglage. Je redescends, et on ne le dit à personne.'])
-  p.remove(); h.el.parentElement.remove(); if (avant) ancres.set(P, avant); sons.plouf(); bruitage('[retour au collecteur]')
+  retirerPlan(p); h.detruire(); if (avant) ancres.set(P, avant); sons.plouf(); bruitage('[retour au collecteur]')
 }

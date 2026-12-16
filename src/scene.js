@@ -31,9 +31,12 @@ function cadrer() {
   document.documentElement.style.setProperty('--bas', oy + 'px'); document.documentElement.style.setProperty('--cote', ox + 'px')
 }
 addEventListener('resize', cadrer); cadrer()
-addEventListener('pointermove', (e) => { souris.x = (e.clientX - ox) / ech; souris.y = (e.clientY - oy) / ech; souris.active = true })
+// Au doigt, il n'y a pas de survol : l'appui donne aussi la position (sinon on vise là où était le doigt d'avant).
+const pointer = (e) => { souris.x = (e.clientX - ox) / ech; souris.y = (e.clientY - oy) / ech; souris.active = true }
+addEventListener('pointermove', pointer); addEventListener('pointerdown', pointer, true)
 let plans = []
 export function vider() { oublier(); plans = []; ancres.clear(); scene.replaceChildren() }
+export function retirerPlan(el) { plans = plans.filter((p) => p.el !== el); el.remove() }
 export function plan(nom, profondeur = 0, z = 0) {
   const el = document.createElement('div'); el.className = 'plan'; el.dataset.nom = nom; el.style.zIndex = z
   scene.append(el); plans.push({ el, profondeur }); return el

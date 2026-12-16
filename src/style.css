@@ -93,6 +93,7 @@ dialog h2 { font:900 2em/1 var(--titre); margin-bottom:.5em }
 #zoom { width:min(60em,92vw,112vh) }
 #zoom img { display:block; width:100% }
 #reglages { max-width:34em }
+#panne { max-width:30em } #panne p { margin-bottom:1.2em }
 #reglages label { display:flex; gap:.8em; padding:.7em 0; border-top:2px solid var(--noir); cursor:pointer }
 #reglages input { width:1.5em; height:1.5em; flex:none; accent-color:var(--brique) }
 #reglages .lien { display:block; margin-left:0 }

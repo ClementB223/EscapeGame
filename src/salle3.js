@@ -4,7 +4,7 @@ import { decor3, REGLAGES } from './decor3.js'
 import { charger, creerHeros, creerHomard, creerChef, indices, piste, HOMARD as H, VOUS as P, CHEF as C } from './monde.js'
 import { bulles } from './eau.js'
 import { particules } from './liquide.js'
-import { chaqueImage, anime, pause, entree } from './temps.js'
+import { chaqueImage, plusTard, anime, pause, entree } from './temps.js'
 import { etat, sauver, marquer } from './etat.js'
 import { sons } from './son.js'
 import { parler, bruitage } from './parole.js'
@@ -45,7 +45,7 @@ export async function salle3(finir) {
   const touches = plan('touches', 0, 20)
   const enProf = (id, z) => { document.querySelector('#z-' + id).dataset.z = z }
 
-  const jeu = { x: 1000, occupe: false, fini: etat.ticket, parti: false, rates: 0, gouttes: null, tremble: {} }
+  const jeu = { x: 1000, occupe: false, fini: etat.ticket, libre: etat.ticket, parti: false, rates: 0, gouttes: null, tremble: {} }
   const sommet = () => 430
   chaqueImage((t) => {
     if (Math.floor(t * 12) % 5 === 0) pa.vapeur(845, 600, 1, 13)
@@ -68,8 +68,8 @@ export async function salle3(finir) {
   })
   const montrer = () => {
     feuilles['7'].visible = !jeu.fini; feuilles['7n'].visible = jeu.fini; zPlaque.hidden = zChef.hidden = jeu.fini
-    zRigole.classList.toggle('sortie', jeu.fini); zRigole.dataset.nom = jeu.fini ? "Glisser jusqu'à l'évier" : 'La rigole'
-    zRigole.setAttribute('aria-label', jeu.fini ? "Le chef est parti. Glisser dans la rigole jusqu'à l'évier" : 'La rigole qui mène à l\'évier')
+    zRigole.classList.toggle('sortie', jeu.libre); zRigole.dataset.nom = jeu.libre ? "Glisser jusqu'à l'évier" : 'La rigole'
+    zRigole.setAttribute('aria-label', jeu.libre ? "Le chef est parti. Glisser dans la rigole jusqu'à l'évier" : 'La rigole qui mène à l\'évier')
   }
   zone(touches, 'note', 'Une note au mur', [75, 215, 210, 260], () => zoomer('note'))
   zone(touches, 'noir', 'Un ticket tout noir', [895, 300, 118, 185], () => parler([P, "Illisible. Il a pris la vapeur de la casserole."], [P, "Pourtant, il n'est pas juste au-dessus. La vapeur part vers la droite."]))
@@ -94,7 +94,7 @@ export async function salle3(finir) {
   const zPlaque = zone(touches, 'plaque', 'La plaque brûlante. Flèches gauche et droite pour viser, Entrée pour cracher', [770, 520, 700, 215], (e) => { if (e.detail) viser(); cracher() })
   zPlaque.dataset.nom = 'La plaque brûlante'
   for (const [id, z] of [['note', -2.35], ['noir', -1.95], ['t7', -1.95], ['chef', -1.4], ['homard', -0.8], ['citron', -0.3], ['gants', -2.35], ['poeles', -2.2], ['four', -0.2], ['plaque', -1.0]]) enProf(id, z)
-  const zRigole = zone(touches, 'rigole', 'La rigole', [690, 880, 800, 110], () => jeu.fini ? glisser() : parler([P, "Elle mène droit à l'évier. Mais le chef me verrait passer. Je suis rose, ça se remarque."]))
+  const zRigole = zone(touches, 'rigole', 'La rigole', [690, 880, 800, 110], () => jeu.libre ? glisser() : parler(jeu.fini ? [P, "Pas tant qu'il est là. Il faut qu'il s'en aille d'abord."] : [P, "Elle mène droit à l'évier. Mais le chef me verrait passer. Je suis rose, ça se remarque."]))
 
   const borner = (x) => Math.max(800, Math.min(1450, x))
   const viser = () => { if (!jeu.occupe) jeu.x = borner(souris.x) }
@@ -108,7 +108,7 @@ export async function salle3(finir) {
     jeu.occupe = true; sons.bulle(0.6); sons.clapot(); heros.vy = -260; jeu.gouttes = 0
     const x = jeu.x
     await pause(0.68); jeu.gouttes = null
-    sons.vapeur(); bruitage('[PSCHHH]'); pa.gerbe(x, 705, 8, 220); for (let i = 0; i < 16; i++) setTimeout(() => pa.vapeur(x, 692, 1, 18 + Math.random() * 20), i * 50)
+    sons.vapeur(); bruitage('[PSCHHH]'); pa.gerbe(x, 705, 8, 220); for (let i = 0; i < 16; i++) plusTard(() => pa.vapeur(x, 692, 1, 18 + Math.random() * 20), i * 50)
     await pause(1.45)
     const t = TICKETS.find((q) => !q.brule && Math.abs(x + DERIVE - q.x) <= 48)
     if (t) { jeu.tremble[t.id] = 1; jeu.tremble['7n'] = t.id === '7' ? 1 : 0; sons.papier() }
@@ -125,12 +125,13 @@ export async function salle3(finir) {
     chef.dos = true; await pause(0.35)
     sons.pas(); chef.vite = 0.08; chef.place = [1700, 762, 1.02]
     await pause(1.5); chef.place = [1700, 762, 0]
+    jeu.libre = true; montrer() // il a disparu : la rigole est à nous
     await parler([H, 'Il est allé redemander. Tu as deux minutes. Trois, si le client est bavard.'], [P, "Qu'est-ce que vous faites dans l'évier ?"], [H, "On m'a déplacé. Ne pose pas de questions. Glisse."])
     jeu.occupe = false
     if (clavier) zRigole.focus()
   }
   async function glisser() {
-    if (jeu.parti) return
+    if (jeu.parti || !jeu.libre) return
     jeu.parti = true; zRigole.hidden = true
     Object.assign(heros, { fixe: true, sens: 1, vigueur: 1 })
     heros.pantin.prof(0.4) // il passe devant le bac
@@ -143,7 +144,7 @@ export async function salle3(finir) {
     await anime(0.35, (k) => { heros.x = 1540 + 120 * k; heros.y = 935 + 250 * k; heros.rot = 60 * k })
     finir()
   }
-  const aider = () => jeu.fini ? parler([H, "La voie est libre. La rigole, gamin. C'est le truc qui descend."]) : indices('s3', INDICES)
+  const aider = () => jeu.libre ? parler([H, "La voie est libre. La rigole, gamin. C'est le truc qui descend."]) : indices('s3', INDICES)
   montrer()
   return { aider, debut: () => jeu.fini ? null : parler([P, "Une cuisine. Des couteaux. Du citron. Je n'aime pas cette recette."], [C, 'Table 7, plat du jour... Où est passée mon épuisette ?'], [P, "L'évier est de l'autre côté. Il faut qu'il s'en aille."]) }
 }

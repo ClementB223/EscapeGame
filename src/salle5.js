@@ -10,14 +10,15 @@ import { decor5, REGLAGES, BUSES, FISSURE, Z_BUSE } from './decor5.js'
 import { relief } from './relief.js'
 import { decoupe, ROND, X, Y } from './peint.js'
 import { charger, creerHeros, indices, piste, HOMARD as H, VOUS as P } from './monde.js'
-import { chaqueImage, anime, pause, entree } from './temps.js'
+import { chaqueImage, plusTard, anime, pause, entree } from './temps.js'
 import { penalite } from './chrono.js'
+import { etat, sauver } from './etat.js'
 import { sons } from './son.js'
 import { parler, bruitage } from './parole.js'
 
 const X0 = 420, Y0 = 540, AIR = 3, VITESSE = 1500, PERTE = 60
 // bouche : où l'on entre ; dir : vers où file le conduit ; peint : un des trois conduits du dessin (on en voit le fond).
-const CONDUITS = {
+const MODELE = {
   plafond: { nom: 'La buse du plafond', bouche: [BUSES.plafond.x, BUSES.plafond.y], dir: [0, -1], z: Z_BUSE, zone: [BUSES.plafond.x - 85, 0, 170, BUSES.plafond.y + 50] },
   haut: { nom: 'Le conduit du haut', bouche: [1050, 232], dir: [1, 0], peint: true, h: 236, zone: [990, 107, 620, 250] },
   milieu: { nom: 'Le conduit du milieu', bouche: [1120, 540], dir: [1, 0], peint: true, h: 224, zone: [1060, 415, 620, 250] },
@@ -36,6 +37,8 @@ const majuscule = (s) => s[0].toUpperCase() + s.slice(1)
 
 export async function salle5(finir) {
   await charger(5)
+  // Une copie neuve à chaque visite : rien de la salle précédente (objets 3D, lampes) ne reste accroché en mémoire.
+  const CONDUITS = structuredClone(MODELE)
   // --- Décor : le dessin 2D des conduits, en volume, au cadrage de l'aquarium (decor5.js) ---
   const d = await diorama(5, REGLAGES)
   const { orig } = await decor5(d)
@@ -46,7 +49,13 @@ export async function salle5(finir) {
 
   // Ce qu'il y a au bout de chaque conduit : tiré à chaque partie. Une mer, une vase, une grille, deux murs.
   const ids = Object.keys(CONDUITS)
-  melanger(['mer', 'vase', 'grille', 'mur', 'mur']).forEach((n, i) => Object.assign(CONDUITS[ids[i]], { nature: n, connu: false }))
+  // Le tirage est sauvegardé avec la partie : recharger la page ne change pas la solution, ni ce qu'on a déjà sondé.
+  const NATURES_TIREES = ['mer', 'vase', 'grille', 'mur', 'mur']
+  const memo = etat.conduits, valide = memo && memo.natures && ids.every((id) => NATURES[memo.natures[id]]) &&
+    [...ids.map((id) => memo.natures[id])].sort().join() === [...NATURES_TIREES].sort().join()
+  if (valide) ids.forEach((id) => Object.assign(CONDUITS[id], { nature: memo.natures[id], connu: false }))
+  else melanger(NATURES_TIREES).forEach((n, i) => Object.assign(CONDUITS[ids[i]], { nature: n, connu: false }))
+  const garder = () => { etat.conduits = { natures: Object.fromEntries(ids.map((id) => [id, CONDUITS[id].nature])), connus: ids.filter((id) => CONDUITS[id].connu), bulles, erreurs }; sauver() }
   const idMer = ids.find((id) => CONDUITS[id].nature === 'mer')
   const finDe = (c) => c.peint ? NATURES[c.nature].fin : c.nature === 'mer' ? 700 : 330 // px : où l'onde s'arrête
   const boutDe = (c) => c.peint ? [finDe(c), c.bouche[1]] : [c.bouche[0] + c.dir[0] * finDe(c), c.bouche[1] + c.dir[1] * finDe(c)]
@@ -77,6 +86,7 @@ export async function salle5(finir) {
   // Les lampes du fond des conduits peints : prêtes dès le début, éteintes (même raison que les ondes, plus bas).
   for (const id of ids) { const c = CONDUITS[id]; if (!c.peint) continue; c.lampeFond = d.lueur('#E9705C', 0, c.nature === 'mer' ? 8 : 4); if (c.nature === 'mer') c.lampeFond.placer(1880, c.bouche[1], -0.6); else c.lampeFond.placer(1530, c.bouche[1], 0.2) }
   let occupe = false, parti = false, jour = 0, bulles = AIR, fuiteVue = false, plusDAir = false, erreurs = 0
+  if (valide) { bulles = Math.max(0, Math.min(AIR, Number.isInteger(memo.bulles) ? memo.bulles : AIR)); erreurs = Number.isInteger(memo.erreurs) ? memo.erreurs : 0; plusDAir = !bulles }
 
   // --- Les bulles d'air : elles flottent au-dessus du poisson ; chaque onde en consomme une ---
   const verre = new THREE.MeshStandardMaterial({ color: '#DFF6F8', transparent: true, opacity: 0.5, roughness: 0.05, emissive: '#8FD3DC', emissiveIntensity: 0.6, depthWrite: false })
@@ -87,7 +97,7 @@ export async function salle5(finir) {
     return d.ajouter(g)
   })
   const souffler = async () => {
-    const g = reserve[bulles - 1]; bulles--; g.userData.partie = true; sons.bulle(1.3); majZones()
+    const g = reserve[bulles - 1]; bulles--; g.userData.partie = true; sons.bulle(1.3); majZones(); garder()
     const a = g.position.clone(), b = d.versMonde(heros.x + 70 * (heros.sens || 1), heros.y - 10, -0.5)
     await anime(0.35, (k) => { g.position.lerpVectors(a, b, k); g.scale.setScalar(1 + k * 1.4) })
     g.visible = false; sons.grosseBulle()
@@ -163,7 +173,7 @@ export async function salle5(finir) {
     const c = CONDUITS[id], o = { dedans }, qui = c.nom.toLowerCase()
     if (c.nature === 'mur') { sons.cran(); bruitage(`[${qui} : TOC, un écho net]`); await lancer(pts, 'sec', { ...o, retour: true, vitesse: VITESSE * 1.3 }) }
     else if (c.nature === 'grille') {
-      for (let i = 0; i < 3; i++) setTimeout(sons.tinte, i * 110)
+      for (let i = 0; i < 3; i++) plusTard(sons.tinte, i * 110)
       bruitage(`[${qui} : tac-tac-tac, un écho haché]`)
       await Promise.all([0, 0.17, 0.34].map((r) => lancer(pts, 'hache', { ...o, retour: true, retard: r })))
     } else if (c.nature === 'vase') {
@@ -181,7 +191,7 @@ export async function salle5(finir) {
     const c = CONDUITS[id]; if (c.connu) return
     c.connu = true; if (c.fond) c.fond.scale.set(1, c.fond.userData.ech, 1)
     if (c.lampeFond) { c.lampeFond.color.set(NATURES[c.nature].couleur); c.lampeFond.intensity = c.nature === 'mer' ? 6 : 2.5 }
-    majZones()
+    majZones(); garder()
   }
 
   // --- Sonder : une bulle, une onde (et la rouille en fait passer une partie dans le conduit voisin) ---
@@ -219,11 +229,11 @@ export async function salle5(finir) {
     const arret = c.peint ? finDe(c) - 130 - mx : 200
     await anime(0.5, (k) => { heros.x = mx + dx * arret * k; heros.y = my + dy * arret * k }, entree)
     sons.cran(); bruitage('[BONK]'); heros.vigueur = 0; heros.tremble = 1
-    penalite(PERTE); reveler(id)
+    erreurs++; penalite(PERTE); reveler(id)
     const choc = { mur: 'Un mur. Mon nez confirme.', grille: 'Une grille. Je passe la tête, pas le reste.', vase: "De la vase jusqu'aux ouïes. Je ressors à reculons." }[c.nature]
     const moqueries = [[H, 'Une minute, gamin. Le chef, lui, ne perd pas une minute.'], [H, 'Tu sondes, ou tu te cognes ? Il faut choisir.'], [H, 'Encore une minute. À ce rythme, tu seras servi tiède.']]
     await pause(0.3); heros.tremble = 0
-    await parler([P, choc], moqueries[Math.min(erreurs++, moqueries.length - 1)])
+    await parler([P, choc], moqueries[Math.min(erreurs - 1, moqueries.length - 1)])
     await anime(0.8, (k) => { heros.x = mx + dx * arret * (1 - k) + (X0 - mx) * k; heros.y = my + dy * arret * (1 - k) + (Y0 - my) * k })
     heros.rot = 0; heros.fixe = false; heros.vx = heros.vy = 0; occupe = false
   }
@@ -252,6 +262,9 @@ export async function salle5(finir) {
     zones[id].dataset.z = c.peint ? -0.8 : Z_BUSE
   }
   majZones()
+  // Reprise de partie : ce qu'on avait déjà découvert est de nouveau visible.
+  if (valide && Array.isArray(memo.connus)) for (const id of memo.connus) if (CONDUITS[id]) reveler(id)
+  garder()
   piste(touches, 'rouille', 'Une plaque de rouille, entre deux conduits', [FISSURE[0] - 70, FISSURE[1] - 45, 140, 90], () => parler(
     [P, "La rouille a rongé le métal. Le conduit du haut et celui du milieu sont percés l'un dans l'autre."],
     [P, "Ce qui passe dans l'un passe un peu dans l'autre. Une onde, par exemple."]

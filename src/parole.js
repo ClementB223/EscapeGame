@@ -68,6 +68,11 @@ export function suite() {
   retour = null
   const f = apres; apres = null; f?.()
 }
+// Fin de partie : le dialogue s'arrête là, et la suite de la salle n'est jamais relancée.
+export function taire() {
+  clearInterval(voix); clearTimeout(auto); boite.hidden = true
+  file = []; apres = null; parleur = null; retour = null; cinema.jouer(false)
+}
 // Un premier clic finit d'écrire la phrase, le suivant passe à la suite.
 const avancer = () => ecrit < dit.textContent.length ? finirTexte() : suite()
 bSuite.addEventListener('click', avancer)

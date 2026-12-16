@@ -4,9 +4,9 @@ import '@fontsource/atkinson-hyperlegible/latin-400.css'
 import '@fontsource/atkinson-hyperlegible/latin-700.css'
 import '@fontsource/caveat-brush/latin-400.css'
 import './style.css'
-import { etat, sauver, partieEnCours, remettreAZero } from './etat.js'
+import { etat, sauver, partieEnCours, remettreAZero, partie } from './etat.js'
 import { allumer, couper, etouffer, sons } from './son.js'
-import { suite } from './parole.js'
+import { suite, taire } from './parole.js'
 import { pause } from './temps.js'
 import { salle1 } from './salle1.js'
 import { salle2 } from './salle2.js'
@@ -19,9 +19,17 @@ import { mer, assiette } from './fin.js'
 import { imagesPretes } from './monde.js'
 import { vider, cinema } from './scene.js'
 import { seSouvenir } from './memoire.js'
-import { demarrer, arreter, ecoule } from './chrono.js'
+import { demarrer, arreter, suspendre } from './chrono.js'
 import { arreter3d } from './trois.js'
 const $ = (s) => document.querySelector(s)
+// sessionStorage peut être interdit (navigation très privée) : sans lui, on joue quand même.
+const session = {
+  lire: (k) => { try { return sessionStorage.getItem(k) } catch { return null } },
+  ecrire: (k, v) => { try { sessionStorage.setItem(k, v) } catch { /* sans relance automatique */ } },
+  oter: (k) => { try { sessionStorage.removeItem(k) } catch { /* idem */ } }
+}
+// Une partie perdue ne se reprend pas : on repart de zéro (les réglages restent).
+if (etat.temps <= 0) remettreAZero()
 
 // Titre en lettres découpées, posées une par une.
 let n = 0
@@ -70,39 +78,59 @@ async function ouvrir(n) {
   await Promise.race([imagesPretes(), pause(6)])
   document.body.dataset.salle = n
 }
+// Une salle qui ne se charge pas (réseau, fichier absent, WebGL refusé) : on le dit, et on propose de réessayer.
+// La partie est déjà sauvegardée sur la bonne salle, recharger la page suffit.
+function panne(err) {
+  console.error(err)
+  suspendre(true); $('#scene').inert = true
+  const d = $('#panne'); if (!d.open) d.showModal()
+}
+$('#panne-reessayer').addEventListener('click', () => location.reload())
+let enRoute = false // une seule transition à la fois
 async function passer(n) {
+  // Temps écoulé : c'est perdu, même si l'animation de sortie était déjà lancée.
+  if (partie.finie || enRoute) return
+  enRoute = true; suspendre(true)
   $('#scene').inert = true; document.body.classList.add('rideau'); sons.papier()
   etat.salle = n; if (n === FIN) arreter(); sauver()
-  await pause(0.9); await ouvrir(n); etouffer(SON[n])
+  try { await pause(0.9); await ouvrir(n) } catch (e) { return panne(e) }
+  etouffer(SON[n])
   document.body.classList.remove('rideau'); $('#scene').inert = false
-  await pause(0.7); cinema.entrer(salle.debut)
+  await pause(0.7); enRoute = false; suspendre(false)
+  if (!partie.finie) cinema.entrer(salle.debut)
 }
 $('#scene').inert = true
 const pret = ouvrir(etat.salle).then(() => document.body.classList.add('charge'))
+pret.catch(panne)
 
+let lance = false // un double clic sur « S'échapper » ne lance pas deux parties
 async function lancer() {
+  if (lance) return
+  lance = true; $('#jouer').disabled = $('#reprendre').disabled = true
   allumer(); sons.papier(); await pret
   document.body.classList.remove('titre')
   $('#accueil').inert = true; $('#outils').hidden = false; $('#scene').inert = false
   await pause(0.7); $('#accueil').hidden = true
   if (etat.salle < FIN) demarrer(servi)
-  cinema.entrer(salle.debut)
+  if (!partie.finie) cinema.entrer(salle.debut)
 }
 if (partieEnCours()) { $('#reprendre').hidden = false; $('#jouer').textContent = 'Nouvelle partie' }
 $('#jouer').addEventListener('click', () => {
   if (!partieEnCours()) return lancer()
-  remettreAZero(); sessionStorage.setItem('go', 1); location.reload()
+  remettreAZero(); session.ecrire('go', 1); location.reload()
 })
 $('#reprendre').addEventListener('click', lancer)
-if (sessionStorage.getItem('go')) { sessionStorage.removeItem('go'); pret.then(lancer) }
+if (session.lire('go')) { session.oter('go'); pret.then(lancer, () => {}) }
 $('#b-aide').addEventListener('click', () => salle.aider())
 
 // Le temps est écoulé : la table 7 est servie.
 function servi() {
+  partie.finie = true; document.body.classList.add('servi')
+  taire() // le dialogue en cours s'arrête, et ce qui devait suivre n'arrivera pas
   $('#scene').inert = true; $('#outils').hidden = true; $('#parole').hidden = true
   for (const d of document.querySelectorAll('dialog[open]')) d.close()
   document.body.classList.add('servi'); sons.cran(); $('#perdu').hidden = false; $('#rejouer-perdu').focus()
 }
-$('#rejouer-perdu').addEventListener('click', () => { remettreAZero(); sessionStorage.setItem('go', 1); location.reload() })
+$('#rejouer-perdu').addEventListener('click', () => { remettreAZero(); session.ecrire('go', 1); location.reload() })
 $('#b-memoire').addEventListener('click', seSouvenir)
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('dialog[open]')) suite() })

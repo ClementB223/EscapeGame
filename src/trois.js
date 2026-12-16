@@ -54,7 +54,8 @@ function ombreDecoupee(mesh, map) {
 
 // Mode léger : retenu pour cet ordinateur dès qu'une salle a ramé même à la plus basse résolution.
 // Sans anticrénelage, ombres plus grossières et plus rares, résolution plafonnée : les petites cartes graphiques respirent.
-let leger = (() => { try { return localStorage.getItem('plat-leger') === '1' } catch { return false } })()
+// Retenu le temps de la session seulement : un ralentissement passager ne dégrade pas le jeu pour toujours.
+let leger = (() => { try { return sessionStorage.getItem('plat-leger') === '1' } catch { return false } })()
 export async function diorama(n, reglages = {}) {
   arreter3d()
   R = { ...DEFAUT, ...reglages, calques: { ...DEFAUT.calques, ...reglages.calques } }
@@ -84,6 +85,9 @@ export async function diorama(n, reglages = {}) {
   const vue = { W: L, H, bx: 0, by: 0 }
   const recadrer = () => {
     const m = marges(); vue.bx = Math.max(0, Math.ceil(m.x)); vue.by = Math.max(0, Math.ceil(m.y)); vue.W = L + 2 * vue.bx; vue.H = H + 2 * vue.by
+    // Plafond de pixels : sur un téléphone en portrait, la vue s'étire beaucoup en hauteur ; sans limite, la carte
+    // graphique dessinerait plus de 12 millions de pixels par image avant que la résolution adaptative réagisse.
+    renderer.setPixelRatio(Math.min(finesse.k, Math.sqrt(4.2e6 / (vue.W * vue.H))))
     renderer.setSize(vue.W, vue.H, false)
     Object.assign(renderer.domElement.style, { position: 'absolute', left: -vue.bx + 'px', top: -vue.by + 'px', width: vue.W + 'px', height: vue.H + 'px' })
     camera.aspect = vue.W / vue.H
@@ -284,7 +288,7 @@ export async function diorama(n, reglages = {}) {
     if (zoneEl === zoneVisee) return
     if (allume && !eteint) eclairer(allume, false)
     eteint = false
-    for (const c of liseres) c.removeFromParent()
+    for (const c of liseres) { c.removeFromParent(); c.material.dispose() } // la géométrie, elle, est celle de l'objet
     zoneVisee?.classList.remove('vise')
     allume = null; liseres = []; flaque.intensity = 0; zoneVisee = zoneEl; scene.style.cursor = zoneEl ? 'pointer' : ''
     if (!zoneEl || zoneEl.hidden) return
@@ -338,7 +342,7 @@ export async function diorama(n, reglages = {}) {
     if (finesse.lent > 30) { // environ une demi-seconde sous 45 images/s
       if (k > MIN) k = Math.max(MIN, k - 0.15)
       else if (!leger && ++finesse.bas >= 2) { // déjà au plus bas, et ça rame encore : mode léger, tout de suite et pour la suite
-        leger = true; try { localStorage.setItem('plat-leger', '1') } catch { /* sans sauvegarde */ }
+        leger = true; try { sessionStorage.setItem('plat-leger', '1') } catch { /* sans sauvegarde */ }
         finesse.max = Math.min(finesse.max, 1); lampe.shadow.mapSize.setScalar(512); lampe.shadow.map?.dispose(); lampe.shadow.map = null
       }
       finesse.lent = 0
@@ -485,8 +489,21 @@ export async function diorama(n, reglages = {}) {
       removeEventListener('pointermove', bouger); scene.removeEventListener('pointerdown', appuyer, true); removeEventListener('pointerup', relacher); removeEventListener('pointercancel', relacher); scene.removeEventListener('click', cliquer); scene.removeEventListener('focusin', surFocus); removeEventListener('resize', oublier)
       delete ancres.get
       for (const k in profAncre) delete profAncre[k]
-      renderer.dispose()
-      monde.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose?.() })
+      // Tout ce qui est parti sur la carte graphique est rendu : géométries, matériaux, et toutes leurs textures.
+      const textures = new Set(), liberer = (m) => {
+        if (!m) return
+        for (const v of Object.values(m)) if (v?.isTexture) textures.add(v)
+        for (const u of Object.values(m.uniforms || {})) if (u?.value?.isTexture) textures.add(u.value)
+        m.dispose()
+      }
+      monde.traverse((o) => {
+        o.geometry?.dispose()
+        for (const m of [o.material, o.customDepthMaterial].flat()) liberer(m)
+        if (o.shadow?.map) o.shadow.map.dispose()
+      })
+      for (const t of textures) t.dispose()
+      renderer.dispose(); renderer.forceContextLoss() // le contexte WebGL est rendu tout de suite, pas au ramasse-miettes
+      renderer.domElement.remove()
     }
   }
   return actif

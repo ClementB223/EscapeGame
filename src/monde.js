@@ -1,5 +1,5 @@
 // Ce que toutes les salles partagent : chargement, calques, héros, chef, homard.
-import { plan, image, souris, zone, ancres, cinema } from './scene.js'
+import { plan, image, souris, zone, ancres, cinema, retirerPlan } from './scene.js'
 import { pantin } from './pantin.js'
 import { rendu3d } from './trois.js'
 import { chaqueImage } from './temps.js'
@@ -31,9 +31,11 @@ export const imagesPretes = () => Promise.all([...document.querySelectorAll('#sc
 export function creerHeros(z, prof, bornes, [x, y], bulle, enDom = false) {
   const p = figure('poisson', prof, z, 'poisson', 0.82, enDom)
   const h = { x, y, vx: 0, vy: 0, sens: 1, rot: 0, fixe: false, cible: null, tremble: 0, vigueur: 0, taille: 1, el: p.el, pantin: p }
+  let stop = null
+  h.detruire = () => { stop?.(); if (h.el?.parentElement) retirerPlan(h.el.parentElement) }
   ancres.set(VOUS, () => ({ x: h.x, y: h.y - 70 }))
   let clin = 2
-  chaqueImage((t, dt) => {
+  stop = chaqueImage((t, dt) => {
     if (h.cible) {
       const [cx, cy, r] = h.cible
       h.x += (cx - h.x) * 0.55; h.y += (cy - h.y) * 0.55; h.rot += (r - h.rot) * 0.55; h.sens = 1; h.vx = h.vy = 0
@@ -110,7 +112,7 @@ export function creerChef(z, prof, place) {
 // Trois paliers d'indice par salle, le dernier donne la solution.
 export function indices(cle, liste) {
   const n = etat.indices[cle] || 0
-  etat.indices[cle] = Math.min(liste.length - 1, n + 1); sauver()
+  etat.indices[cle] = Math.min(liste.length - 1, n + 1); etat.demandes++; sauver()
   return parler(...liste[n])
 }
 
