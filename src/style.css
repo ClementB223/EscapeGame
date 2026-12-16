@@ -70,7 +70,6 @@ body:not(.titre) #accueil { translate:0 -100%; opacity:0 }
 .bon-tete { border-bottom:3px dashed var(--noir); padding-bottom:.5em; margin-bottom:.6em }
 .bon-table { font:900 3.4em/1 var(--titre) }
 .bon-plat { font:400 1.7em/1.2 var(--titre); margin-bottom:.5em; color:var(--brique) }
-.bon-note { font-size:.85em; margin-top:1em }
 .bouton { display:inline-block; margin-top:.8em; padding:.35em 1em .4em; min-height:48px; background:var(--noir); color:var(--blanc); font:400 1.6em/1.2 var(--titre); clip-path:polygon(0 5%,98% 0,100% 94%,2% 100%) }
 .bouton:hover { background:var(--brique) }
 .lien { text-decoration:underline; text-underline-offset:.2em; padding:.8em 0; margin-left:.6em }
