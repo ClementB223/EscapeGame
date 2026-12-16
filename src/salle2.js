@@ -161,7 +161,7 @@ export async function salle2(finir) {
     sons.pas(); bruitage("[des pas au-dessus du bac]")
     // Le homard prévient sans bloquer le jeu : on peut filer se cacher pendant qu'il parle.
     const premier = !jeu.prevenu
-    if (premier) { jeu.prevenu = true; parler([H, "L'épuisette ! Cache-toi derrière l'éponge ou le parasol. Vite !"]) }
+    if (premier) { jeu.prevenu = true; parler([H, "L'épuisette ! Cache-toi, vite !"]) }
     else bruitage("[l'épuisette revient : cache-toi !]")
     // L'ombre grandit là où est le poisson, pendant qu'on a le temps de filer.
     const delai = (etat.reglages.simple ? 5 : 3) + (premier ? 1.5 : 0), vise = { x: heros.x }
