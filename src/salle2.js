@@ -98,8 +98,8 @@ export async function salle2(finir) {
     [H, "Si. Et il est rangé à deux mètres au-dessus de toi, derrière une vitre. Regarde ce qui est à portée de nageoire."]
   ), [P, "Le sirop est trop haut. Et je n'ai jamais aimé la grenadine."])
   sous('bouteilles', 'fond')
-  const zSel = zone(touches, 'sel', "L'eau sous la soucoupe de sel. Cliquer plusieurs fois, vite, pour faire des vagues", [360, 612, 320, 200], () => {})
-  zSel.dataset.nom = "Agiter l'eau (cliquer vite)"
+  const zSel = zone(touches, 'sel', "L'eau sous la soucoupe de sel", [360, 612, 320, 200], () => {})
+  zSel.dataset.nom = "Agiter l'eau"
   const zBouchon = zone(touches, 'bouchon', 'Le bouchon', [1395, 835, 170, 150], () => {
     if (jeu.monte === 1) return plonger()
     sons.clapot(); jeu.choc = 14; heros.vx = -300
