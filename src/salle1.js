@@ -145,7 +145,7 @@ export async function salle1(finir) {
     marquer('ardoise')
     parler([P, '« Plat du jour, table 7 ». Et dessous ?'], [H, 'Dessous ? Rien. Le prix. Tu ne veux pas connaître ton prix.'])
   })
-  zone(touches, 'dos', 'Une ardoise, vue de dos', [880, 410, 170, 250], () => parler([P, "L'ardoise du menu. D'ici, je ne vois que le dos."], [H, 'Et la nuit, une vitre, ça fait quoi ?']))
+  zone(touches, 'dos', 'Une ardoise, vue de dos', [880, 410, 170, 250], () => parler([P, "L'ardoise du menu. D'ici, je ne vois que le dos."], [H, "Le dos d'une ardoise. Passionnant. Tu veux aussi voir le dos du chef ?"]))
   zone(touches, 'carte', 'Une carte postale', [235, 215, 180, 140], () => zoomer('carte')).dataset.z = 'fond'
   document.querySelector('#z-reflet').dataset.z = 'fond'
   document.querySelector('#z-dos').dataset.z = 'fond' // dans le restaurant

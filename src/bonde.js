@@ -115,7 +115,7 @@ export function creerBonde(d, touches, [cx, cy], ouverte) {
           // Les quatre encoches alignées, mais pas sur ce qui brille : ça ressemble à une réussite, il faut le dire.
           else if (places.every((q) => q === places[0]) && !alignes.has(places[0])) {
             alignes.add(places[0])
-            parler([P, `Les quatre encoches sont alignées, ${OU[places[0]]}… Mais rien ne sort. Ce qui brille est ${OU[CIBLE]}.`], ...(alignes.size === 1 ? [[H, "Un passage qui ne mène nulle part, c'est un mur avec de l'ambition. Mets-le devant ce qui brille."]] : []))
+            parler([P, `Les quatre encoches sont alignées, ${OU[places[0]]}… Mais rien ne sort. Ce qui brille est ${OU[CIBLE]}.`], ...(alignes.size === 1 ? [[H, "Un passage qui ne mène nulle part, c'est un mur avec de l'ambition."]] : []))
           }
         }
       })

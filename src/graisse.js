@@ -212,7 +212,7 @@ export async function graisse(finir) {
     await anime(0.5, (k) => { v.userData.a = a0 - Math.sin(k * Math.PI * 4) * 0.12 * (1 - k); roue(v, v.userData.a) }, (x) => x)
     v.userData.a = a0; roue(v, a0); heros.cible = null; heros.tremble = 0; jeu.occupe = false
     if (fourchette.ou === 'sol') return parler([P, 'Grippé. Mais cette fourchette, par terre… Ça ferait un levier.'])
-    if (k0 === 0) return parler([P, "Je tire. Je pousse. Il ne bouge pas. C'est la graisse, elle a tout grippé."], [H, 'Des nageoires sur un robinet. Il te faudrait un levier, gamin.'])
+    if (k0 === 0) return parler([P, "Je tire. Je pousse. Il ne bouge pas. C'est la graisse, elle a tout grippé."], [H, 'Des nageoires sur un robinet. Joli spectacle.'])
     parler([P, nom === 'chaud' ? 'Le rouge est grippé. Il me faut quelque chose pour faire levier.' : 'Le bleu non plus. Il me faut quelque chose pour faire levier.'])
   }
   const tourner = (nom) => {

@@ -113,7 +113,7 @@ export async function salle2(finir) {
   sous('soucoupe', -1.6)
   piste(touches, 'bouteilles', "L'étagère à sirops", [690, 40, 640, 250], () => parler(
     [P, "Du sirop de grenadine ! Le sucre, ça alourdit l'eau aussi, non ?"],
-    [H, "Si. Et il est rangé à deux mètres au-dessus de toi, derrière une vitre. Regarde ce qui est à portée de nageoire."]
+    [H, "Si. Et il est rangé à deux mètres au-dessus de toi, derrière une vitre. Bonne chance."]
   ), [P, "Le sirop est trop haut. Et je n'ai jamais aimé la grenadine."])
   sous('bouteilles', 'fond')
   const zSel = zone(touches, 'sel', "L'eau sous la soucoupe de sel", [360, 612, 320, 200], () => {})
