@@ -8,7 +8,7 @@ let ctx, maitre, filtre, souffle, lance = false
 function preparer() {
   if (ctx) return
   ctx = new AudioContext()
-  maitre = ctx.createGain(); maitre.gain.value = etat.reglages.son ? 0.8 : 0; maitre.connect(ctx.destination)
+  maitre = ctx.createGain(); maitre.gain.value = niveau(); maitre.connect(ctx.destination)
   filtre = ctx.createBiquadFilter(); filtre.type = 'lowpass'; filtre.frequency.value = 420; filtre.connect(maitre)
   const b = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate), d = b.getChannelData(0)
   let v = 0
@@ -18,7 +18,7 @@ function preparer() {
     fetch('/son/sfx/' + f).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a)).then((t) => { tampons[nom] = t }).catch(() => {})
   }
 }
-const ECHANTILLONS = { bulle: 'bulle.mp3', grosseBulle: 'grosse_bulle.wav', cran: 'cran.wav', goutte: 'goutte.wav', interface: 'interface.mp3', vanne: 'vanne.mp3', transition: 'transition.wav', vapeur: 'vapeur.mp3' }
+const ECHANTILLONS = { bulle: 'bulle.mp3', grosseBulle: 'grosse_bulle.wav', cran: 'cran.wav', goutte: 'goutte.wav', vanne: 'vanne.mp3', transition: 'transition.wav', vapeur: 'vapeur.mp3' }
 // Les bruitages enregistrés sont mixés bien plus fort que la musique : on les ramène à moitié (retour de test).
 const SFX = 0.5
 const tampons = {}
@@ -41,7 +41,7 @@ export function allumer(nom = 'base') {
   musique(nom)
 }
 // --- Les musiques : une seule à la fois ; on passe de l'une à l'autre en fondu (2,5 s) ---
-const PISTES = { base: ['/son/ambiance.mp3', 0.9], tension: ['/son/tension.mp3', 0.75], fin: ['/son/fin.mp3', 0.9] }
+const PISTES = { base: ['/son/ambiance.mp3', 0.9], tension: ['/son/tension.mp3', 0.75], fin: ['/son/fin.mp3', 0.7] }
 const pistes = {}
 let enCours = null
 // Recale une musique à l'instant t (s) du morceau, avec un très court fondu, pour qu'un temps fort tombe pile sur
@@ -71,7 +71,9 @@ export function musique(nom) {
   p.el.play().catch(() => {})
   p.g.gain.cancelScheduledValues(t); p.g.gain.setValueAtTime(Math.max(0.0001, p.g.gain.value), t); p.g.gain.exponentialRampToValueAtTime(PISTES[nom][1], t + 3)
 }
-export function couper(oui) { if (maitre) maitre.gain.setTargetAtTime(oui ? 0 : 0.8, ctx.currentTime, 0.05) }
+// Le volume général : le curseur des réglages (0 à 1), à zéro si le son est coupé.
+const niveau = () => etat.reglages.son ? 0.8 * etat.reglages.volume : 0
+export function regler() { if (maitre) maitre.gain.setTargetAtTime(niveau(), ctx.currentTime, 0.05) }
 // Hors de l'eau, on entend de nouveau les aigus.
 export function etouffer(hz) { if (filtre) filtre.frequency.exponentialRampToValueAtTime(hz, ctx.currentTime + 1.6) }
 function note(type, f0, f1, duree, vol, retard = 0) {
@@ -92,7 +94,8 @@ function bruit(duree, vol, freq, retard = 0) {
 export const sons = {
   bulle: (k = 1) => jouer('bulle', { vol: 0.55, vitesse: (0.9 + Math.random() * 0.2) / k }) || note('sine', 260 / k, 900 / k, 0.13, 0.2),
   grosseBulle: () => jouer('grosseBulle', { vol: 0.8 }) || (note('sine', 70, 240, 0.5, 0.5), bruit(0.5, 0.8, 300)),
-  tinte: () => note('triangle', 1900, 1700, 0.25, 0.07),
+  // Retour de test : plus de sons synthétisés (sauf les voix). Ceux-ci passent par les bulles enregistrées, ou se taisent.
+  tinte: () => jouer('bulle', { vol: 0.4, vitesse: 1.5 }),
   cran: () => jouer('cran', { vol: 0.75, duree: 1.3 }) || (note('square', 180, 70, 0.09, 0.22), note('triangle', 900, 500, 0.3, 0.16, 0.02), bruit(0.12, 2, 1400)),
   // Un volant, une vanne, un robinet qu'on tourne.
   vanne: () => jouer('vanne', { vol: 0.8 }) || note('triangle', 1900, 1700, 0.25, 0.07),
@@ -100,20 +103,21 @@ export const sons = {
   transition: () => jouer('transition', { vol: 0.7 }) || bruit(0.14, 1.6, 2600),
   // L'onde envoyée dans un conduit (salle des conduits seulement) ; on appuie sur un bouton de l'interface.
   goutte: () => jouer('goutte', { vol: 0.7, duree: 0.9 }),
-  interface: () => jouer('interface', { vol: 0.45, duree: 1 }),
-  papier: () => bruit(0.14, 1.6, 2600),
+  papier: () => {},
   // Un pas sourd, étouffé par la vitre : un bruit grave et court, sans glissando (sinon on croit entendre une bulle).
-  pas: () => { bruit(0.12, 1.4, 160); note('sine', 58, 52, 0.09, 0.22); bruit(0.1, 1, 150, 0.5); note('sine', 56, 50, 0.08, 0.16, 0.5) },
-  plouf: () => { bruit(0.9, 3, 800); note('sine', 400, 60, 0.4, 0.4) },
-  sel: () => { for (let i = 0; i < 12; i++) bruit(0.08, 1.5, 4000 + Math.random() * 2500, i * 0.07) },
-  clapot: (k = 1) => bruit(0.25, 2.2 * k, 700),
-  bouchon: () => { note('sine', 120, 520, 0.16, 0.5, 0); bruit(0.7, 2, 500, 0.1) },
+  pas: () => {},
+  plouf: () => jouer('grosseBulle', { vol: 0.45, vitesse: 0.85 }),
+  sel: () => {},
+  clapot: (k = 1) => jouer('bulle', { vol: 0.25 * k, vitesse: 0.7 }),
+  bouchon: () => jouer('bulle', { vol: 0.6, vitesse: 0.6 }),
   vapeur: () => jouer('vapeur', { vol: 0.75, duree: 3 }) || (bruit(1.3, 4, 5200), bruit(0.8, 2, 2500)),
   // Chacun sa voix : le poisson couine, le homard bougonne, le chef gronde.
   parle: (nom) => { const f = { Vous: 430, 'Le homard': 170, 'Le chef': 85, 'La crevette': 640 }[nom] ?? 200; note('square', f * (0.95 + Math.random() * 0.1), f * 0.9, 0.05, 0.035) }
 }
 let tension
 export function tendre(k) {
+  return // retour de test : plus de bourdonnement synthétisé quand la main serre
+  // eslint-disable-next-line no-unreachable
   if (!ctx) return
   if (k === null) { tension?.o.stop(); tension = null; return }
   if (!tension) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; g.gain.value = 0.05; o.connect(g).connect(maitre); o.start(); tension = { o } }

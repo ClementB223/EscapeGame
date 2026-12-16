@@ -5,7 +5,7 @@ import '@fontsource/atkinson-hyperlegible/latin-700.css'
 import '@fontsource/caveat-brush/latin-400.css'
 import './style.css'
 import { etat, sauver, partieEnCours, remettreAZero, partie } from './etat.js'
-import { allumer, musique, couper, etouffer, sons } from './son.js'
+import { allumer, musique, regler, etouffer, sons } from './son.js'
 import { suite, taire } from './parole.js'
 import { pause } from './temps.js'
 import { salle1 } from './salle1.js'
@@ -48,15 +48,29 @@ const r = etat.reglages
 function appliquer() {
   document.body.classList.toggle('calme', r.calme)
   document.body.classList.toggle('reperes', r.reperes)
-  const nom = r.son ? 'Couper le son' : 'Remettre le son'
-  for (const id of ['#b-son', '#a-son']) { $(id).setAttribute('aria-pressed', r.son); $(id).setAttribute('aria-label', nom); $(id).title = nom }
-  couper(!r.son); sauver()
+  const fort = r.son && r.volume > 0, nom = `Volume : ${fort ? Math.round(r.volume * 100) + ' %' : 'coupé'}`
+  for (const id of ['#b-son', '#a-son']) { $(id).setAttribute('aria-pressed', fort); $(id).setAttribute('aria-label', nom); $(id).title = nom; $(id).setAttribute('aria-expanded', String(!barre.hidden)) }
+  regler(); sauver()
 }
 for (const k of ['simple', 'calme', 'reperes']) {
   const c = $('#r-' + k)
   c.checked = r[k]; c.addEventListener('change', () => { r[k] = c.checked; appliquer() })
 }
-for (const id of ['#b-son', '#a-son']) $(id).addEventListener('click', () => { r.son = !r.son; appliquer() })
+// Le son : une barre de volume qui s'ouvre sous le bouton (accueil ou jeu).
+const barre = document.createElement('div'); barre.id = 'volume'; barre.hidden = true
+barre.innerHTML = '<label for="volume-curseur">Volume</label><input id="volume-curseur" type="range" min="0" max="100" step="5">'
+document.body.append(barre)
+const curseur = barre.querySelector('input'); let sous = null
+const fermerVolume = () => { barre.hidden = true; appliquer(); sous?.focus(); sous = null }
+for (const id of ['#b-son', '#a-son']) $(id).addEventListener('click', (e) => {
+  if (!barre.hidden && sous === e.currentTarget) return fermerVolume()
+  sous = e.currentTarget; const b = sous.getBoundingClientRect()
+  barre.style.left = b.left + 'px'; barre.style.top = b.bottom + 8 + 'px'
+  curseur.value = r.son ? Math.round(r.volume * 100) : 0; barre.hidden = false; appliquer(); curseur.focus()
+})
+curseur.addEventListener('input', () => { r.volume = curseur.value / 100; r.son = r.volume > 0; appliquer() })
+addEventListener('pointerdown', (e) => { if (!barre.hidden && !e.target.closest('#volume,#b-son,#a-son')) { barre.hidden = true; sous = null; appliquer() } }, true)
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !barre.hidden) fermerVolume() })
 for (const id of ['#b-reglages', '#a-reglages']) $(id).addEventListener('click', () => $('#reglages').showModal())
 $('#r-zero').addEventListener('click', () => { remettreAZero(); location.reload() })
 appliquer()
@@ -94,7 +108,7 @@ async function passer(n) {
   enRoute = true; suspendre(true)
   $('#scene').inert = true; document.body.classList.add('rideau'); sons.transition()
   etat.salle = n; if (n === FIN) arreter(); sauver()
-  musique(n >= FIN ? 'fin' : etat.temps <= 180 ? 'tension' : 'base') // le chef est loin : on souffle, sauf s'il reste peu de temps
+  musique(n >= FIN ? 'fin' : etat.temps <= 180 && n !== FIN - 1 ? 'tension' : 'base') // le chef est loin : on souffle, sauf s'il reste peu de temps
   try { await pause(0.9); await ouvrir(n) } catch (e) { return panne(e) }
   etouffer(SON[n])
   document.body.classList.remove('rideau'); $('#scene').inert = false
@@ -109,7 +123,7 @@ let lance = false // un double clic sur « S'échapper » ne lance pas deux part
 async function lancer() {
   if (lance) return
   lance = true; $('#jouer').disabled = $('#reprendre').disabled = true
-  allumer(etat.salle >= FIN ? 'fin' : etat.temps <= 180 || (etat.salle === 1 && etat.crans >= 1) ? 'tension' : 'base'); await pret
+  allumer(etat.salle >= FIN ? 'fin' : (etat.temps <= 180 && etat.salle !== FIN - 1) || (etat.salle === 1 && etat.crans >= 1) ? 'tension' : 'base'); await pret
   document.body.classList.remove('titre')
   $('#accueil').inert = true; $('#outils').hidden = false; $('#scene').inert = false
   await pause(0.7); $('#accueil').hidden = true
@@ -172,5 +186,4 @@ function servi() {
 $('#rejouer-perdu').addEventListener('click', () => { remettreAZero(); session.ecrire('go', 1); location.reload() })
 $('#b-memoire').addEventListener('click', seSouvenir)
 // Chaque bouton de l'interface (pas les zones de la salle, ni « Suite » des dialogues) fait son petit bruit.
-document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.classList.contains('zone') && b.id !== 'suite') sons.interface() })
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('dialog[open]')) suite() })

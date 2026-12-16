@@ -1,5 +1,5 @@
 const CLE = 'plat-du-jour'
-const neuf = () => ({ salle: 1, temps: 15 * 60, crans: 0, sel: 0, ticket: false, vus: [], indices: {}, demandes: 0, conduits: null, reglages: { simple: false, calme: matchMedia('(prefers-reduced-motion: reduce)').matches, reperes: false, son: true } })
+const neuf = () => ({ salle: 1, temps: 15 * 60, crans: 0, sel: 0, ticket: false, vus: [], indices: {}, demandes: 0, conduits: null, reglages: { simple: false, calme: matchMedia('(prefers-reduced-motion: reduce)').matches, reperes: false, son: true, volume: 1 } })
 let lu = null
 try { lu = JSON.parse(localStorage.getItem(CLE)) } catch { /* stockage bloqué : on joue sans sauvegarde */ }
 // Une sauvegarde abîmée (vieille version, champ vide, valeur absurde) ne doit jamais empêcher de jouer :
@@ -17,7 +17,8 @@ function valider(l) {
   if (l.indices && typeof l.indices === 'object') for (const [k, v] of Object.entries(l.indices)) if (entier(v, 0, 10)) ok.indices[k] = v
   if (entier(l.demandes, 0, 1000)) ok.demandes = l.demandes
   if (l.conduits && typeof l.conduits === 'object') ok.conduits = l.conduits // la salle des conduits le revérifie
-  if (l.reglages && typeof l.reglages === 'object') for (const k in n.reglages) if (typeof l.reglages[k] === 'boolean') ok.reglages[k] = l.reglages[k]
+  if (l.reglages && typeof l.reglages === 'object') for (const k in n.reglages) if (typeof l.reglages[k] === typeof n.reglages[k]) ok.reglages[k] = l.reglages[k]
+  ok.reglages.volume = Math.max(0, Math.min(1, Number(ok.reglages.volume) || 0)) // un nombre de 0 à 1
   return ok
 }
 export const etat = valider(lu)

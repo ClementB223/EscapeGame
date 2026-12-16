@@ -298,3 +298,7 @@ html:has(.cinema)::before,html:has(.cinema)::after { translate:0 0 }
 .anneau::after { display:none }
 #b-revenir { position:fixed; z-index:6; left:calc(var(--cote) + 2vw); bottom:calc(var(--bas) + 3vh); margin:0 }
 .servi #b-revenir { display:none }
+/* La barre de volume, sous le bouton son */
+#volume { position:fixed; z-index:30; display:flex; align-items:center; gap:.6em; padding:.45em .8em; background:var(--noir); color:var(--blanc); font:400 1.05em/1 var(--titre); clip-path:polygon(0 4%,98% 0,100% 96%,2% 100%) }
+#volume[hidden] { display:none }
+#volume input { width:9em; accent-color:var(--saumon); cursor:pointer }
