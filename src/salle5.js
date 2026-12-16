@@ -78,16 +78,31 @@ export async function salle5(finir) {
   const finDe = (c) => c.peint ? NATURES[c.nature].fin : c.nature === 'mer' ? 700 : 330 // px : où l'onde s'arrête
   const boutDe = (c) => c.peint ? [finDe(c), c.bouche[1]] : [c.bouche[0] + c.dir[0] * finDe(c), c.bouche[1] + c.dir[1] * finDe(c)]
 
+  // Une pastille ovale qui bouche le fond d'un tube : quelques briques, ou de la vase avec sa ligne de surface.
+  const pastille = (nature) => {
+    const cv = document.createElement('canvas'); cv.width = 130; cv.height = 228; const g = cv.getContext('2d')
+    g.beginPath(); g.ellipse(65, 114, 62, 111, 0, 0, Math.PI * 2); g.clip()
+    if (nature === 'mur') {
+      g.fillStyle = '#4A2620'; g.fillRect(0, 0, 130, 228); g.strokeStyle = '#2A1410'; g.lineWidth = 3
+      for (let y = 0, r = 0; y < 228; y += 26, r++) { g.beginPath(); g.moveTo(0, y); g.lineTo(130, y); g.stroke(); for (let x = r % 2 ? 22 : 0; x < 130; x += 44) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 26); g.stroke() } }
+    } else {
+      g.fillStyle = '#1E2A28'; g.fillRect(0, 0, 130, 228); g.fillStyle = '#4A3A22'; g.beginPath(); g.moveTo(0, 90)
+      for (let x = 0; x <= 130; x += 10) g.lineTo(x, 90 + Math.sin(x / 13) * 6)
+      g.lineTo(130, 228); g.lineTo(0, 228); g.fill(); g.strokeStyle = '#7A6240'; g.lineWidth = 3; g.beginPath()
+      for (let x = 0; x <= 130; x += 10) g[x ? 'lineTo' : 'moveTo'](x, 90 + Math.sin(x / 13) * 6)
+      g.stroke()
+    }
+    g.lineWidth = 8; g.strokeStyle = '#00000066'; g.beginPath(); g.ellipse(65, 114, 62, 111, 0, 0, Math.PI * 2); g.stroke() // l'ombre du bord
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace
+    return new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.28), new THREE.MeshStandardMaterial({ map: tx, transparent: true, alphaTest: 0.5, roughness: 1 }))
+  }
   // --- Ce qu'on découvre au fond des conduits peints : caché tant qu'aucune onde ne l'a touché ---
   for (const id of ids) {
     const c = CONDUITS[id]; if (!c.peint) continue
     const gr = new THREE.Group()
     if (c.nature === 'grille') { const r = relief(decoupe(orig, [1535, 118, 130, 228], ROND), 130, 228, { pas: 3, rayon: 6, haut: 6, epaisseur: 0.05, couches: 2, tranche: '#3E4C4A' }); r.position.x = X(1600); gr.add(r) }
-    if (c.nature === 'mur') { const r = relief(decoupe(orig, [1500, 432, 420, 220]), 420, 220, { pas: 6, rayon: 10, haut: 8, epaisseur: 0.12, couches: 2, tranche: '#5A2A20' }); r.position.x = X(1710); gr.add(r) }
-    if (c.nature === 'vase') {
-      const boue = new THREE.MeshStandardMaterial({ color: '#4E3E24', roughness: 1, emissive: '#2A1E0E', emissiveIntensity: 0.5 })
-      for (const [dx, dy, r] of [[0, 0.5, 0.75], [0.7, 0.6, 0.6], [1.5, 0.55, 0.7], [2.4, 0.6, 0.65], [0.4, -0.1, 0.5], [1.9, 0, 0.55]]) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), boue); b.scale.set(1.3, 0.75, 0.6); b.position.set(X(1580) + dx, -dy, 0); gr.add(b) }
-    }
+    // Le mur et la vase : une simple pastille au fond du tube, au gabarit de la grille (retour de test : plus sobre).
+    if (c.nature === 'mur' || c.nature === 'vase') { const p = pastille(c.nature); p.position.x = X(NATURES[c.nature].fin + 65); gr.add(p) }
     // Caché par une échelle minuscule, pas par visible = false : il est ainsi préparé (compilé, envoyé à la carte
     // graphique) dès le chargement, et l'afficher plus tard ne fige pas le jeu.
     gr.position.set(0, Y(c.bouche[1]), -1.2); gr.userData.ech = c.h / 230; gr.scale.setScalar(0.0001)
@@ -172,8 +187,7 @@ export async function salle5(finir) {
   const papier = (() => {
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 96; const g = cv.getContext('2d')
     g.fillStyle = '#D9CCA6'; g.beginPath(); g.moveTo(4, 10); g.lineTo(60, 2); g.lineTo(124, 12); g.lineTo(118, 50); g.lineTo(126, 90); g.lineTo(50, 94); g.lineTo(2, 86); g.lineTo(10, 46); g.closePath(); g.fill()
-    g.strokeStyle = '#3D5A78'; g.lineWidth = 3; for (const y of [26, 48, 70]) { g.beginPath(); g.moveTo(18, y); g.lineTo(108, y); g.stroke() }
-    g.strokeStyle = '#A8382A'; g.lineWidth = 5; g.beginPath(); g.moveTo(50, 36); g.lineTo(78, 60); g.moveTo(78, 36); g.lineTo(50, 60); g.stroke()
+    g.strokeStyle = '#B9A87E'; g.lineWidth = 2; g.beginPath(); g.moveTo(62, 6); g.lineTo(58, 92); g.stroke() // un pli, rien d'autre (retour de test : pas de dessin)
     const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; return tx
   })()
   const matPapier = new THREE.MeshStandardMaterial({ map: papier, transparent: true, alphaTest: 0.5, roughness: 1, emissive: '#6E644C', emissiveIntensity: 0.35, side: THREE.DoubleSide })
@@ -181,7 +195,6 @@ export async function salle5(finir) {
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 96; const g = cv.getContext('2d')
     g.fillStyle = '#EEF0EA'; g.beginPath(); g.moveTo(6, 6); g.lineTo(122, 4); g.lineTo(116, 46); g.lineTo(124, 92); g.lineTo(8, 90); g.lineTo(2, 50); g.closePath(); g.fill()
     g.strokeStyle = '#9DB4CC'; g.lineWidth = 1; for (let i = 12; i < 128; i += 12) { g.beginPath(); g.moveTo(i, 4); g.lineTo(i, 92); g.stroke() } for (let j = 12; j < 96; j += 12) { g.beginPath(); g.moveTo(2, j); g.lineTo(124, j); g.stroke() }
-    g.strokeStyle = '#2B4FA0'; g.lineWidth = 3; g.strokeRect(24, 28, 60, 34); g.lineWidth = 5; g.beginPath(); g.moveTo(88, 30); g.lineTo(112, 60); g.moveTo(112, 30); g.lineTo(88, 60); g.stroke()
     const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; return tx
   })()
   // Dans le noir, un bout de papier ne se voit pas : il faut que la lueur du poisson passe tout près.
