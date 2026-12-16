@@ -61,13 +61,13 @@ export function creerHeros(z, prof, bornes, [x, y], bulle, enDom = false) {
 
 export function creerHomard(z, prof, x, pied, echelle = 1) {
   const p = figure('homard', prof, z, 'homard', echelle)
-  Object.assign(p, { x, pied, rot: 0, libre: false })
-  ancres.set(HOMARD, () => p.x > 80 && p.x < 1840 ? { x: p.x - p.w * 0.15, y: p.pied - p.h - 10 } : null)
+  Object.assign(p, { x, pied, rot: 0, libre: false, sens: 1 }) // sens 1 : il regarde à gauche (le dessin) ; -1 : à droite
+  ancres.set(HOMARD, () => p.x > 80 && p.x < 1840 ? { x: p.x - p.w * 0.15 * p.sens, y: p.pied - p.h - 10 } : null)
   chaqueImage((t) => {
     const parle = parleEnCours(HOMARD)
     // Dès qu'il parle de ses pinces, il tire dessus. L'élastique tient bon.
     const force = parle && !p.libre && /pinces/i.test(document.querySelector('#dit').textContent) && t % 1.4 < 0.8
-    p.poser(p.x, p.pied - p.h / 2 + Math.sin(t * 1.1) * 3 * echelle, p.rot)
+    p.poser(p.x, p.pied - p.h / 2 + Math.sin(t * 1.1) * 3 * echelle, p.rot, p.sens)
     p.montrer('libre_pince', p.libre); p.montrer('pince_d', !p.libre)
     p.tourner('antenne_1', Math.sin(t * 0.9) * 4 + (parle ? Math.sin(t * 9) * 3 : 0))
     p.tourner('antenne_2', Math.sin(t * 0.8 + 1) * 5)

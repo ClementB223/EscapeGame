@@ -62,7 +62,10 @@ export async function mer() {
       // Un homard nage à reculons : il sort du tuyau par la queue.
       homard.libre = true; homard.x = 150; homard.pied = 850; homard.voir?.(true)
       sons.plouf(); bruitage('[PLOUF]'); b.eclater(420, 700, 30)
-      await anime(1.5, (k) => { homard.x = 150 + 560 * k; homard.pied = 850 + 90 * k; homard.rot = -14 * (1 - k) }, sortie)
+      await anime(1.5, (k) => { homard.x = 150 + 470 * k; homard.pied = 850 + 90 * k; homard.rot = -14 * (1 - k) }, sortie)
+      // Sorti à reculons, il se retourne vers le poisson (et vers le large).
+      await anime(0.35, (k) => { homard.sens = Math.cos(k * Math.PI) })
+      homard.sens = -1
       await parler([H, 'Pas mal. Un peu humide.'], [P, 'Vous ! Mais vos pinces ?'], [H, "J'ai scié l'élastique sur la grille que tu as si gentiment choisie."], [P, 'Vous auriez pu me dire que vous veniez.'], [H, "Tu n'as jamais lu la dernière ligne de l'ardoise, hein ?"])
       // L'ardoise couvre la scène : pendant qu'elle est affichée, on parle dans la boîte du bas,
       // pour qu'aucune bulle ne cache « Poisson et homard grillés ».
