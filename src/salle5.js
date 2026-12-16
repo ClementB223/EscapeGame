@@ -341,7 +341,7 @@ export async function salle5(finir) {
     await souffler()
     bruitage(bulles ? `[onde — encore ${bulles} bulle${bulles > 1 ? 's' : ''} d'air]` : "[onde — c'était la dernière bulle d'air]")
     const pts = chemin(c)
-    await lancer(pts, 'onde'); await repondre(id, pts, false)
+    sons.goutte(); await lancer(pts, 'onde'); await repondre(id, pts, false) // le son de l'onde : seulement ici, dans les conduits
     heros.vigueur = 0; occupe = false
     if (CONDUITS[idMer].connu) return parler([P, `La houle ! Elle vient de ${CONDUITS[idMer].nom.toLowerCase()}.`])
     if (!bulles && !plusDAir) { plusDAir = true; await parler([P, "Plus d'air pour sonder. Maintenant, il faut réfléchir."], [H, "Et si tu te trompes de trou, c'est une minute de perdue. Le chef, lui, ne se trompe jamais de casserole."]) }

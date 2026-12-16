@@ -19,13 +19,15 @@ function preparer() {
   }
 }
 const ECHANTILLONS = { bulle: 'bulle.mp3', grosseBulle: 'grosse_bulle.wav', cran: 'cran.wav', goutte: 'goutte.wav', interface: 'interface.mp3', vanne: 'vanne.mp3', transition: 'transition.wav', vapeur: 'vapeur.mp3' }
+// Les bruitages enregistrés sont mixés bien plus fort que la musique : on les ramène à moitié (retour de test).
+const SFX = 0.5
 const tampons = {}
 // Joue un bruitage enregistré ; faux s'il n'est pas (encore) là. duree : on le coupe en fondu au bout de ce temps.
 function jouer(nom, { vol = 1, vitesse = 1, duree } = {}) {
   const b = tampons[nom]
   if (!ctx || !b || (!lance && ctx.state !== 'running')) return false // pas de son en attente avant le début du jeu
   const t = ctx.currentTime, s = ctx.createBufferSource(), g = ctx.createGain()
-  s.buffer = b; s.playbackRate.value = vitesse; g.gain.setValueAtTime(vol, t)
+  vol *= SFX; s.buffer = b; s.playbackRate.value = vitesse; g.gain.setValueAtTime(vol, t)
   if (duree) { g.gain.setValueAtTime(vol, t + duree * 0.6); g.gain.linearRampToValueAtTime(0.0001, t + duree) }
   s.connect(g).connect(maitre); s.start(t); if (duree) s.stop(t + duree + 0.05)
   return true
@@ -96,8 +98,8 @@ export const sons = {
   vanne: () => jouer('vanne', { vol: 0.8 }) || note('triangle', 1900, 1700, 0.25, 0.07),
   // Le rideau entre deux salles.
   transition: () => jouer('transition', { vol: 0.7 }) || bruit(0.14, 1.6, 2600),
-  // On touche quelque chose dans la salle (une goutte) ; on appuie sur un bouton de l'interface.
-  goutte: () => jouer('goutte', { vol: 0.3, duree: 0.9 }),
+  // L'onde envoyée dans un conduit (salle des conduits seulement) ; on appuie sur un bouton de l'interface.
+  goutte: () => jouer('goutte', { vol: 0.7, duree: 0.9 }),
   interface: () => jouer('interface', { vol: 0.45, duree: 1 }),
   papier: () => bruit(0.14, 1.6, 2600),
   // Un pas sourd, étouffé par la vitre : un bruit grave et court, sans glissando (sinon on croit entendre une bulle).
