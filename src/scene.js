@@ -1,6 +1,7 @@
 // La scène fait toujours 1920 x 1080 ; on la met à l'échelle de la fenêtre.
 import { toujours, oublier } from './temps.js'
 import { etat } from './etat.js'
+import { sons } from './son.js'
 export const L = 1920, H = 1080
 export const scene = document.querySelector('#scene')
 export const souris = { x: 960, y: 480, active: false }
@@ -55,6 +56,7 @@ export function zone(parent, id, nom, [x, y, w, h], action) {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'zone'; b.id = 'z-' + id; b.setAttribute('aria-label', nom); b.dataset.nom = nom
   Object.assign(b.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' })
   b.addEventListener('focus', () => { if (b.matches(':focus-visible')) { souris.x = x + w / 2; souris.y = y + h / 2 } })
+  b.addEventListener('click', () => sons.goutte()) // on touche quelque chose
   if (action) b.addEventListener('click', action)
   parent.append(b); return b
 }

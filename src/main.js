@@ -5,7 +5,7 @@ import '@fontsource/atkinson-hyperlegible/latin-700.css'
 import '@fontsource/caveat-brush/latin-400.css'
 import './style.css'
 import { etat, sauver, partieEnCours, remettreAZero, partie } from './etat.js'
-import { allumer, couper, etouffer, sons } from './son.js'
+import { allumer, musique, couper, etouffer, sons } from './son.js'
 import { suite, taire } from './parole.js'
 import { pause } from './temps.js'
 import { salle1 } from './salle1.js'
@@ -91,8 +91,8 @@ async function passer(n) {
   // Temps écoulé : c'est perdu, même si l'animation de sortie était déjà lancée.
   if (partie.finie || enRoute) return
   enRoute = true; suspendre(true)
-  $('#scene').inert = true; document.body.classList.add('rideau'); sons.papier()
-  etat.salle = n; if (n === FIN) arreter(); sauver()
+  $('#scene').inert = true; document.body.classList.add('rideau'); sons.transition()
+  etat.salle = n; if (n === FIN) { arreter(); musique('fin') } sauver()
   try { await pause(0.9); await ouvrir(n) } catch (e) { return panne(e) }
   etouffer(SON[n])
   document.body.classList.remove('rideau'); $('#scene').inert = false
@@ -107,7 +107,7 @@ let lance = false // un double clic sur « S'échapper » ne lance pas deux part
 async function lancer() {
   if (lance) return
   lance = true; $('#jouer').disabled = $('#reprendre').disabled = true
-  allumer(); sons.papier(); await pret
+  allumer(etat.salle >= FIN ? 'fin' : etat.temps <= 180 ? 'tension' : 'base'); await pret
   document.body.classList.remove('titre')
   $('#accueil').inert = true; $('#outils').hidden = false; $('#scene').inert = false
   await pause(0.7); $('#accueil').hidden = true
@@ -129,8 +129,10 @@ function servi() {
   taire() // le dialogue en cours s'arrête, et ce qui devait suivre n'arrivera pas
   $('#scene').inert = true; $('#outils').hidden = true; $('#parole').hidden = true
   for (const d of document.querySelectorAll('dialog[open]')) d.close()
-  document.body.classList.add('servi'); sons.cran(); $('#perdu').hidden = false; $('#rejouer-perdu').focus()
+  document.body.classList.add('servi'); sons.cran(); musique(null); $('#perdu').hidden = false; $('#rejouer-perdu').focus()
 }
 $('#rejouer-perdu').addEventListener('click', () => { remettreAZero(); session.ecrire('go', 1); location.reload() })
 $('#b-memoire').addEventListener('click', seSouvenir)
+// Chaque bouton de l'interface (pas les zones de la salle, ni « Suite » des dialogues) fait son petit bruit.
+document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.classList.contains('zone') && b.id !== 'suite') sons.interface() })
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('dialog[open]')) suite() })

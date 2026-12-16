@@ -170,7 +170,7 @@ export async function salle4(finir) {
   for (const [id, z] of [['eponge', -0.6], ['homard', -0.84], ['tropplein', -1.25], ['bidon', 'fond'], ['seau', 'fond'], ['robinet', -0.6]]) document.querySelector('#z-' + id).dataset.z = z
   const couler = (oui) => {
     if (jeu.parti || jeu.ouvert === oui) return
-    jeu.ouvert = oui; sons.tinte()
+    jeu.ouvert = oui; sons.vanne()
     if (oui) { sons.clapot(); bruitage("[l'eau coule]") } else if (niveau[1] <= COUDE - 15 && !jeu.dit) { jeu.dit = 1; parler([P, "L'eau est plus haute que la bosse, maintenant."]) }
   }
   const simple = () => etat.reglages.simple

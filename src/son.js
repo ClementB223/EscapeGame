@@ -1,5 +1,6 @@
-// Bruitages fabriqués en direct (Web Audio) ; l'ambiance de fond est un fichier (public/son/ambiance.mp3),
-// déjà sous-marine, elle ne passe pas par le filtre d'etouffer (les bruitages, si).
+// Le son du jeu. Trois musiques (public/son) : l'ambiance, la tension (les trois dernières minutes) et la fin (la mer),
+// qui passent de l'une à l'autre en fondu. Les bruitages enregistrés (public/son/sfx) sont chargés pendant le
+// chargement ; tant qu'un fichier manque, on le remplace par un bruitage fabriqué en direct (Web Audio).
 import { etat } from './etat.js'
 let ctx, maitre, filtre, souffle, lance = false
 // Ouvrir la carte son et fabriquer le bruit de fond prend un instant : on le fait pendant le chargement (contexte en
@@ -13,15 +14,51 @@ function preparer() {
   let v = 0
   for (let i = 0; i < d.length; i++) { v = v * 0.985 + (Math.random() * 2 - 1) * 0.015; d[i] = v * 5 }
   souffle = b
+  for (const [nom, f] of Object.entries(ECHANTILLONS)) {
+    fetch('/son/sfx/' + f).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a)).then((t) => { tampons[nom] = t }).catch(() => {})
+  }
+}
+const ECHANTILLONS = { bulle: 'bulle.mp3', grosseBulle: 'grosse_bulle.wav', cran: 'cran.wav', goutte: 'goutte.wav', interface: 'interface.mp3', vanne: 'vanne.mp3', transition: 'transition.wav', vapeur: 'vapeur.mp3' }
+const tampons = {}
+// Joue un bruitage enregistré ; faux s'il n'est pas (encore) là. duree : on le coupe en fondu au bout de ce temps.
+function jouer(nom, { vol = 1, vitesse = 1, duree } = {}) {
+  const b = tampons[nom]
+  if (!ctx || !b || (!lance && ctx.state !== 'running')) return false // pas de son en attente avant le début du jeu
+  const t = ctx.currentTime, s = ctx.createBufferSource(), g = ctx.createGain()
+  s.buffer = b; s.playbackRate.value = vitesse; g.gain.setValueAtTime(vol, t)
+  if (duree) { g.gain.setValueAtTime(vol, t + duree * 0.6); g.gain.linearRampToValueAtTime(0.0001, t + duree) }
+  s.connect(g).connect(maitre); s.start(t); if (duree) s.stop(t + duree + 0.05)
+  return true
 }
 ;(window.requestIdleCallback || setTimeout)(() => { try { preparer() } catch { /* sans son */ } })
-export function allumer() {
+// nom : la musique du moment où l'on reprend (l'ambiance, la tension, ou la fin).
+export function allumer(nom = 'base') {
   preparer(); ctx.resume()
   if (lance) return
   lance = true
-  const piste = new Audio('/son/ambiance.mp3'); piste.loop = true
-  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.9, ctx.currentTime + 3) // entrée en fondu
-  ctx.createMediaElementSource(piste).connect(g).connect(maitre); piste.play().catch(() => {}) // déjà sous-marine : pas de filtre en plus
+  musique(nom)
+}
+// --- Les musiques : une seule à la fois ; on passe de l'une à l'autre en fondu (2,5 s) ---
+const PISTES = { base: ['/son/ambiance.mp3', 0.9], tension: ['/son/tension.mp3', 0.75], fin: ['/son/fin.mp3', 0.9] }
+const pistes = {}
+let enCours = null
+export function musique(nom) {
+  if (!ctx || !lance || nom === enCours) return
+  const t = ctx.currentTime, ancien = enCours && pistes[enCours]
+  if (ancien) {
+    ancien.g.gain.cancelScheduledValues(t); ancien.g.gain.setValueAtTime(Math.max(0.0001, ancien.g.gain.value), t); ancien.g.gain.exponentialRampToValueAtTime(0.0001, t + 2.5)
+    setTimeout(() => { if (pistes[enCours] !== ancien) ancien.el.pause() }, 2700)
+  }
+  enCours = nom
+  if (!nom) return
+  let p = pistes[nom]
+  if (!p) {
+    const el = new Audio(PISTES[nom][0]), g = ctx.createGain(); el.loop = true; g.gain.value = 0.0001
+    ctx.createMediaElementSource(el).connect(g).connect(maitre) // déjà sous-marines : pas de filtre en plus
+    p = pistes[nom] = { el, g }
+  }
+  p.el.play().catch(() => {})
+  p.g.gain.cancelScheduledValues(t); p.g.gain.setValueAtTime(Math.max(0.0001, p.g.gain.value), t); p.g.gain.exponentialRampToValueAtTime(PISTES[nom][1], t + 3)
 }
 export function couper(oui) { if (maitre) maitre.gain.setTargetAtTime(oui ? 0 : 0.8, ctx.currentTime, 0.05) }
 // Hors de l'eau, on entend de nouveau les aigus.
@@ -41,17 +78,24 @@ function bruit(duree, vol, freq, retard = 0) {
   s.connect(f).connect(g).connect(maitre); s.start(t, Math.random() * 2, duree)
 }
 export const sons = {
-  bulle: (k = 1) => note('sine', 260 / k, 900 / k, 0.13, 0.2),
-  grosseBulle: () => { note('sine', 70, 240, 0.5, 0.5); bruit(0.5, 0.8, 300) },
+  bulle: (k = 1) => jouer('bulle', { vol: 0.55, vitesse: (0.9 + Math.random() * 0.2) / k }) || note('sine', 260 / k, 900 / k, 0.13, 0.2),
+  grosseBulle: () => jouer('grosseBulle', { vol: 0.8 }) || (note('sine', 70, 240, 0.5, 0.5), bruit(0.5, 0.8, 300)),
   tinte: () => note('triangle', 1900, 1700, 0.25, 0.07),
-  cran: () => { note('square', 180, 70, 0.09, 0.22); note('triangle', 900, 500, 0.3, 0.16, 0.02); bruit(0.12, 2, 1400) },
+  cran: () => jouer('cran', { vol: 0.75, duree: 1.3 }) || (note('square', 180, 70, 0.09, 0.22), note('triangle', 900, 500, 0.3, 0.16, 0.02), bruit(0.12, 2, 1400)),
+  // Un volant, une vanne, un robinet qu'on tourne.
+  vanne: () => jouer('vanne', { vol: 0.8 }) || note('triangle', 1900, 1700, 0.25, 0.07),
+  // Le rideau entre deux salles.
+  transition: () => jouer('transition', { vol: 0.7 }) || bruit(0.14, 1.6, 2600),
+  // On touche quelque chose dans la salle (une goutte) ; on appuie sur un bouton de l'interface.
+  goutte: () => jouer('goutte', { vol: 0.3, duree: 0.9 }),
+  interface: () => jouer('interface', { vol: 0.45, duree: 1 }),
   papier: () => bruit(0.14, 1.6, 2600),
   pas: () => { note('sine', 85, 45, 0.18, 0.5); note('sine', 80, 42, 0.18, 0.4, 0.55) },
   plouf: () => { bruit(0.9, 3, 800); note('sine', 400, 60, 0.4, 0.4) },
   sel: () => { for (let i = 0; i < 12; i++) bruit(0.08, 1.5, 4000 + Math.random() * 2500, i * 0.07) },
   clapot: () => bruit(0.25, 2.2, 700),
   bouchon: () => { note('sine', 120, 520, 0.16, 0.5, 0); bruit(0.7, 2, 500, 0.1) },
-  vapeur: () => { bruit(1.3, 4, 5200); bruit(0.8, 2, 2500) },
+  vapeur: () => jouer('vapeur', { vol: 0.75, duree: 3 }) || (bruit(1.3, 4, 5200), bruit(0.8, 2, 2500)),
   // Chacun sa voix : le poisson couine, le homard bougonne, le chef gronde.
   parle: (nom) => { const f = { Vous: 430, 'Le homard': 170, 'Le chef': 85, 'La crevette': 640 }[nom] ?? 200; note('square', f * (0.95 + Math.random() * 0.1), f * 0.9, 0.05, 0.035) }
 }

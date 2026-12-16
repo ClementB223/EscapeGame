@@ -144,7 +144,7 @@ export async function graisse(finir) {
     if (jeu.parti || jeu.ouvert) return
     const avant = jeu.robinet
     jeu.robinet = avant === nom ? null : nom
-    sons.tinte(); sons.clapot()
+    sons.vanne(); sons.clapot()
     if (!jeu.robinet) return bruitage('[le robinet se ferme]')
     bruitage(nom === 'chaud' ? "[l'eau chaude arrive]" : "[l'eau froide arrive]")
     if (nom === 'froid' && !jeu.dit.froid) { jeu.dit.froid = 1; plusTard(() => parler([P, 'Brr. La graisse blanchit. Elle durcit, même.'], [H, "Bravo. Tu fais de la pâte à tarte."]), 1800) }

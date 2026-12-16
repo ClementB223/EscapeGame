@@ -69,7 +69,7 @@ export async function salle6(finir, perdre) {
   for (const id in ROUES) {
     zone(touches, id, '', [ROUES[id].x - 175, 295, 350, 350], () => {
       if (baisse) return
-      pos[id] = (pos[id] + 1) % ROUES[id].choix.length; saut[id] = 38; sons.cran(); montrer(id)
+      pos[id] = (pos[id] + 1) % ROUES[id].choix.length; saut[id] = 38; sons.vanne(); montrer(id)
     })
     montrer(id)
   }
@@ -115,7 +115,7 @@ export async function salle6(finir, perdre) {
       if (parleEnCours(K)) return // elle parle encore : on ne lui coupe pas la parole
       return parler(k.libre ? [K, "Attends-moi ! À deux, ça ira."] : [P, "Trop dur. Il me faudrait une pince de plus."])
     }
-    baisse = true; tire = 0; sons.cran(); sons.grosseBulle(); bruitage('[la vanne tourne]'); b.eclater(960, 700, 26)
+    baisse = true; tire = 0; sons.cran(); sons.vanne(); sons.grosseBulle(); bruitage('[la vanne tourne]'); b.eclater(960, 700, 26)
     await pause(1.2)
     if (Object.keys(ROUES).every((id) => pos[id] === ROUES[id].bon)) return finir()
     // Un mauvais réglage coûte trente secondes : on réfléchit avant d'essayer toutes les combinaisons.

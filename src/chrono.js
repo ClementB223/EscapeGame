@@ -1,6 +1,6 @@
 // Le chrono : 15 minutes avant que la table 7 soit servie. Il est sauvegardé avec la partie.
 import { etat, sauver, partie } from './etat.js'
-import { sons } from './son.js'
+import { sons, musique } from './son.js'
 import { cinema } from './scene.js'
 export const DUREE = 15 * 60
 const el = document.querySelector('#chrono'), chiffres = el.querySelector('b')
@@ -16,6 +16,7 @@ function afficher() {
   el.classList.toggle('presse', s <= 180); el.classList.toggle('urgent', s <= 60)
   el.classList.remove('tic'); void el.offsetWidth; if (s <= 60) el.classList.add('tic')
   if (s <= 10 && s > 0) sons.tinte()
+  if (s <= 180 && s > 0) musique('tension') // les trois dernières minutes
   if (s % 5 === 0) sauver()
 }
 setInterval(() => {
