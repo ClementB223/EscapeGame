@@ -4,7 +4,7 @@ import { diorama } from './trois.js'
 import { decor6, REGLAGES } from './decor6.js'
 import { charger, creerHeros, indices, tirer, piste, HOMARD as H, VOUS as P, CREVETTE as K } from './monde.js'
 import { bulles } from './eau.js'
-import { chaqueImage, pause, anime, rebond } from './temps.js'
+import { chaqueImage, pause, anime, rebond, entree } from './temps.js'
 import { sons } from './son.js'
 import { parler, bruitage, parleEnCours } from './parole.js'
 import { penalite } from './chrono.js'
@@ -50,7 +50,7 @@ export async function salle6(finir, perdre) {
   const k = { x: FILTRE.x, y: FILTRE.y, rot: 0, libre: false, mailles: 0, aide: false, tremble: 0 }
   ancres.set(K, () => ({ x: k.x, y: k.y - (k.libre ? 90 : FILTRE.r + 20) }))
   const touches = plan('touches', 0, 20)
-  let baisse = false, tire = 0
+  let baisse = false, tire = 0, ronge = false
   chaqueImage(() => {
     for (const id in ROUES) {
       saut[id] = (saut[id] || 0) * 0.6
@@ -76,10 +76,26 @@ export async function salle6(finir, perdre) {
   const zF = zone(touches, 'filtre', 'Le filtre. Cliquer plusieurs fois pour ronger les mailles', [FILTRE.x - FILTRE.r, FILTRE.y - FILTRE.r, FILTRE.r * 2, FILTRE.r * 2], async () => {
     if (k.libre) return
     if (!k.parle) { k.parle = true; return parler([K, 'Psst ! Toi ! Oui, le poisson.'], [K, "Je suis coincée dans ce filtre depuis mardi. Ronge les mailles, et je te donne un coup de pince."], [P, "Une crevette qui parle. J'aurai tout vu, ce soir."]) }
-    k.mailles++; k.tremble = 1; sons.papier(); bruitage('[crac]'); b.eclater(FILTRE.x - 60, FILTRE.y, 5)
-    heros.vx += 300
-    for (let i = 0; i < traits.length; i++) if (i % MAILLES < k.mailles) traits[i].visible = false
-    if (k.mailles < MAILLES) return
+    if (ronge) return
+    ronge = true; k.mailles++
+    // Le poisson prend de l'élan, fonce sur le filtre, mord une maille et tire en secouant la tête. Elle casse.
+    const m = k.mailles, hy = FILTRE.y + [-45, 35, -10, 55][m - 1], bord = FILTRE.x - FILTRE.r + 25, x0 = heros.x, y0 = heros.y
+    Object.assign(heros, { fixe: true, sens: 1, vigueur: 1 })
+    await anime(0.35, (q) => { heros.x = x0 + (bord - 190 - x0) * q; heros.y = y0 + (hy - y0) * q; heros.rot = 14 * Math.sin(q * Math.PI) }, undefined, true)
+    await anime(0.16, (q) => { heros.x = bord - 190 + 190 * q; heros.taille = 1 + 0.08 * q; heros.rot = -6 * q }, entree, true)
+    sons.cran(); k.tremble = 1; b.eclater(bord + 10, hy, 4); heros.tremble = 0.5
+    await anime(0.5, (q) => { heros.rot = 16 * Math.sin(q * Math.PI * 5) * (1 - q * 0.4); heros.x = bord - 18 * Math.abs(Math.sin(q * Math.PI * 5)); heros.taille = 1.08 - 0.08 * q }, (q) => q, true)
+    heros.tremble = 0; k.tremble = 1.4; sons.papier(); bruitage(m < MAILLES ? '[CRAC]' : '[CRAAAC]'); b.eclater(bord + 30, hy, 8)
+    // Les fils de cette rangée sautent et tombent au fond en tournoyant.
+    traits.forEach((f, i) => {
+      if (i % MAILLES !== m - 1) return
+      const p0 = f.position.clone(), r0 = f.rotation.z, vx = (Math.random() - 0.3) * 1.2, s = Math.random() < 0.5 ? -1 : 1
+      anime(0.9, (q) => { f.position.set(p0.x + vx * q, p0.y + 0.9 * q - 4.2 * q * q, p0.z + 0.3 * q); f.rotation.z = r0 + s * 7 * q; f.scale.setScalar(1 - 0.5 * q) }, (q) => q, true).then(() => { f.visible = false })
+    })
+    // Il recule, la maille entre les dents, et la recrache.
+    await anime(0.45, (q) => { heros.x = bord - 150 * q; heros.rot = -10 * (1 - q) }, undefined, true)
+    Object.assign(heros, { fixe: false, vx: 0, vy: 0, rot: 0, taille: 1, vigueur: 0 }); ronge = false
+    if (m < MAILLES) { if (m === 3) parler([K, 'Encore une ! Tu y es presque !']); return }
     k.libre = true; zF.hidden = true
     sons.bouchon(); bruitage('[POP]'); b.eclater(FILTRE.x, FILTRE.y, 18)
     await anime(0.8, (q) => { k.x = FILTRE.x - 260 * q; k.y = FILTRE.y - 140 * Math.sin(q * 3.1) - 40 * q; k.rot = -360 * q }, rebond)
