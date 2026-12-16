@@ -625,6 +625,7 @@ function pantin3d(monde, donnees, nom, z, echelle = 1) {
     montrer(nom, oui) { if (pieces[nom]) pieces[nom].visible = oui },
     voir(oui) { racine.visible = oui },
     // Change la profondeur (en mètres) : passer derrière une cachette, en ressortir.
-    prof(p) { z = p; if (ANCRES[nom]) profAncre[ANCRES[nom]] = p }
+    prof(p) { z = p; if (ANCRES[nom]) profAncre[ANCRES[nom]] = p },
+    profondeur: () => z
   }
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { plan, zone } from './scene.js'
+import { plan, zone, souris } from './scene.js'
 import { diorama } from './trois.js'
 import { decor4, REGLAGES } from './decor4.js'
 import { charger, creerHeros, creerHomard, indices, tirer, touche, piste, HOMARD as H, VOUS as P } from './monde.js'
@@ -18,7 +18,7 @@ const COUDE = 430, TROP_PLEIN = 312
 // les glaçons (l'eau monte d'un poil), le gant de vaisselle (trop grand pour une nageoire), la chaînette de la lampe.
 const EPONGE_NIV = 482, EP_HAUT = [195, 145, 160, 85], EP_BAS = [712, 560, 160, 80]
 const FLACON = [1295, 238], LAMPE = [205, 294] // le vinaigre debout sur le plan de travail ; la lampe vissée dessous
-const GANT = [1765, 318], GLACE = [1440, 236], PIVOT = [412, 171], ECONOME = [560, 634], PINCE = 955 // l'économe au fond de l'évier ; le homard s'avance jusque-là // le gant pendu à un clou ; le bac à glaçons ; le levier
+const GANT = [1765, 318], GLACE = [1440, 236], PIVOT = [412, 171], ECONOME = [540, 612], PINCE = 955 // l'économe au fond de l'évier ; le homard s'avance jusque-là // le gant pendu à un clou ; le bac à glaçons ; le levier
 const INDICES = [
   [[H, "Ton robinet est tout blanc autour du levier. Du calcaire, gamin. Sur le plan de travail, il y a de quoi décaper."]],
   [[H, "Sous l'évier, le tuyau fait une bosse. L'eau se met au même niveau des deux côtés : remplis l'évier plus haut que la bosse."]],
@@ -67,7 +67,7 @@ export async function salle4(finir) {
   const touches = plan('touches', 0, 20)
 
   // L'évier est plein de mousse dès l'arrivée : le plongeur a eu la main lourde.
-  const jeu = { ouvert: false, occupe: false, parti: false, file: 0, tire: 0, plein: false, eponge: false, ep: 'haut', gonfle: 0, mousse: 1, verse: false, noir: false, libre: false, pince: false, glisse: 0, bloque: 0, secoue: 0 }
+  const jeu = { ouvert: false, occupe: false, parti: false, file: 0, tire: 0, plein: false, eponge: false, ep: 'haut', gonfle: 0, mousse: 1, verse: false, noir: false, libre: false, pince: false, glisse: 0, bloque: 0, secoue: 0, ditFlacon: 0, ditPrendre: 0, ditEl: 0 }
 
   // --- Le flacon de vinaigre blanc, au bord de l'évier : il décape le calcaire du robinet ---
   const verre = new THREE.MeshStandardMaterial({ color: '#E4E0C6', roughness: 0.15, emissive: '#4A4630', emissiveIntensity: 0.3, transparent: true, opacity: 0.88 })
@@ -98,14 +98,22 @@ export async function salle4(finir) {
   gantForme.rotation.z = Math.PI / 2; gantForme.position.y = -0.5; gant.add(gantForme) // doigts vers le bas, le poignet au clou
   const gantPos = d.versMonde(GANT[0], GANT[1], -1.05); gant.position.copy(gantPos); d.ajouter(gant)
   const clou = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.25, 8), fer0()); clou.rotation.x = Math.PI / 2; clou.position.copy(d.versMonde(GANT[0], GANT[1] - 4, -1.0)); d.ajouter(clou)
-  // --- L'épluche-légumes, au fond de l'évier : un manche, une lame fendue ---
+  // --- L'épluche-légumes, au fond de l'évier : un manche percé, une virole, une lame fendue ---
+  const arrondi = (f, x, y, w, h, r) => { f.moveTo(x + r, y); f.lineTo(x + w - r, y); f.quadraticCurveTo(x + w, y, x + w, y + r); f.lineTo(x + w, y + h - r); f.quadraticCurveTo(x + w, y + h, x + w - r, y + h); f.lineTo(x + r, y + h); f.quadraticCurveTo(x, y + h, x, y + h - r); f.lineTo(x, y + r); f.quadraticCurveTo(x, y, x + r, y) }
+  const inox = new THREE.MeshStandardMaterial({ color: '#DDE3E1', metalness: 0.75, roughness: 0.22, emissive: '#2A3436', emissiveIntensity: 0.3 })
   const econome = new THREE.Group()
-  const manche = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.6, 12), new THREE.MeshStandardMaterial({ color: '#E9705C', roughness: 0.5 })); manche.rotation.z = Math.PI / 2; manche.position.x = -0.3
-  const lame = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.1, 0.03), new THREE.MeshStandardMaterial({ color: '#D8DEDC', metalness: 0.7, roughness: 0.25 })); lame.position.x = 0.27
-  const fente = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.025, 0.04), new THREE.MeshStandardMaterial({ color: '#30383A' })); fente.position.x = 0.29
-  econome.add(manche, lame, fente); econome.rotation.set(0.9, 0.3, -0.12); econome.scale.setScalar(1.5)
+  const manche = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.42, 6, 16), new THREE.MeshStandardMaterial({ color: '#E9705C', roughness: 0.45 }))
+  manche.rotation.z = Math.PI / 2; manche.scale.set(1, 1, 0.75); manche.position.x = -0.34
+  const trou = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.012, 8, 16), new THREE.MeshStandardMaterial({ color: '#7A2E22', roughness: 0.6 })); trou.position.set(-0.56, 0, 0.055)
+  const virole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.09, 16), inox); virole.rotation.z = Math.PI / 2; virole.position.x = -0.07
+  const forme = new THREE.Shape(); arrondi(forme, 0, -0.08, 0.5, 0.16, 0.06)
+  const fente = new THREE.Path(); arrondi(fente, 0.09, -0.017, 0.33, 0.034, 0.014); forme.holes.push(fente)
+  const lame = new THREE.Mesh(new THREE.ExtrudeGeometry(forme, { depth: 0.018, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2, curveSegments: 8 }), inox)
+  lame.position.set(-0.03, 0, -0.009)
+  econome.add(manche, trou, virole, lame); econome.rotation.set(0.3, 0.15, -0.1); econome.scale.setScalar(1.4)
   const economePos = d.versMonde(ECONOME[0], ECONOME[1], 0.55); econome.position.copy(economePos)
   econome.traverse((m) => { if (m.isMesh) m.castShadow = true }); d.ajouter(econome)
+  const eco = { ou: 'fond', coups: 0 } // fond, bouche (le poisson le tient), fini
   function fer0() { return new THREE.MeshStandardMaterial({ color: '#8E9896', metalness: 0.6, roughness: 0.4 }) }
   // --- Le bac à glaçons, sur le plan de travail ---
   const glace = new THREE.MeshStandardMaterial({ color: '#DDF2F8', roughness: 0.08, emissive: '#6FA3B2', emissiveIntensity: 0.35, transparent: true, opacity: 0.85 })
@@ -166,6 +174,12 @@ export async function salle4(finir) {
       const k = jeu.mousse * (1 - Math.abs(b.x - 860) / 700)
       if (k < 0.02) { b.m.scale.setScalar(0.0001); continue }
       b.m.position.copy(d.versMonde(b.x + Math.sin(t * 0.6 + b.ph) * 10, niveau[1] - 6, b.z)); b.m.scale.set(b.r * k * 1.3, b.r * k, b.r * k * (1 + 0.08 * Math.sin(t * 2 + b.ph)))
+    }
+    if (eco.ou === 'bouche') { // le manche dans la bouche, la lame devant
+      const a = heros.rot * Math.PI / 180, sn = heros.sens, bx = 104 * sn, by = 18
+      econome.position.copy(d.versMonde(heros.x + bx * Math.cos(a) - by * Math.sin(a), heros.y + bx * Math.sin(a) + by * Math.cos(a), (heros.pantin.profondeur?.() ?? 0.3) + 0.05))
+      econome.position.x += sn * 0.6 * Math.cos(a); econome.position.y -= sn * 0.6 * Math.sin(a)
+      econome.rotation.set(0, sn > 0 ? 0 : Math.PI, -a * sn); econome.scale.setScalar(1.1)
     }
     maillons.position.y = maillons.userData.y - (jeu.tireLampe || 0) / 100
     niveau[3] = 619 - niveau[1]; source.plafond = niveau[1] + 15; bornes[1] = Math.min(575, niveau[1] + 70)
@@ -231,14 +245,16 @@ export async function salle4(finir) {
     if (jeu.ep === 'bonde' && !jeu.vuEp) { jeu.vuEp = 1; await parler([P, "L'éponge sur la bonde, comme un bouchon : l'eau va monter deux fois plus vite !"]) }
     if (jeu.ep === 'haut' && !jeu.vuHaut) { jeu.vuHaut = 1; await parler([P, "Dehors, l'éponge ! Elle laissait tout filer."]) }
   }
-  // --- Le vinaigre : on le verse sur le levier, le calcaire grésille et fond. ---
-  const zFlacon = zone(touches, 'flacon', 'Un flacon de vinaigre blanc', [FLACON[0] - 50, FLACON[1] - 135, 110, 140], async () => {
-    if (jeu.parti || jeu.occupe) return
-    if (jeu.verse) return parler([P, 'Vide. Le robinet a tout bu.'])
-    jeu.verse = true; jeu.occupe = true
-    const vers = d.versMonde(610, 130, 0.95)
-    await anime(0.9, (k) => { flacon.position.lerpVectors(flaconPos, vers, k); flacon.position.y += Math.sin(k * Math.PI) * 0.8; flacon.rotation.z = k * 0.3 }, undefined, true)
-    await anime(0.45, (k) => { flacon.rotation.z = 0.3 + k * 1.45 }, undefined, true)
+  // --- Le vinaigre : on attrape le flacon, on le glisse au-dessus du levier, et on le verse soi-même. ---
+  const PRES = 150 // à moins de 150 px du levier, le flacon se verse dessus
+  const zFlacon = zone(touches, 'flacon', 'Un flacon de vinaigre blanc. Le glisser sur le robinet', [FLACON[0] - 50, FLACON[1] - 135, 110, 140])
+  zFlacon.dataset.nom = 'Un flacon de vinaigre blanc'
+  const flaconLa = (x, y) => d.versMonde(x + 30, y + 70, 0.95) // le flacon pend sous le doigt
+  async function verser() {
+    jeu.verse = true; jeu.occupe = true; zFlacon.hidden = true
+    const de = flacon.position.clone(), r0 = flacon.rotation.z, vers = d.versMonde(610, 130, 0.95)
+    await anime(0.35, (k) => { flacon.position.lerpVectors(de, vers, k); flacon.rotation.z = r0 * (1 - k) }, undefined, true)
+    await anime(0.45, (k) => { flacon.rotation.z = k * 1.75 }, undefined, true)
     sons.clapot(); bruitage('[glouglou]')
     await anime(1.2, () => { for (let i = 0; i < 2; i++) pa.un({ x: 430 + (Math.random() - 0.5) * 8, y: 150, vx: -20, vy: 120, g: 700, vie: 0.5, r: 7, bas: 330, c: '#F3EDC8' }) }, (x) => x, true)
     bruitage('[pschhhhh…]'); sons.bulle(); setTimeout(() => sons.bulle(1.3), 250); setTimeout(() => sons.bulle(0.8), 600)
@@ -251,6 +267,36 @@ export async function salle4(finir) {
     for (const m of tartre) m.visible = false
     jeu.libre = true; jeu.occupe = false
     await parler([P, 'Ça grésille… La croûte fond !'])
+  }
+  let traine = null // le flacon suit le doigt tant qu'on le tient
+  zFlacon.addEventListener('pointerdown', (e) => {
+    if (e.button || etat.reglages.simple || jeu.parti || jeu.occupe || jeu.verse) return
+    zFlacon.setPointerCapture(e.pointerId); traine = { bouge: false }; sons.tinte()
+  })
+  zFlacon.addEventListener('pointermove', () => {
+    if (!traine) return
+    traine.bouge = true
+    const p = flaconLa(souris.x, souris.y), proche = Math.hypot(souris.x - PIVOT[0], souris.y - PIVOT[1]) < PRES
+    flacon.position.lerp(p, 0.5); flacon.rotation.z += ((proche ? 0.5 : 0.15) - flacon.rotation.z) * 0.3 // au-dessus du levier, il penche déjà
+  })
+  const lacher = async () => {
+    if (!traine) return
+    const t = traine; traine = null
+    if (!t.bouge) return
+    if (Math.hypot(souris.x - PIVOT[0], souris.y - PIVOT[1]) < PRES) return verser()
+    // Lâché ailleurs : il retourne sur le plan de travail.
+    jeu.occupe = true; const de = flacon.position.clone(), r0 = flacon.rotation.z
+    await anime(0.5, (k) => { flacon.position.lerpVectors(de, flaconPos, k); flacon.position.y += Math.sin(k * Math.PI) * 0.3; flacon.rotation.z = r0 * (1 - k) }, undefined, true)
+    jeu.occupe = false
+    if (!jeu.ditFlacon++) parler([P, "Du vinaigre blanc. Ça décape, paraît-il. Mais quoi ?"])
+  }
+  zFlacon.addEventListener('pointerup', lacher); zFlacon.addEventListener('pointercancel', lacher)
+  // Au clavier, ou en gestes simples : un clic suffit, le flacon va se verser tout seul.
+  zFlacon.addEventListener('click', (e) => {
+    if (jeu.parti || jeu.occupe) return
+    if (jeu.verse) return parler([P, 'Vide. Le robinet a tout bu.'])
+    if (etat.reglages.simple || e.detail === 0) return verser()
+    if (!traine && !jeu.ditPrendre++) parler([P, 'Du vinaigre blanc. Il faut le prendre et le porter là où il sert.'])
   })
   // --- Le gant : cinq doigts, et le poisson n'en a aucun. Fausse piste. ---
   piste(touches, 'gant', 'Un gant de vaisselle, pendu à un clou', [GANT[0] - 55, GANT[1] - 5, 110, 140], () => {
@@ -258,27 +304,44 @@ export async function salle4(finir) {
     return parler([P, "Un gant de vaisselle ! … Cinq doigts. Moi, zéro. Il me tomberait de la nageoire."])
   }, [P, 'Le gant. Pas fait pour les nageoires.'])
   document.querySelector('#z-gant').dataset.z = -1.05
-  // --- L'épluche-légumes : poussé jusqu'au homard, il scie l'élastique d'une pince. ---
-  const zEco = zone(touches, 'econome', "Un épluche-légumes, au fond de l'évier", [ECONOME[0] - 70, ECONOME[1] - 35, 150, 60], async () => {
-    if (jeu.parti || jeu.occupe || jeu.pince) return
+  // --- L'épluche-légumes : le poisson le prend dans la bouche (comme la fourchette), puis on scie l'élastique soi-même. ---
+  const zEco = zone(touches, 'econome', "Un épluche-légumes, au fond de l'évier. Le prendre", [ECONOME[0] - 80, ECONOME[1] - 40, 170, 70], async () => {
+    if (jeu.parti || jeu.occupe || eco.ou !== 'fond') return
     jeu.occupe = true; zEco.hidden = true
-    await parler([P, "Un épluche-légumes ! Ça coupe, ces trucs-là. Et quelqu'un ici a un élastique en trop."])
-    // Le poisson le pousse du nez jusqu'aux pinces du homard.
-    const vers = d.versMonde(PINCE - 40, 612, 0.4)
-    heros.cible = [ECONOME[0] - 110, ECONOME[1] - 20, 0]; await pause(0.4)
-    await anime(1.1, (k) => {
-      econome.position.lerpVectors(economePos, vers, k); econome.rotation.z = -0.12 + k * 0.5
-      heros.cible = [ECONOME[0] - 110 + (PINCE - 150 - ECONOME[0]) * k, ECONOME[1] - 20 - 10 * k, 0]
-    }, undefined, true)
-    heros.cible = null
-    // Le homard scie l'élastique.
-    bruitage('[cric cric cric]')
-    await anime(1.4, (k) => { econome.position.x = vers.x + Math.sin(k * Math.PI * 9) * 0.12; homard.rot = Math.sin(k * Math.PI * 9) * 3; if (Math.random() < 0.15) sons.cran() }, (x) => x, true)
-    homard.rot = 0; homard.libre = true; sons.bouchon(); bruitage('[TCHAK]'); b.eclater(PINCE - 20, 560, 10)
-    econome.visible = false; jeu.pince = true; jeu.occupe = false
+    heros.cible = [ECONOME[0] - 100, ECONOME[1] - 25, 20]; await pause(0.45)
+    eco.ou = 'bouche'; sons.tinte(); await pause(0.15)
+    heros.cible = null; jeu.occupe = false
+    parler([P, "Fe le tiens ! Fa coupe, fes trucs-là."], [P, "Et quelqu'un ici a un élastique en trop."])
+  })
+  zEco.dataset.nom = "L'épluche-légumes"; zEco.dataset.z = 0.55
+  // L'élastique de la pince du homard : à chaque clic, un coup de lame. Au quatrième, il saute.
+  const ELAST = [985, 548]
+  const zEl = zone(touches, 'elastique', "L'élastique sur la pince du homard", [ELAST[0] - 75, ELAST[1] - 55, 150, 110], async () => {
+    if (jeu.parti || jeu.occupe || jeu.pince) return
+    if (eco.ou !== 'bouche') return parler(jeu.ditEl++ ? [P, "L'élastique. Pas avec des nageoires."] : [P, "Un gros élastique de cuisine sur sa pince. Avec des nageoires, impossible de le défaire."])
+    jeu.occupe = true
+    const x0 = ELAST[0] - 175, y0 = ELAST[1] - 18
+    heros.cible = [x0, y0, -8]; await pause(0.3)
+    // Un aller-retour de lame : le poisson avance, recule.
+    sons.cran(); bruitage('[cric]')
+    await anime(0.45, (k) => { heros.cible = [x0 + Math.sin(k * Math.PI) * 32, y0 + Math.sin(k * Math.PI * 2) * 4, -8 + Math.sin(k * Math.PI) * 6] }, (x) => x, true)
+    b.eclater(ELAST[0], ELAST[1], 2)
+    const n = ++eco.coups
+    if (n < 4) {
+      jeu.occupe = false
+      if (n === 1) parler([P, 'Fa mord ! Encore.'])
+      else if (n === 3) parler([H, 'Plus vite, gamin. Ça chatouille.'])
+      return
+    }
+    // L'élastique saute : la pince est libre. L'épluche-légumes retombe au fond, il a servi.
+    homard.libre = true; jeu.pince = true; zEl.hidden = true; sons.bouchon(); bruitage('[TCHAK]'); b.eclater(ELAST[0], ELAST[1], 12)
+    eco.ou = 'fini'; heros.cible = null
+    const de = econome.position.clone(), fond = d.versMonde(ELAST[0] - 120, ECONOME[1], 0.55)
+    await anime(0.7, (k) => { econome.position.lerpVectors(de, fond, k); econome.rotation.set(0.9 * k, 0.3, -0.12 + 1.4 * (1 - k)) }, (x) => x * x, true)
+    jeu.occupe = false
     await parler([H, "Une pince de libre ! Trois services que j'attendais ça."], [H, 'Si tu as quelque chose à attraper, gamin, je suis là.'])
   })
-  zEco.dataset.z = 0.55
+  zEl.dataset.z = -0.84
   // --- Les glaçons : « ça va faire monter l'eau ». D'un poil. Puis ils fondent. ---
   const zGlace = zone(touches, 'glacons', 'Un bac à glaçons', [GLACE[0] - 10, GLACE[1] - 50, 150, 70], async () => {
     if (jeu.parti || jeu.occupe) return
@@ -323,6 +386,7 @@ export async function salle4(finir) {
   const zRob = zone(touches, 'robinet', "Le robinet. Maintenir pour faire couler l'eau", [235, 20, 410, 310])
   zRob.dataset.nom = 'Le robinet'
   touches.append(ep) // l'éponge passe devant le robinet
+  touches.append(zEl) // l'élastique passe devant le homard
   for (const [id, z] of [['eponge', -0.6], ['homard', -0.84], ['tropplein', -1.25], ['bidon', 'fond'], ['seau', 'fond'], ['robinet', -0.6]]) document.querySelector('#z-' + id).dataset.z = z
   const couler = (oui) => {
     if (jeu.parti || jeu.ouvert === oui) return
