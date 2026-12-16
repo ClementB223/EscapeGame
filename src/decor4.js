@@ -36,7 +36,7 @@ export async function decor4(d) {
   pose(relief(decoupe(fond, [1592, 744, 140, 270], bidon(28)), 140, 270, { pas: 4, rayon: 26, haut: 30, epaisseur: 0.3, couches: 5, tranche: '#4A4038' }), [1592, 744, 140, 270], -0.7)
   pose(relief(tuyau, 815, 689, { pas: 3, rayon: 5, haut: 6, epaisseur: 0.1, couches: 2, tranche: '#5E6F70' }), [761, 391, 815, 689], 0.34)
   pose(relief(robinet, 268, 302, { pas: 3, rayon: 30, haut: 34, epaisseur: 0.3, couches: 6, tranche: '#4C5859' }), [367, 39, 268, 302], -0.6)
-  n.eponge = base(pose(relief(eponge, 160, 88, { pas: 3, rayon: 16, haut: 22, epaisseur: 0.5, couches: 8, tranche: '#7C6A55' }), [193, 148, 160, 88], -0.45))
+  n.eponge = base(pose(relief(eponge, 160, 88, { pas: 3, rayon: 16, haut: 22, epaisseur: 0.36, couches: 8, tranche: '#8A7656' }), [193, 148, 160, 88], -0.45))
   n.bonde = base(pose(relief(bonde, 109, 367, { pas: 3, rayon: 8, haut: 10, epaisseur: 0.12, couches: 3, tranche: '#30383A' }), [743, 284, 109, 367], -0.1))
   // Le levier tourne autour de son disque : un groupe placé au pivot, le dessin décalé dedans.
   const pivot = [412, 171], lv = relief(levier, 205, 111, { pas: 3, rayon: 12, haut: 14, epaisseur: 0.25, couches: 5, tranche: '#8A3A2C' })

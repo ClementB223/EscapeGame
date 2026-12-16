@@ -5,8 +5,9 @@ import { decor4, REGLAGES } from './decor4.js'
 import { charger, creerHeros, creerHomard, indices, tirer, touche, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
 import { relief } from './relief.js'
+import { creerFilet } from './filet.js'
 import { particules } from './liquide.js'
-import { chaqueImage, anime, pause, entree } from './temps.js'
+import { chaqueImage, anime, pause, entree, rebond } from './temps.js'
 import { etat } from './etat.js'
 import { sons } from './son.js'
 import { parler, bruitage } from './parole.js'
@@ -70,27 +71,22 @@ export async function salle4(finir) {
   const jeu = { ouvert: false, occupe: false, parti: false, file: 0, tire: 0, plein: false, eponge: false, ep: 'haut', gonfle: 0, mousse: 1, verse: false, noir: false, libre: false, pince: false, glisse: 0, bloque: 0, secoue: 0, ditEl: 0 }
 
   // --- Le flacon de vinaigre blanc, au bord de l'évier : il décape le calcaire du robinet ---
-  const verre = new THREE.MeshStandardMaterial({ color: '#E4E0C6', roughness: 0.15, emissive: '#4A4630', emissiveIntensity: 0.3, transparent: true, opacity: 0.88 })
-  const flacon = new THREE.Group(), corps = new THREE.Group()
-  const fut = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.23, 0.85, 20), verre); fut.position.y = 0.43
-  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.17, 0.2, 16), verre); col.position.y = 0.95
-  const bec = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.16, 12), new THREE.MeshStandardMaterial({ color: '#E9705C', roughness: 0.5 })); bec.position.y = 1.12
-  const ce = document.createElement('canvas'); ce.width = 256; ce.height = 110
-  const ge = ce.getContext('2d'); ge.fillStyle = '#F2EAD3'; ge.fillRect(0, 0, 256, 110); ge.fillStyle = '#A93A28'; ge.textAlign = 'center'
-  ge.font = '900 50px sans-serif'; ge.fillText('VINAIGRE', 128, 58); ge.font = '600 28px sans-serif'; ge.fillStyle = '#14110F'; ge.fillText('blanc', 128, 94)
-  const texEt = new THREE.CanvasTexture(ce); texEt.colorSpace = THREE.SRGBColorSpace
-  const etiquette = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.232, 0.34, 20, 1, true, -0.9, 1.8), new THREE.MeshStandardMaterial({ map: texEt, roughness: 0.8 })); etiquette.position.y = 0.42
-  corps.add(fut, col, bec, etiquette); corps.position.x = -0.22 // il bascule autour de son coin bas gauche
+  // Les petits objets sont du papier découpé, gonflé en relief comme le robinet (dessins : outils/evier_objets.py).
+  const charge = new THREE.TextureLoader(), papiers = {}
+  await Promise.all(['flacon', 'bac_glacons', 'filet_eau', 'filet_vinaigre', ...['glacon', 'mousse', 'tartre', 'eclat'].flatMap((x) => [0, 1, 2].map((i) => `${x}_${i}`))].map(async (nom) => {
+    const t = papiers[nom] = await charge.loadAsync(`/img/s4/${nom}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+  }))
+  const flacon = new THREE.Group(), corps = relief(papiers.flacon, 60, 128, { pas: 2, rayon: 20, haut: 18, epaisseur: 0.24, couches: 6, tranche: '#6E7A6C' })
+  corps.position.set(-0.22, 0.61, 0); flacon.add(corps) // il bascule autour de son coin bas
   const flaconPos = d.versMonde(FLACON[0] + 30, FLACON[1], 0.95)
   flacon.add(corps); flacon.scale.setScalar(0.95); flacon.position.copy(flaconPos)
   flacon.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true }); d.ajouter(flacon)
   // Le calcaire : une croûte blanche autour du levier du robinet.
-  const craie = new THREE.MeshStandardMaterial({ color: '#EDEBE0', roughness: 1, emissive: '#5A5A52', emissiveIntensity: 0.3 })
-  const tartre = [[-30, -6, 1], [-22, 20, 0.8], [0, 30, 1.1], [24, 22, 0.9], [32, -2, 0.8], [18, -26, 0.7], [-8, -30, 0.9], [-58, 6, 0.7], [-84, 2, 0.6], [44, 50, 0.8], [60, 80, 0.6]].map(([dx, dy, k], i) => {
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), craie)
-    m.position.copy(d.versMonde(PIVOT[0] + dx, PIVOT[1] + dy, -0.38)); m.rotation.set(i, i * 2, i * 3)
-    const s = new THREE.Vector3(0.17, 0.12, 0.08).multiplyScalar(k); m.scale.copy(s); m.userData.s = s
-    m.castShadow = true; return d.ajouter(m)
+  const plaques = [0, 1, 2].map((i) => relief(papiers['tartre_' + i], 56, 44, { pas: 2, rayon: 9, haut: 8, epaisseur: 0.06, couches: 2, tranche: '#8E9A92' }))
+  const tartre = [[-30, -18, 0.95], [-27, 2, 0.9], [-12, 13, 1], [8, 12, 1], [19, -4, 0.9], [15, -24, 0.7], [-46, -27, 0.6], [-30, 42, 0.75], [-10, 45, 0.9], [12, 43, 0.85], [28, 46, 0.6]].map(([dx, dy, k], i) => {
+    const m = plaques[i % 3].clone() // les mêmes trois plaques, tournées et décalées : la croûte paraît d'un seul tenant
+    m.position.copy(d.versMonde(PIVOT[0] + dx, PIVOT[1] + dy, -0.36 + i * 0.006)); m.rotation.z = i * 1.9
+    m.userData.s = new THREE.Vector3(0.85 * k, 0.85 * k, 1); m.scale.copy(m.userData.s); return d.ajouter(m)
   })
   // --- Le gant de vaisselle, pendu à un clou sous l'évier ---
   const toile = dessinGant(), texGant = new THREE.CanvasTexture(toile); texGant.colorSpace = THREE.SRGBColorSpace
@@ -116,21 +112,59 @@ export async function salle4(finir) {
   const eco = { ou: 'fond', coups: 0 } // fond, bouche (le poisson le tient), fini
   function fer0() { return new THREE.MeshStandardMaterial({ color: '#8E9896', metalness: 0.6, roughness: 0.4 }) }
   // --- Le bac à glaçons, sur le plan de travail ---
-  const glace = new THREE.MeshStandardMaterial({ color: '#DDF2F8', roughness: 0.08, emissive: '#6FA3B2', emissiveIntensity: 0.35, transparent: true, opacity: 0.85 })
-  const bac = new THREE.Group(), cuve = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.14, 0.5), new THREE.MeshStandardMaterial({ color: '#7FC4D6', roughness: 0.3, transparent: true, opacity: 0.8 }))
-  cuve.position.set(0.65, 0.07, 0); bac.add(cuve) // le bac bascule autour de son bord gauche
-  const glacons = Array.from({ length: 6 }, (_, i) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.15, 0.17), glace); m.position.set(0.17 + (i % 3) * 0.48, 0.2, i < 3 ? -0.11 : 0.11); m.rotation.y = i * 0.3
-    m.castShadow = true; bac.add(m); return { m, x: 0, z: 0, fonte: 1, ph: i * 1.3, flotte: false }
+  const bac = new THREE.Group(), cuve = relief(papiers.bac_glacons, 136, 40, { pas: 2, rayon: 6, haut: 5, epaisseur: 0.45, couches: 7, tranche: '#2F6473' })
+  cuve.position.set(0.66, 0.18, 0.2); bac.add(cuve) // le bac bascule autour de son bord gauche
+  const cubes = [0, 1, 2].map((i) => relief(papiers['glacon_' + i], 34, 34, { pas: 2, rayon: 8, haut: 7, epaisseur: 0.14, couches: 4, tranche: '#7FB0BA' }))
+  const glacons = Array.from({ length: 6 }, (_, i) => { // ils dépassent du bac, sur deux rangs
+    const m = cubes[i % 3].clone(); m.position.set(0.2 + i * 0.185, 0.37 + (i % 2) * 0.04, i % 2 ? -0.16 : 0.02); m.rotation.z = Math.sin(i * 2.3) * 0.28
+    bac.add(m); return { m, x: 0, z: 0, fonte: 1, ph: i * 1.3, flotte: false }
   })
   bac.position.copy(d.versMonde(GLACE[0], GLACE[1], 0.8)); d.ajouter(bac)
-  // La mousse : des boules blanches qui flottent sur l'eau, autour de la bonde.
-  const savon = new THREE.MeshStandardMaterial({ color: '#F6F3EA', roughness: 0.55, emissive: '#B9C8C4', emissiveIntensity: 0.35 })
-  const boule = new THREE.IcosahedronGeometry(1, 1)
+  // La mousse : des paquets de bulles en papier, serrés les uns contre les autres, qui flottent sur l'eau autour de la bonde.
+  const paquets = [0, 1, 2].map((i) => relief(papiers['mousse_' + i], 120, 64, { pas: 3, rayon: 12, haut: 12, epaisseur: 0.12, couches: 2, tranche: '#93AEAF' }))
   const mousse = Array.from({ length: 22 }, (_, i) => {
-    const m = new THREE.Mesh(boule, savon); m.scale.setScalar(0.0001)
-    return { m: d.ajouter(m), x: 640 + Math.random() * 560, z: -1 + Math.random() * 1.9, r: 0.16 + Math.random() * 0.2, ph: i * 1.7 }
+    const m = paquets[i % 3].clone(); m.scale.setScalar(0.0001)
+    return { m: d.ajouter(m), x: 640 + Math.random() * 560, z: -1 + (i + Math.random()) / 22 * 1.9, r: 0.16 + Math.random() * 0.2, ph: i * 1.7, sens: i % 2 ? 1 : -1 }
   })
+  // --- L'eau du robinet : un filet de papier qui tombe, et sa couronne d'éclaboussures ---
+  const filetEau = creerFilet(papiers.filet_eau), eau = { de: 0, a: 0 }, HAUT_EAU = d.versMonde(594, 318, -0.5); d.ajouter(filetEau.mesh)
+  const eclats = [0, 1, 2].map((i) => { const m = relief(papiers['eclat_' + i], 110, 44, { pas: 3, rayon: 5, haut: 5, epaisseur: 0.05, couches: 1, tranche: '#2F6674' }); m.visible = false; return d.ajouter(m) })
+  const couler3d = (t, dt) => {
+    if (jeu.ouvert) { if (eau.de) eau.de = eau.a = 0; eau.a = Math.min(1, eau.a + dt / 0.22) } // la tête du filet tombe
+    else if (eau.a) { eau.a = 1; eau.de += dt / 0.24; if (eau.de >= 1) eau.de = eau.a = 0 } // puis sa queue
+    const bas = d.versMonde(594, niveau[1] + 10, -0.5)
+    filetEau.tracer(t, (u, v) => v.lerpVectors(HAUT_EAU, bas, u).setX(HAUT_EAU.x + Math.sin(u * 7 - t * 11) * 0.012 * u), (u) => 0.36 - 0.1 * Math.sin(Math.min(1, u * 1.6) * Math.PI / 2) + 0.07 * Math.max(0, u - 0.85) / 0.15, eau.de, eau.a)
+    const touche = eau.a === 1 && eau.de < 1, f = Math.floor(t * 8) % 3
+    eclats.forEach((m, i) => { m.visible = touche && i === f; m.position.copy(d.versMonde(594, niveau[1] - 10, -0.28)); m.scale.set(Math.floor(t * 8) % 2 ? 1 : -1, 0.85 + 0.2 * Math.sin(t * 13), 1) })
+    if (touche) for (let i = 0; i < 2; i++) { const s = Math.random() < 0.5 ? -1 : 1; pa.un({ goutte: true, x: 594 + s * (16 + Math.random() * 18), y: niveau[1] - 4, vx: s * (40 + Math.random() * 130), vy: -120 - Math.random() * 190, g: 900, vie: 0.8, r: 3 + Math.random() * 3.5, bas: niveau[1] + 4, c: Math.random() < 0.5 ? '#6FA9B4' : '#A9CFCF' }) }
+  }
+  // --- Le vinaigre : un filet qui part du bec, et une coulure qui descend sur le robinet ---
+  const filetVin = creerFilet(papiers.filet_vinaigre, { pas: 0.9, vitesse: 2.2 }), coulure = creerFilet(papiers.filet_vinaigre, { pas: 0.7, vitesse: 0.6 }); d.ajouter(filetVin.mesh); d.ajouter(coulure.mesh)
+  const vin = { de: 0, a: 0, cde: 0, ca: 0 }, bec = new THREE.Vector3(), IMPACT = d.versMonde(404, 146, -0.2), PIED = d.versMonde(394, 220, -0.16)
+  const verser3d = (t) => {
+    flacon.updateMatrixWorld(); corps.localToWorld(bec.set(0, 0.58, 0.02))
+    filetVin.tracer(t, (u, v) => v.set(bec.x + (IMPACT.x - bec.x) * u, bec.y + (IMPACT.y - bec.y) * u ** 1.9, bec.z + (IMPACT.z - bec.z) * u), (u) => 0.13 - 0.04 * u + 0.012 * Math.sin(t * 17 + u * 9), vin.de, vin.a)
+    coulure.tracer(t, (u, v) => v.lerpVectors(IMPACT, PIED, u).setX(IMPACT.x + (PIED.x - IMPACT.x) * u + Math.sin(u * 8) * 0.07), (u) => 0.15 - 0.06 * u, vin.cde, vin.ca)
+  }
+  // L'écume qui ronge le calcaire : quelques paquets de mousse, posés sur la croûte.
+  const ecume = tartre.map((m, i) => { const e = paquets[i % 3].clone(); e.visible = false; e.position.copy(m.position); e.position.z += 0.16 + i * 0.004; return d.ajouter(e) })
+  // --- La pince libre du homard : elle s'articule, pour attraper la chaînette ---
+  homard.articuler?.('libre_pince', '/img/s4/pince_bras.webp', 'libre_doigt', '/img/s4/pince_doigt.webp', [127, 158])
+  // Le homard tient la chaînette : sa pince suit le maillon qu'il serre, et il se dresse à mesure qu'elle monte.
+  // Tout est calculé d'après la hauteur de la bonde ; p va de 0 (au repos) à 1 (en prise).
+  const MAILLON = 493, ANGLE = Math.atan2(56, -79), BRAS = 97
+  const tenirChaine = (t) => {
+    const g = jeu.geste; if (!g) return
+    if (jeu.parti) g.rot = Math.sin(t * 9) * 2.5 // le courant le secoue
+    const leve = Math.min(1, jeu.tire / 78), incl = (2 + 12 * leve) * g.p + g.rot, a = incl * Math.PI / 180, ox = 42 * Math.cos(a) - 5 * Math.sin(a), oy = 42 * Math.sin(a) + 5 * Math.cos(a)
+    const pied = 622 - 50 * leve * g.p - g.saut, py = pied - homard.h / 2 + oy, gy = MAILLON - jeu.tire + g.dy
+    const px = 798 + Math.sqrt(Math.max(400, BRAS ** 2 - (gy - py) ** 2)) // l'épaule, à un bras de la chaînette
+    homard.x = g.x0 + (px - ox - g.x0) * g.p; homard.pied = pied; homard.rot = incl
+    let vise = (Math.atan2(gy - py, 798 - px) - ANGLE) * 180 / Math.PI - incl; vise = ((vise + 180) % 360 + 360) % 360 - 180
+    homard.poser(homard.x, pied - homard.h / 2, incl, homard.sens)
+    homard.tourner('libre_pince', vise * g.bras + g.recul); homard.tourner('libre_doigt', g.doigt)
+    homard.tourner('antenne_1', Math.sin(t * 8) * 6 - 8 * leve); homard.montrer('paupieres', g.effort)
+  }
   // --- La lampe du placard, sous l'évier, et sa chaînette (qui ressemble beaucoup à celle de la bonde) ---
   const fer = new THREE.MeshStandardMaterial({ color: '#B8C2C0', metalness: 0.5, roughness: 0.35 })
   const lampe = new THREE.Group()
@@ -160,7 +194,7 @@ export async function salle4(finir) {
     // L'éponge sur la bonde ne bouche rien : l'eau passe à travers ses trous et file dans le tuyau.
     if (jeu.eponge && niveau[1] < EPONGE_NIV) niveau[1] = Math.min(EPONGE_NIV, niveau[1] + 40 * dt)
     if (jeu.eponge && !jeu.bougeEp && niveau[1] < 600) {
-      if (Math.random() < 0.5) pa.un({ x: 800 + (Math.random() - 0.5) * 30, y: 668, vy: 260, g: 700, vie: 0.5, r: 6 + Math.random() * 4, bas: 860, c: '#3B7480' })
+      if (Math.random() < 0.5) pa.un({ goutte: true, x: 800 + (Math.random() - 0.5) * 30, y: 668, vy: 260, g: 700, vie: 0.5, r: 6 + Math.random() * 4, bas: 860, c: '#3B7480' })
       if (Math.random() < (jeu.ouvert ? 0.35 : 0.12)) b.souffler(770 + Math.random() * 60, niveau[1] + 40)
       jeu.file = Math.max(jeu.file, Math.min(jusque(Math.max(niveau[1], COUDE + 70)), jeu.file + 120 * dt)) // le tuyau se remplit, jusqu'avant la bosse
     }
@@ -170,7 +204,7 @@ export async function salle4(finir) {
       if (!c.flotte) continue
       c.fonte = Math.max(0, c.fonte - dt / 35)
       c.m.position.copy(d.versMonde(c.x + Math.sin(t * 0.7 + c.ph) * 8, niveau[1] - 5 + Math.sin(t * 2 + c.ph) * 2, c.z))
-      c.m.rotation.set(Math.sin(t + c.ph) * 0.2, c.ph + t * 0.1, Math.sin(t * 1.3 + c.ph) * 0.15); c.m.scale.setScalar(Math.max(0.0001, c.fonte))
+      c.m.rotation.set(Math.sin(t + c.ph) * 0.15, Math.sin(t * 0.5 + c.ph) * 0.35, Math.sin(t * 1.3 + c.ph) * 0.25); c.m.scale.setScalar(Math.max(0.0001, c.fonte))
     }
     if (jeu.eponge && jeu.ouvert && niveau[1] >= EPONGE_NIV - 1 && !jeu.ditEponge && !jeu.occupe) {
       jeu.ditEponge = 1; parler([P, "L'eau ne monte plus ! Elle passe à travers l'éponge et file dans le tuyau."], [H, "Une éponge, gamin, c'est plein de trous. Comme ton plan."])
@@ -180,21 +214,23 @@ export async function salle4(finir) {
     for (const b of mousse) {
       const k = jeu.mousse * (1 - Math.abs(b.x - 860) / 700)
       if (k < 0.02) { b.m.scale.setScalar(0.0001); continue }
-      b.m.position.copy(d.versMonde(b.x + Math.sin(t * 0.6 + b.ph) * 10, niveau[1] - 6, b.z)); b.m.scale.set(b.r * k * 1.3, b.r * k, b.r * k * (1 + 0.08 * Math.sin(t * 2 + b.ph)))
+      const e = b.r * k * 2.7 // la ligne d'eau du dessin est 18 px sous son milieu
+      b.m.position.copy(d.versMonde(b.x + Math.sin(t * 0.6 + b.ph) * 10, niveau[1] - 18 * e, b.z)); b.m.rotation.z = Math.sin(t * 0.9 + b.ph) * 0.03
+      b.m.scale.set(e * b.sens, e * (1 + 0.04 * Math.sin(t * 2 + b.ph)), e)
     }
     if (eco.ou === 'bouche') porter(econome, 0.6, 1.1, 0) // le manche dans la bouche, la lame devant
     if (fl.ou === 'bouche') porter(flacon, -0.3, 0.7, -Math.PI / 2) // couché, tenu par le ventre, le bec devant
     maillons.position.y = maillons.userData.y - (jeu.tireLampe || 0) / 100
     niveau[3] = 619 - niveau[1]; source.plafond = niveau[1] + 15; bornes[1] = Math.min(575, niveau[1] + 70)
     if (jeu.ouvert) {
-      for (let i = 0; i < 4; i++) pa.un({ x: 600 + (Math.random() - 0.5) * 16, y: 335 + i * 22, vy: 620, g: 900, vie: 0.8, r: 12, bas: niveau[1] + 10, c: i % 2 ? '#EADFCB' : '#3B7480' })
       o.agite = Math.min(1, o.agite + 0.12)
       if (niveau[1] === TROP_PLEIN && !jeu.plein) { jeu.plein = true; bruitage('[le trop-plein glougloute]') }
     }
+    couler3d(t, dt); verser3d(t)
     flot.remplir(jeu.file / long)
     n.levier.rotation.z += ((jeu.ouvert ? -1.4 : jeu.secoue) - n.levier.rotation.z) * 0.5
     n.bonde.position.y = n.bonde.userData.base.position.y + jeu.tire / 100
-    homard.rot = jeu.parti ? Math.sin(t * 9) * 5 : 0
+    homard.rot = 0; homard.tourner('libre_doigt', Math.max(0, Math.sin(t * 5)) * 7); tenirChaine(t)
   })
   zone(touches, 'bosse', 'La bosse du tuyau', [1270, 375, 300, 180], () => parler([P, "Le tuyau remonte avant de redescendre. Tout en haut de la bosse, il n'y a que de l'air."]))
   // --- L'éponge : sur la bonde, elle a l'air de boucher. En vrai, elle boit tout. Une fois dans l'évier, elle y reste. ---
@@ -273,50 +309,50 @@ export async function salle4(finir) {
     jeu.occupe = true; zFlacon.hidden = true
     Object.assign(heros, { fixe: true, sens: 1, cible: null })
     // Il prend son élan, jaillit, et happe le flacon au sommet du saut.
-    await bond(FLACON[0] - 175, FLACON[1] - 95, -15, 0.65, 140)
+    await bond(FLACON[0] - 115, FLACON[1] - 100, -12, 0.65, 140)
     fl.ou = 'bouche'; corps.position.x = 0; sons.tinte(); bruitage('[hop !]')
     await bond(900, 560, 10, 0.6, 50)
     heros.fixe = false; jeu.occupe = false
     parler([P, "Fe le tiens ! Du vinaigre : fa décape, il paraît."])
   })
   // Le flacon dans la bouche, sur le robinet : il bondit, se suspend au-dessus du levier, et l'asperge.
-  // Le jet : un filet de gouttes en 3D, du bec du flacon jusqu'à la croûte.
-  const matJet = new THREE.MeshStandardMaterial({ color: '#F2EFE2', roughness: 0.1, emissive: '#77735E', emissiveIntensity: 0.45 })
-  const geoJet = new THREE.SphereGeometry(0.085, 10, 8), bout = new THREE.Vector3(), surCroute = d.versMonde(PIVOT[0] + 15, PIVOT[1] + 8, -0.3)
-  const gouttes = Array.from({ length: 34 }, () => { const m = new THREE.Mesh(geoJet, matJet); m.visible = false; d.ajouter(m); return m })
   async function asperger() {
     if (jeu.occupe) return
     jeu.occupe = true
     Object.assign(heros, { fixe: true, sens: 1, cible: null })
     const ROT = 28, [ox, oy] = devant(BEC, 0, 0, ROT, 1) // le nez piqué vers le levier
-    const fx = PIVOT[0] - ox, fy = PIVOT[1] - 35 - oy
+    const fx = PIVOT[0] - ox, fy = PIVOT[1] - 35 - oy, lin = (x) => x
     await bond(fx, fy, ROT, 0.75, 110)
     sons.clapot(); bruitage('[pschht !]')
+    // Le filet part du bec, touche le levier, puis coule le long du robinet.
     await anime(1.4, (k) => {
       heros.y = fy - Math.sin(k * Math.PI) * 8
-      bec.getWorldPosition(bout)
-      gouttes.forEach((g, i) => {
-        const q = (k * 1.4 * 2.2 + i / gouttes.length) % 1
-        g.visible = k < 0.97; g.frustumCulled = false; g.position.lerpVectors(bout, surCroute, q); g.position.y += Math.sin(q * Math.PI) * 0.06
-        g.scale.setScalar((0.8 + 0.5 * Math.random()) * (1 - 0.4 * q))
-      })
-      if (Math.random() < 0.5) pa.un({ x: PIVOT[0] + (Math.random() - 0.5) * 70, y: PIVOT[1] + 20, vx: (Math.random() - 0.5) * 220, vy: -120 - Math.random() * 80, g: 700, vie: 0.4, r: 3, c: '#F3EDC8' }) // ça rebondit sur le levier
-      for (const m of tartre) m.scale.copy(m.userData.s).multiplyScalar(1 - 0.35 * k)
-    }, (x) => x, true)
+      vin.a = Math.min(1, k / 0.16); vin.ca = Math.max(0, Math.min(1, (k - 0.16) / 0.6))
+      if (vin.a === 1 && Math.random() < 0.7) pa.un({ goutte: true, x: 404 + (Math.random() - 0.5) * 20, y: 142, vx: (Math.random() - 0.5) * 220, vy: -60 - Math.random() * 130, g: 900, vie: 0.5, r: 2.5 + Math.random() * 2, bas: 224, c: '#E6DBAC', bord: '#8C7A45' })
+    }, lin, true)
     // Vide : le flacon lui échappe et coule au fond de l'évier ; le poisson retombe dans l'eau.
     fl.ou = 'vide'
     const de = flacon.position.clone(), r0 = flacon.rotation.z, fond = d.versMonde(470, 598, 0.6)
     const chute = anime(0.9, (k) => { flacon.position.lerpVectors(de, fond, k * k); flacon.rotation.z = r0 + (Math.PI / 2 - r0) * k }, undefined, true)
-    const retour = bond(680, 560, 0, 0.7, 30)
+    const retour = bond(680, 560, 0, 0.7, 30).then(() => { heros.fixe = false })
     bruitage('[pschhhhh…]'); sons.bulle(); setTimeout(() => sons.bulle(1.3), 250); setTimeout(() => sons.bulle(0.8), 600)
-    await anime(1.6, (k) => {
-      for (const m of tartre) m.scale.copy(m.userData.s).multiplyScalar(Math.max(0.0001, 0.65 * (1 - k)))
-      if (Math.random() < 0.6) pa.un({ x: PIVOT[0] + (Math.random() - 0.5) * 120, y: PIVOT[1] + (Math.random() - 0.3) * 70, vx: (Math.random() - 0.5) * 40, vy: -90, g: -30, vie: 0.7, r: 3 + Math.random() * 5, c: '#FFFFFF' })
-    }, (x) => x, true)
+    // L'écume gonfle sur chaque plaque, l'une après l'autre ; dessous, le calcaire fond et s'effrite.
+    const y0 = tartre.map((m) => m.position.y)
+    await anime(2.2, (k) => {
+      vin.de = Math.min(1, k / 0.1); vin.cde = Math.max(0, Math.min(1, (k - 0.1) / 0.5))
+      tartre.forEach((m, i) => {
+        const q = Math.max(0, Math.min(1, k * 1.8 - i * 0.07)), e = ecume[i], r = Math.sin(q * Math.PI) * (0.36 + 0.05 * Math.sin(k * 60 + i * 2))
+        m.scale.copy(m.userData.s).multiplyScalar(Math.max(0.0001, 1 - q * q)); m.position.y = y0[i] - q * 0.1
+        e.visible = r > 0.02; e.scale.set(r * (i % 2 ? 1 : -1), r, r); e.position.y = y0[i] + 0.04 - q * 0.05
+        if (q > 0.2 && q < 0.8 && Math.random() < 0.12) pa.un({ x: PIVOT[0] - 8 + (m.position.x - IMPACT.x) * 100, y: PIVOT[1], vx: (Math.random() - 0.5) * 90, vy: -40, g: 900, vie: 0.7, r: 2.5 + Math.random() * 2.5, bas: 230, c: i % 2 ? '#DFDCCB' : '#C3C6B6' })
+      })
+      if (Math.random() < 0.25) pa.vapeur(PIVOT[0] - 6 + (Math.random() - 0.5) * 60, PIVOT[1] - 20, 1, 7)
+    }, lin, true)
+    vin.a = vin.ca = vin.de = vin.cde = 0
     await Promise.all([chute, retour])
     b.eclater(470, 590, 6)
-    for (const m of tartre) m.visible = false
-    heros.fixe = false; jeu.libre = true; jeu.verse = true; jeu.occupe = false
+    for (const m of [...tartre, ...ecume]) m.visible = false
+    jeu.libre = true; jeu.verse = true; jeu.occupe = false
     await parler([P, 'Ça grésille… La croûte fond !'])
   }
   // --- Le gant : cinq doigts, et le poisson n'en a aucun. Fausse piste. ---
@@ -374,7 +410,7 @@ export async function salle4(finir) {
     glacons.forEach((c, i) => { c.x = 960 + i * 48 + Math.random() * 20; c.z = -0.6 + Math.random() * 1.2 })
     await anime(0.9, (k) => glacons.forEach((c, i) => {
       const kk = Math.min(1, Math.max(0, k * 1.6 - i * 0.12))
-      c.m.position.lerpVectors(departs[i], d.versMonde(c.x, niveau[1] - 5, c.z), kk); c.m.position.y += Math.sin(kk * Math.PI) * 0.6; c.m.rotation.x = kk * 4
+      c.m.position.lerpVectors(departs[i], d.versMonde(c.x, niveau[1] - 5, c.z), kk); c.m.position.y += Math.sin(kk * Math.PI) * 0.6; c.m.rotation.z = kk * Math.PI * 2
     }), undefined, true)
     for (const c of glacons) { c.flotte = true; pa.gerbe(c.x, niveau[1], 5, 250) }
     sons.plouf(); bruitage('[plic ploc plouf]'); o.agite = 1
@@ -449,16 +485,31 @@ export async function salle4(finir) {
     const clavier = zBonde.matches(':focus-visible')
     // Le homard s'avance, attrape la chaînette de sa pince libre, et tire.
     jeu.occupe = true; jeu.tire = 0; jeu.ouvert = false
-    const hx = homard.x
-    await anime(0.6, (k) => { homard.x = hx + (PINCE - hx) * k })
-    await anime(0.4, (k) => { jeu.tire = 95 * k; homard.rot = -6 * k })
-    sons.bouchon(); bruitage('[POP]')
+    const g = jeu.geste = { x0: homard.x, p: 0, bras: 0, doigt: 0, recul: 0, rot: 0, dy: 0, saut: 0, effort: false }, lin = (x) => x, melange = (a, b, k) => a + (b - a) * k
+    // Il s'avance à petits pas, la pince grande ouverte.
+    await anime(0.9, (k) => { g.p = k * 0.94; g.saut = Math.abs(Math.sin(k * Math.PI * 4)) * 9 * (1 - k); g.rot = Math.sin(k * Math.PI * 4) * 3 * (1 - k); g.bras = k * 0.7; g.doigt = -10 * k; homard.prof(melange(-0.84, -0.5, k)) })
+    await anime(0.25, (k) => { g.recul = 16 * k; g.rot = 4 * k }) // l'élan
+    await anime(0.16, (k) => { g.p = 0.94 + 0.06 * k; g.bras = 0.7 + 0.3 * k; g.recul = 16 * (1 - k); g.rot = 4 * (1 - k); g.doigt = melange(-10, 20, k) }, entree)
+    sons.cran(); bruitage('[CLAC]'); await pause(0.2)
+    // Premier essai : la chaînette se tend, il force, et ça retombe un peu.
+    g.effort = true; o.agite = 0.5
+    await anime(0.7, (k) => { jeu.tire = 11 * Math.sin(k * Math.PI * 0.8) + Math.random() * 2; g.rot = 5 * k + (Math.random() - 0.5) * 2.5 }, lin)
+    b.eclater(800, 590, 6)
+    // Le grand coup de reins : la bonde saute.
+    const t0 = jeu.tire, r0 = g.rot
+    await anime(0.2, (k) => { jeu.tire = melange(t0, 4, k); g.rot = melange(r0, -5, k) })
+    await anime(0.34, (k) => { jeu.tire = melange(4, 88, k); g.rot = melange(-5, 6, k); g.saut = Math.sin(k * Math.PI) * 14 }, rebond)
+    sons.bouchon(); bruitage('[POP]'); g.effort = false; o.agite = 1; b.eclater(800, 590, 22)
+    await anime(0.4, (k) => { jeu.tire = 78 + 10 * Math.cos(k * Math.PI * 3) * (1 - k); g.rot = 6 * (1 - k) }, lin)
     if (niveau[1] > COUDE - 15) {
       const de = jeu.file, a = jusque(Math.max(niveau[1], COUDE + 70))
       await anime(1.3, (k) => { jeu.file = Math.max(de, a * k) })
       sons.clapot(); await pause(0.4)
-      await anime(0.3, (k) => { jeu.tire = 95 * (1 - k); homard.rot = -6 * (1 - k) }); sons.cran()
-      await anime(0.6, (k) => { homard.x = PINCE + (1080 - PINCE) * k })
+      // Il laisse redescendre la bonde, lâche, et recule à sa place.
+      await anime(0.45, (k) => { jeu.tire = 78 * (1 - k) }, entree); sons.cran()
+      await anime(0.2, (k) => { g.doigt = 20 - 28 * k })
+      await anime(0.8, (k) => { g.p = 1 - k; g.bras = 1 - k; g.doigt = -8 * (1 - k); g.saut = Math.abs(Math.sin(k * Math.PI * 3)) * 7 * (1 - k); homard.prof(melange(-0.5, -0.84, k)) })
+      jeu.geste = null; homard.pied = 622
       jeu.occupe = false
       return parler([P, "L'eau monte dans le tuyau… et s'arrête avant la bosse. Pile à la hauteur de l'évier."])
     }
@@ -470,9 +521,9 @@ export async function salle4(finir) {
     const d = parler([P, 'Ça aspire !'], [H, "Ça s'appelle un siphon. Pars devant. Je te suis. Enfin, je réfléchis."])
     if (clavier) document.querySelector('#suite').focus()
     await d
+    heros.pantin.prof(0.3) // devant le homard, puis dans le tuyau : devant l'eau du tube (rayon 0,27), derrière le contour peint (0,34)
     const { x, y } = heros
     await anime(0.5, (k) => { heros.x = x + (800 - x) * k; heros.y = y + (520 - y) * k; heros.rot = 85 * k })
-    heros.pantin.prof(0.3) // dans le tuyau : devant l'eau du tube (rayon 0,27), derrière le contour peint (0,34)
     sons.plouf()
     await anime(1.9, (k) => {
       const l = k * long, p = chemin.getPointAtLength(l), q = chemin.getPointAtLength(Math.min(long, l + 12))

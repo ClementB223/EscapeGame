@@ -613,6 +613,13 @@ function pantin3d(monde, donnees, nom, z, echelle = 1) {
       if (parent !== racine) g.position.sub(parent.position)
       ombreDecoupee(m, map); g.add(m); parent.add(g); pieces[nomPiece] = g
     },
+    // Coupe une pièce en deux (mêmes dimensions, deux images) : la seconde tourne autour de [px, py], en px de la pièce.
+    articuler(nomPiece, srcFixe, nomMobile, srcMobile, [px, py]) {
+      const g = pieces[nomPiece], m = g.children[0], { width: w, height: h } = m.geometry.parameters, f = new THREE.Group(), c = m.clone()
+      for (const [mesh, src] of [[m, srcFixe], [c, srcMobile]]) { const map = textureSvg(src, w, h); mesh.material = bombe ? matierePerso(map) : papier(map); ombreDecoupee(mesh, map) }
+      f.position.set(m.position.x - w / 2 + px, m.position.y + h / 2 - py, 0.8); c.position.set(w / 2 - px, py - h / 2, 0)
+      f.add(c); g.add(f); pieces[nomMobile] = f
+    },
     opacite(v) { for (const m of mats()) m.opacity = v },
     el: null, w: d.w * echelle, h: d.h * echelle,
     poser(x, y, rot = 0, sx = 1, s = 1) {

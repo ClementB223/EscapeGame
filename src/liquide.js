@@ -40,6 +40,13 @@ export function particules(z, prof) {
       if (p.t > p.vie || p.y > (p.bas ?? H)) { liste.splice(i, 1); p.fin?.(); continue }
       p.vy += p.g * dt; p.vx += (p.vent || 0) * dt; p.x += p.vx * dt; p.y += p.vy * dt
       const k = p.t / p.vie, r = p.r * (1 + k * (p.enfle || 0)), n = p.cotes || 5
+      if (p.goutte) { // une goutte d'eau : effilée vers l'arrière de sa course, un bord sombre, un éclat clair
+        const a = Math.atan2(p.vy, p.vx), l = r * (1.6 + Math.min(1.6, Math.hypot(p.vx, p.vy) / 450))
+        g.save(); g.translate(p.x, p.y); g.rotate(a); g.globalAlpha = k > 0.8 ? 0.5 : 1
+        g.beginPath(); g.moveTo(-l, 0); g.quadraticCurveTo(-r * 0.4, -r, r * 0.2, -r * 0.9); g.arc(r * 0.2, 0, r * 0.9, -Math.PI / 2, Math.PI / 2); g.quadraticCurveTo(-r * 0.4, r, -l, 0); g.closePath()
+        g.fillStyle = p.c; g.fill(); g.lineWidth = 2; g.strokeStyle = p.bord || '#1E4652'; g.stroke()
+        g.beginPath(); g.ellipse(r * 0.1, -r * 0.3, r * 0.5, r * 0.2, 0, 0, 7); g.fillStyle = p.clair || '#F1EBDA'; g.fill(); g.restore(); continue
+      }
       const trace = () => { g.beginPath(); for (let j = 0; j < n; j++) { const a = j / n * 6.283 + p.a, q = r * (1 + 0.16 * Math.sin(p.a * 5 + j * 2.1)); g[j ? 'lineTo' : 'moveTo'](p.x + Math.cos(a) * q, p.y + Math.sin(a) * q) } g.closePath() }
       g.globalAlpha = k > 0.65 ? Math.round((1 - k) / 0.35 * 4) / 4 : 1
       if (p.ombre) { g.save(); g.translate(5, 7); trace(); g.fillStyle = 'rgba(11,34,41,.35)'; g.fill(); g.restore() }
