@@ -322,10 +322,24 @@ export async function graisse(finir) {
     if (jeu.parti) return
     jeu.parti = true; zSortie.hidden = true
     Object.assign(heros, { fixe: true, sens: 1, vigueur: 1 })
-    const { x, y } = heros
-    await anime(0.7, (k) => { heros.x = x + (SORTIE[0] - 60 - x) * k; heros.y = y + (SORTIE[1] + 10 - y) * k; heros.rot = -20 * k })
-    sons.plouf(); bruitage('[FLOUCH]')
-    await anime(0.6, (k) => { heros.x = SORTIE[0] - 60 + 500 * k; heros.rot = 0 }, entree)
+    // Le tuyau est peint sur le mur du fond (decorg.js : z -2.15, y 478 à 562) ; le poisson nage au premier plan.
+    // On cherche donc, à sa profondeur, le point qui tombe à l'écran pile sur l'axe du tuyau : il s'y aligne, puis s'efface
+    // en passant la bride, comme avalé par la bouche.
+    const { x, y } = heros, AXE = 520, BOUCHE = 1545, ZT = -2.15
+    const ecran = d.projeter
+    const dans = (u) => { // u : px le long du tuyau depuis la bouche -> [x, y] à la profondeur du poisson
+      const t = ecran(BOUCHE + u, AXE, ZT), o = ecran(0, 0, Z_NAGE), ex = ecran(100, 0, Z_NAGE), ey = ecran(0, 100, Z_NAGE)
+      return [(t[0] - o[0]) / (ex[0] - o[0]) * 100, (t[1] - o[1]) / (ey[1] - o[1]) * 100]
+    }
+    await anime(0.8, (k) => { const [tx, ty] = dans(-150); heros.x = x + (tx - x) * k; heros.y = y + (ty - y) * k; heros.rot = -12 * Math.sin(k * Math.PI); heros.taille = 1 - 0.25 * k }, entree)
+    sons.plouf(); bruitage('[FLOUCH]'); { const [bx, by] = dans(0); b.eclater(bx, by, 10) }
+    const mats = []; fourche.traverse((m) => { if (m.material) { m.material = m.material.clone(); m.material.transparent = true; mats.push(m.material) } })
+    await anime(0.8, (k) => {
+      const u = -150 + 420 * k, [tx, ty] = dans(u); heros.x = tx; heros.y = ty; heros.rot = 0
+      heros.pantin.opacite?.(Math.max(0, Math.min(1, 1 - (u + 20) / 110))) // le corps s'efface en passant la bride
+      for (const m of mats) m.opacity = Math.max(0, Math.min(1, 1 - (u + 110) / 70)) // la fourchette, devant, d'abord
+    }, (k) => k)
+    heros.pantin.voir?.(false); fourche.visible = false
     finir()
   }
   // L'étiquette du bac : du papier jauni, un avertissement en gros, et la suite en tout petit.

@@ -515,6 +515,7 @@ export async function diorama(n, reglages = {}) {
     // Ajouter un objet three.js à la scène (pour les effets propres à une salle).
     ajouter(o) { monde.add(o); return o },
     versMonde,
+    projeter, // un point de la scène (px, profondeur) -> où il tombe à l'écran
     pantin: (nom, z, echelle, donnees) => pantin3d(monde, donnees, nom, profondeur(z), echelle),
     detruire() {
       enCours = false
