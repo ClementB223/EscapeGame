@@ -36,8 +36,13 @@ export function creerBonde(d, touches, [cx, cy], ouverte) {
   }
   pose(new THREE.Mesh(new THREE.CircleGeometry(R[0] + 0.03, 48), new THREE.MeshBasicMaterial({ color: '#050B0A' })), -1.225)
   // Le bord de fonte, riveté comme le cadre du bac.
-  const fonte = papier('#5E6B66'), bord = new THREE.Group()
-  bord.add(new THREE.Mesh(new THREE.TorusGeometry(R[0] + 0.045, 0.05, 10, 56), fonte))
+  // Il est ouvert d'une encoche, en face de ce qui brille : c'est là qu'il faut amener celles des anneaux.
+  const fonte = papier('#5E6B66'), bord = new THREE.Group(), BRECHE = 0.2, tg = Math.PI / 2 + angle(CIBLE) // l'angle à l'écran de la brèche
+  const rb = R[0] + 0.045, tore = new THREE.Mesh(new THREE.TorusGeometry(rb, 0.05, 10, 56, Math.PI * 2 - BRECHE), fonte)
+  tore.rotation.z = tg + BRECHE / 2; bord.add(tore)
+  for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), fonte), t = tg + s * BRECHE / 2; b.position.set(rb * Math.cos(t), rb * Math.sin(t), 0); bord.add(b) } // les bouts arrondis
+  const fond = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.125), new THREE.MeshBasicMaterial({ color: '#050B0A' })) // le trou, noir, qui traverse le bord
+  fond.position.set((rb + 0.01) * Math.cos(tg), (rb + 0.01) * Math.sin(tg), -0.03); fond.rotation.z = tg; bord.add(fond)
   for (let i = 0; i < 8; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), papier('#93A197')), a = (i + 0.5) * Math.PI / 4; b.position.set((R[0] + 0.045) * Math.sin(a), (R[0] + 0.045) * Math.cos(a), 0.045); bord.add(b) }
   pose(bord, -1.0)
   const places = ouverte ? [CIBLE, CIBLE, CIBLE, CIBLE] : DEPART.slice(), tours = places.slice()
@@ -62,7 +67,7 @@ export function creerBonde(d, touches, [cx, cy], ouverte) {
   const eclat = new THREE.Group(), lueur = new THREE.MeshBasicMaterial({ color: '#FFF6D8', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
   for (const [l, e, r] of [[0.16, 0.012, 0], [0.16, 0.012, Math.PI / 2], [0.09, 0.008, Math.PI / 4], [0.09, 0.008, -Math.PI / 4]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(l, e), lueur); m.rotation.z = r; eclat.add(m) }
   eclat.add(new THREE.Mesh(new THREE.CircleGeometry(0.022, 16), lueur))
-  const ac = angle(CIBLE); eclat.position.set(centre.x - (R[0] + 0.01) * Math.sin(ac), centre.y + (R[0] + 0.01) * Math.cos(ac), -0.95) // comme l'encoche d'un anneau tourné de ac
+  const ac = angle(CIBLE); eclat.position.set(centre.x - (R[0] + 0.045) * Math.sin(ac), centre.y + (R[0] + 0.045) * Math.cos(ac), -0.95) // comme l'encoche d'un anneau tourné de ac
   d.ajouter(eclat); eclat.visible = !ouverte
   const justes = () => places.filter((p) => p === CIBLE).length
   let pousser = null
@@ -77,7 +82,7 @@ export function creerBonde(d, touches, [cx, cy], ouverte) {
   return {
     vivre() {
       anneaux.forEach((g, i) => { g.rotation.z += (angle(tours[i]) - g.rotation.z) * 0.45 })
-      if (eclat.visible) { const t = performance.now() / 1000, k = 0.55 + 0.45 * Math.sin(t * 2.6); lueur.opacity = 0.35 + 0.6 * k; eclat.scale.setScalar(0.8 + 0.35 * k); eclat.rotation.z = t * 0.4 }
+      if (eclat.visible) { const t = performance.now() / 1000, k = 0.55 + 0.45 * Math.sin(t * 2.6); lueur.opacity = 0.35 + 0.6 * k; eclat.scale.setScalar(0.45 + 0.25 * k); eclat.rotation.z = t * 0.4 }
     },
     // Rend vrai si la chose est libérée, faux si on est reparti avant.
     async fouiller(heros) {
