@@ -218,15 +218,14 @@ export async function salle4(finir) {
     const [r, nom] = jeu.ep === 'bonde' ? [EP_BAS, "L'éponge, sur la bonde. La pousser dans le coin"] : [EP_COTE, "L'éponge, dans le coin de l'évier. La remettre sur la bonde"]
     deplacer(ep, r, 0.15); ep.dataset.nom = "L'éponge"; ep.setAttribute('aria-label', nom)
     jeu.bougeEp = false
-    if (jeu.ep === 'bonde' && !jeu.vuEp) { jeu.vuEp = 1; await parler([P, "Je pose l'éponge sur la bonde. Rien ne s'échappe : l'eau va monter deux fois plus vite !"]) }
-    if (jeu.ep === 'cote' && !jeu.vuCote) { jeu.vuCote = 1; await parler([P, "Hop, dans le coin, l'éponge ! Elle a bu la moitié de l'évier, la gourmande."]) }
+    if (jeu.ep === 'bonde' && !jeu.vuEp) { jeu.vuEp = 1; await parler([P, "L'éponge sur la bonde : l'eau va monter deux fois plus vite !"]) }
+    if (jeu.ep === 'cote' && !jeu.vuCote) { jeu.vuCote = 1; await parler([P, "Hop, dans le coin, l'éponge !"]) }
   }
   // --- Le vinaigre : on le verse sur le levier, le calcaire grésille et fond. ---
   const zFlacon = zone(touches, 'flacon', 'Un flacon de vinaigre blanc', [FLACON[0] - 50, FLACON[1] - 135, 110, 140], async () => {
     if (jeu.parti || jeu.occupe) return
     if (jeu.verse) return parler([P, 'Vide. Le robinet a tout bu.'])
     jeu.verse = true; jeu.occupe = true
-    parler([P, "Du vinaigre blanc ! Le chef dit que ça décape tout. Même les casseroles qu'il a brûlées."])
     const vers = d.versMonde(610, 130, 0.95)
     await anime(0.9, (k) => { flacon.position.lerpVectors(flaconPos, vers, k); flacon.position.y += Math.sin(k * Math.PI) * 0.8; flacon.rotation.z = k * 0.3 }, undefined, true)
     await anime(0.45, (k) => { flacon.rotation.z = 0.3 + k * 1.45 }, undefined, true)
@@ -241,7 +240,7 @@ export async function salle4(finir) {
     await retour
     for (const m of tartre) m.visible = false
     jeu.libre = true; jeu.occupe = false
-    await parler([P, 'Ça grésille… La croûte fond !'], [H, 'Le vinaigre, ça décape tout. Même ma dignité.'])
+    await parler([P, 'Ça grésille… La croûte fond !'])
   })
   // --- Le gant : le poisson l'enfile sur sa nageoire. La chaînette savonneuse ne lui échappe plus. ---
   const zGant = zone(touches, 'gant', 'Un gant de vaisselle, pendu à un clou', [GANT[0] - 55, GANT[1] - 5, 110, 140], async () => {
@@ -264,7 +263,6 @@ export async function salle4(finir) {
     if (jeu.parti || jeu.occupe) return
     if (jeu.glace) return parler([P, "Le bac à glaçons est vide. Et l'évier n'a presque pas bougé."])
     jeu.glace = true; jeu.occupe = true
-    parler([P, "Des glaçons ! Si j'en mets plein dans l'évier, l'eau montera jusqu'à la bosse."])
     await anime(0.5, (k) => { bac.rotation.z = k * 0.9 }, undefined, true)
     const departs = glacons.map((c) => { const p = new THREE.Vector3(); c.m.getWorldPosition(p); bac.remove(c.m); d.ajouter(c.m); c.m.position.copy(p); return p })
     glacons.forEach((c, i) => { c.x = 960 + i * 48 + Math.random() * 20; c.z = -0.6 + Math.random() * 1.2 })
@@ -277,7 +275,7 @@ export async function salle4(finir) {
     if (!jeu.eponge) niveau[1] = Math.max(TROP_PLEIN, niveau[1] - 6)
     await anime(0.5, (k) => { bac.rotation.z = 0.9 * (1 - k) }, undefined, true)
     jeu.occupe = false
-    await parler([P, "… Elle a monté d'un millimètre. Peut-être deux."], [H, "Bravo, gamin. T'as fait un cocktail."])
+    await parler([P, "Des glaçons pour faire monter l'eau… Elle a monté d'un millimètre."])
   })
   zGlace.dataset.z = 0.8
   zFlacon.dataset.z = 0.95
@@ -288,16 +286,14 @@ export async function salle4(finir) {
     jeu.tireLampe = 0; jeu.noir = !jeu.noir; sons.tinte(); bruitage('[clic]')
     lum.hemi.intensity = jour.hemi * (jeu.noir ? 0.3 : 1); lum.lampe.intensity = jour.lampe * (jeu.noir ? 0.3 : 1)
     ampoule.material.emissiveIntensity = jeu.noir ? 0 : 1.2; ampouleLueur.intensity = jeu.noir ? 0 : 2.5
-    if (jeu.noir && !jeu.vuLampe) { jeu.vuLampe = 1; parler([P, "Une deuxième chaînette ! C'est peut-être celle-là, la bonne…"], [P, "… Ah. C'était la lumière du placard."], [H, 'Rallume. Je ne vois plus mes pinces, et elles sont grosses.']) }
+    if (jeu.noir && !jeu.vuLampe) { jeu.vuLampe = 1; parler([P, "Une deuxième chaînette ! … Ah non. C'était la lumière du placard."]) }
   }, () => parler([P, 'Une chaînette, sous l\'évier. Il faut tirer vers le bas.']))
   zone(touches, 'homard', 'Le homard', [930, 440, 290, 180], () => document.querySelector('#b-aide').click())
   piste(touches, 'tropplein', 'Un petit trou en haut de l\'évier', [1190, 250, 85, 80], () => parler(
-    [P, "Un petit trou, en haut de l'évier. Une sortie secrète ?"],
-    [P, "Le trop-plein. Il se jette dans le même tuyau, juste après la bonde. Et je n'y passe même pas la tête."]
+    [P, "Un petit trou, en haut de l'évier. Le trop-plein : je n'y passe même pas la tête."]
   ), [P, "Le trop-plein. Trop petit, et il mène au même endroit."])
   piste(touches, 'bidon', 'Les bidons de produit', [1600, 630, 250, 370], () => parler(
-    [P, "Du produit vaisselle ! Ça glisse, ça mousse. Ça pousserait l'eau dans le tuyau ?"],
-    [H, "Ça pique les yeux, surtout. Et pour dévisser un bouchon, il faut des doigts. Montre-moi tes doigts."]
+    [P, "Du produit vaisselle. Et pour dévisser un bouchon, il faut des doigts."]
   ), [P, 'Les bidons. Pas de doigts, pas de bouchon.'])
   piste(touches, 'seau', 'Un seau', [140, 720, 440, 310], () => parler(
     [P, "Un seau ! Si je saute dedans, on m'emportera dehors ?"],
@@ -320,8 +316,8 @@ export async function salle4(finir) {
     await anime(0.5, (k) => { jeu.secoue = -0.1 * Math.sin(k * Math.PI * 4) * (1 - k) })
     jeu.secoue = 0; jeu.secouant = false
     if (jeu.occupe) return
-    if (!jeu.bloque++) parler([P, 'Coincé ! Le levier ne bouge pas.'], [P, "Tout autour, c'est blanc et dur. Une croûte de calcaire."])
-    else parler([P, 'Toujours coincé. Cette croûte blanche…'])
+    if (!jeu.bloque++) parler([P, 'Coincé ! Une croûte blanche tout autour du levier.'])
+    else parler([P, 'Toujours coincé.'])
   }
   const simple = () => etat.reglages.simple
   zRob.addEventListener('pointerdown', (e) => { if (simple() || e.button) return; zRob.setPointerCapture(e.pointerId); couler(true) })
@@ -339,9 +335,9 @@ export async function salle4(finir) {
     if (jeu.eponge) { jeu.tire = 0; sons.cran(); return parler([P, "La bonde ne se soulève pas : l'éponge est assise dessus."]) }
     if (!jeu.gant) { // la chaînette est savonneuse : sans quelque chose qui accroche, elle file entre les nageoires
       jeu.tire = 0; sons.cran(); bruitage('[la chaînette glisse]')
-      if (!jeu.glisse++) return parler([P, 'La chaînette glisse ! Pleine de savon, impossible de la tenir.'], [H, 'Des nageoires savonneuses sur une chaînette savonneuse. Il te faudrait quelque chose qui accroche.'])
-      if (jeu.mousse < 0.15 && !jeu.ditRince) { jeu.ditRince = 1; return parler([P, 'Même rincée, elle glisse. Le savon est incrusté dans les maillons.']) }
-      return parler([P, 'Elle glisse encore. Il me faut quelque chose qui accroche.'])
+      if (!jeu.glisse++) return parler([P, 'La chaînette glisse ! Pleine de savon, impossible de la tenir.'])
+      if (jeu.mousse < 0.15 && !jeu.ditRince) { jeu.ditRince = 1; return parler([P, 'Même rincée, elle glisse. Il me faut quelque chose qui accroche.']) }
+      return parler([P, 'Elle glisse encore.'])
     }
     const clavier = zBonde.matches(':focus-visible')
     jeu.occupe = true; jeu.ouvert = false; jeu.tire = 95; sons.bouchon(); bruitage('[POP]')
@@ -351,7 +347,7 @@ export async function salle4(finir) {
       sons.clapot(); await pause(0.4)
       await anime(0.3, (k) => { jeu.tire = 95 * (1 - k) }); sons.cran()
       jeu.occupe = false
-      return parler([P, "L'eau monte dans le tuyau, et elle s'arrête avant la bosse."], [P, "Pile à la même hauteur que dans l'évier."])
+      return parler([P, "L'eau monte dans le tuyau… et s'arrête avant la bosse. Pile à la hauteur de l'évier."])
     }
     jeu.parti = true; zBonde.hidden = zRob.hidden = true
     Object.assign(heros, { fixe: true, sens: 1, vigueur: 1 })
@@ -373,5 +369,5 @@ export async function salle4(finir) {
     finir()
   }
   const aider = () => indices('s4', INDICES)
-  return { aider, debut: () => parler([H, "Bienvenue dans l'évier. C'est comme l'aquarium, avec moins de gravier et plus de spaghettis."], [P, 'Et la mer ?'], [H, "Au bout du tuyau. Mais il fait une bosse, regarde. Sans élan, l'eau ne passe pas."], [P, "Et pourquoi c'est plein de mousse ?"], [H, 'Le plongeur a eu la main lourde sur le produit. Comme toujours.']) }
+  return { aider, debut: () => parler([H, "Bienvenue dans l'évier. C'est comme l'aquarium, avec moins de gravier et plus de spaghettis."], [P, 'Et la mer ?'], [H, "Au bout du tuyau. Mais il fait une bosse, regarde. Sans élan, l'eau ne passe pas."]) }
 }
