@@ -10,6 +10,18 @@ import { remettreAZero, etat } from './etat.js'
 import { EQUIPE } from './equipe.js'
 const $ = (s) => document.querySelector(s)
 
+// Une image plein cadre (ardoise, assiette) ne couvre que le 16:9 : sur un écran plus large ou plus haut, on prolonge
+// son fond jusqu'aux bords, et (fondu) ses bords s'y fondent, pour ne plus voir la salle derrière.
+function etendre(p, couleur, fondu = false) {
+  const m = marges(), fond = document.createElement('div')
+  Object.assign(fond.style, { position: 'absolute', left: -m.x - 4 + 'px', top: -m.y - 4 + 'px', width: 1928 + 2 * m.x + 'px', height: 1088 + 2 * m.y + 'px', background: couleur })
+  p.prepend(fond)
+  const img = p.querySelector('img')
+  if (fondu && img && (m.x > 1 || m.y > 1)) {
+    const bord = 'transparent, #000 5%, #000 95%, transparent'
+    img.style.maskImage = img.style.webkitMaskImage = m.x > 1 ? `linear-gradient(90deg, ${bord})` : `linear-gradient(${bord})`
+  }
+}
 export async function mer() {
   const { poser } = await charger('fin')
   // --- Décor : le dessin 2D de la mer, en volume, au cadrage de l'aquarium (decorfin.js) ---
@@ -23,6 +35,7 @@ export async function mer() {
   const heros = creerHeros(4, 24, [520, 540, 1640, 860], [200, 700], b.souffler)
   Object.assign(heros, { fixe: true, sens: 1 })
   const ardoise = poser('ardoise', 0, 8); ardoise.style.opacity = 0
+  etendre(ardoise, 'radial-gradient(ellipse at 50% 40%, #12262D, #070D10 75%)', true)
   ardoise.insertAdjacentHTML('beforeend', '<div class="finale"><i>Plat du jour</i><b>Table 7</b><em>Poisson et homard grillés</em></div>')
   // Travelling final : les deux évadés nagent vers le large, la caméra les suit en plongeant vers le phare.
   async function travelling() {
@@ -95,11 +108,8 @@ function generique() {
 export async function assiette() {
   const { poser } = await charger('fin')
   const avant = Map.prototype.get.call(ancres, P) // le poisson de l'assiette prend la parole : on rendra la sienne au vrai poisson
-  const p = poser('assiette', 0, 30), m = marges()
-  // Sur un écran plus large (ou plus haut) que l'image, la nappe continue jusqu'aux bords : on ne voit plus la salle derrière.
-  const nappe = document.createElement('div')
-  Object.assign(nappe.style, { position: 'absolute', left: -m.x - 4 + 'px', top: -m.y - 4 + 'px', width: 1928 + 2 * m.x + 'px', height: 1088 + 2 * m.y + 'px', background: '#A6A199' })
-  p.prepend(nappe)
+  const p = poser('assiette', 0, 30)
+  etendre(p, '#A6A199') // la nappe continue jusqu'aux bords
   const h = creerHeros(31, 0, [0, 0, 1, 1], [960, 550], null, true) // par-dessus la 3D, en papier
   Object.assign(h, { fixe: true, rot: 4, vigueur: 0.2 }); h.el.parentElement.style.scale = 1.9; h.el.parentElement.style.transformOrigin = '960px 550px'
   sons.tinte(); bruitage('[cling]')
