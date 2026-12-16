@@ -218,7 +218,7 @@ export async function salle5(finir) {
     }
     const arret = c.peint ? finDe(c) - 130 - mx : 200
     await anime(0.5, (k) => { heros.x = mx + dx * arret * k; heros.y = my + dy * arret * k }, entree)
-    sons.cran(); bruitage('[BONK — une minute de perdue]'); heros.vigueur = 0; heros.tremble = 1
+    sons.cran(); bruitage('[BONK]'); heros.vigueur = 0; heros.tremble = 1
     penalite(PERTE); reveler(id)
     const choc = { mur: 'Un mur. Mon nez confirme.', grille: 'Une grille. Je passe la tête, pas le reste.', vase: "De la vase jusqu'aux ouïes. Je ressors à reculons." }[c.nature]
     const moqueries = [[H, 'Une minute, gamin. Le chef, lui, ne perd pas une minute.'], [H, 'Tu sondes, ou tu te cognes ? Il faut choisir.'], [H, 'Encore une minute. À ce rythme, tu seras servi tiède.']]
@@ -241,7 +241,7 @@ export async function salle5(finir) {
     for (const id of ids) {
       const c = CONDUITS[id], z = zones[id]; if (!z) continue
       const nom = c.connu ? (c.nature === 'mer' ? `${c.nom} : la mer ! Y aller` : `${c.nom} : ${NATURES[c.nature].dit}`)
-        : bulles ? `${c.nom} : envoyer une onde (${bulles} bulle${bulles > 1 ? 's' : ''})` : `${c.nom} : y aller sans savoir (−1 min si c'est bouché)`
+        : bulles ? `${c.nom} : envoyer une onde (${bulles} bulle${bulles > 1 ? 's' : ''})` : `${c.nom} : y aller sans savoir`
       z.dataset.nom = nom; z.setAttribute('aria-label', nom)
       z.classList.toggle('sortie', c.connu && c.nature === 'mer')
     }

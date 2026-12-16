@@ -195,9 +195,18 @@ export async function salle2(finir) {
     jeu.parti = true; zBouchon.hidden = true
     Object.assign(heros, { fixe: true, sens: 1, vigueur: 1 })
     const { x, y } = heros
-    await anime(0.5, (k) => { heros.x = x + (1440 - x) * k; heros.y = y + (780 - y) * k })
-    sons.grosseBulle(); bruitage('[GLOUP]'); b.eclater(1480, 920, 20)
-    await anime(0.5, (k) => { heros.rot = 85 * Math.min(1, k * 2); heros.x = 1440 + 40 * k; heros.y = 780 + 420 * k }, entree)
+    // Il file au-dessus de la bonde, puis l'évacuation l'aspire : il tourne, rapetisse et s'efface dans le trou.
+    // (Il ne descend jamais sous le fond du bac : on ne le voit pas traverser le décor.)
+    const BX = 1480, BY = 984, BZ = -0.42 // la bonde (decor2.js : XB, SOL, ZB) ; le poisson glisse jusqu'à sa profondeur
+    await anime(0.6, (k) => { heros.x = x + (BX - x) * k; heros.y = y + (BY - 110 - y) * k; heros.pantin.prof?.(PH + (BZ - PH) * k) })
+    sons.grosseBulle(); bruitage('[GLOUP]'); b.eclater(BX, BY, 20)
+    await anime(0.9, (k) => {
+      const r = 50 * (1 - k), a = k * 9
+      heros.x = BX + Math.cos(a) * r; heros.y = BY - 110 * (1 - k) ** 2 + Math.sin(a) * r * 0.3
+      heros.rot = 90 * Math.min(1, k * 2) + k * 160; heros.taille = Math.max(0.02, 1 - k * 0.97)
+      heros.pantin.opacite?.(Math.min(1, (1 - k) * 2.5))
+    }, entree)
+    heros.pantin.voir?.(false); if (heros.el) heros.el.style.visibility = 'hidden'
     finir()
   }
   const aider = () => jeu.monte === 1 ? parler([H, "L'évacuation est ouverte. Plonge, avant que je change d'avis pour toi."]) : indices('s2', INDICES)

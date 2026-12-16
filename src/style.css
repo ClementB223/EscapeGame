@@ -249,7 +249,7 @@ body:not(.reperes) .zone.sortie:not(:hover):not(:focus-visible)::after { opacity
 @keyframes blesse { 50% { background:var(--saumon); color:var(--noir) } }
 .alerte { position:fixed; inset:0; z-index:8; pointer-events:none; box-shadow:inset 0 0 0 0 #A93A28; background:radial-gradient(ellipse at center,transparent 45%,#A93A2899 100%); animation:alerte 1.2s steps(6) forwards }
 @keyframes alerte { 0% { opacity:0 } 15% { opacity:1 } 35% { opacity:.4 } 50% { opacity:.9 } 100% { opacity:0 } }
-.moins { position:fixed; z-index:9; left:50%; top:50%; translate:-50% -50%; rotate:-6deg; padding:.1em .5em .15em; background:var(--brique); color:var(--blanc); font:900 6em/1 var(--titre); box-shadow:6px 8px 0 #0B222980; pointer-events:none; animation:moins 3s forwards }
+.moins { position:fixed; z-index:9; left:50%; top:50%; translate:-50% -50%; rotate:-6deg; color:#E3321E; font:900 9em/1 var(--titre); -webkit-text-stroke:.03em #2A0A06; paint-order:stroke fill; text-shadow:0 0 .25em #E3321E99, .04em .05em 0 #0B2229AA; pointer-events:none; animation:moins 3s forwards }
 @keyframes moins {
   0% { scale:3; opacity:0 } 8% { scale:1; opacity:1 } 12% { scale:1.08 } 16% { scale:1 }
   55% { translate:-50% -50%; scale:1; opacity:1 }
