@@ -287,15 +287,24 @@ async function refletArdoise() {
   const c = document.createElement('canvas')
   c.width = L; c.height = HT
   const g = c.getContext('2d'), [x, y, w, h] = [645, 185, 215, 185]
-  g.globalAlpha = 0.5
-  g.fillStyle = '#0B2229'; g.fillRect(x, y, w, h)
-  g.strokeStyle = '#E9705C'; g.globalAlpha = 0.2; g.lineWidth = 9; g.strokeRect(x - 4.5, y - 4.5, w + 9, h + 9)
-  g.globalAlpha = 0.5
+  // Un reflet n'a pas de bords nets : l'ardoise sombre se fond dans la vitre, son cadre n'est qu'une lueur.
+  g.filter = 'blur(16px)'; g.globalAlpha = 0.3
+  g.fillStyle = '#0B2229'; g.fillRect(x + 6, y + 6, w - 12, h - 12)
+  g.filter = 'blur(4px)'; g.strokeStyle = '#E9705C'; g.globalAlpha = 0.12; g.lineWidth = 7; g.strokeRect(x - 3, y - 3, w + 6, h + 6)
+  g.save()
   g.translate(x + w / 2, 0); g.scale(-1, 1) // lu dans la vitre : à l'envers
   g.fillStyle = '#EADFCB'; g.textAlign = 'center'
+  g.filter = 'blur(0.8px)'; g.globalAlpha = 0.42
   g.font = '40px "Caveat Brush"'; g.fillText('Plat du jour', 0, y + 62)
   g.font = '54px "Caveat Brush"'; g.fillText('Table 7', 0, y + 116)
-  g.filter = 'blur(5px)'; g.globalAlpha = 0.25
+  g.filter = 'blur(5px)'; g.globalAlpha = 0.22
   g.font = '24px "Caveat Brush"'; g.fillText('poisson et', 0, y + 146); g.fillText('homard grillés', 0, y + 170)
+  g.restore()
+  // Deux traînées de lumière en biais : c'est une vitre, pas un tableau.
+  g.filter = 'blur(6px)'; g.fillStyle = '#F4FBFA'
+  for (const [dx, l, a] of [[40, 26, 0.07], [120, 10, 0.05]]) {
+    g.globalAlpha = a; g.beginPath(); g.moveTo(x + dx, y - 20); g.lineTo(x + dx + l, y - 20); g.lineTo(x + dx + l - 90, y + h + 20); g.lineTo(x + dx - 90, y + h + 20); g.closePath(); g.fill()
+  }
+  g.filter = 'none'; g.globalAlpha = 1
   return c
 }
