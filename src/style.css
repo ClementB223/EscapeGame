@@ -89,7 +89,8 @@ body:not(.titre) #accueil { translate:0 -100%; opacity:0 }
 #menu-aide[hidden],#rappel-aide[hidden] { display:none }
 #outils #menu-aide button { white-space:nowrap; text-align:left; background:var(--noir); color:var(--blanc) }
 #outils #menu-aide button b { color:var(--saumon); margin-left:.4em }
-#outils #menu-aide button:hover b { color:var(--noir) }
+#outils #menu-aide button:is(:hover,:focus-visible) { background:var(--blanc); color:var(--noir) }
+#outils #menu-aide button:is(:hover,:focus-visible) b { color:#B8432E }
 #rappel-aide { position:absolute; top:calc(100% + 10px); left:0; padding:.3em .7em; white-space:nowrap; background:var(--blanc); color:var(--noir); font:400 1.05em/1.2 var(--titre); pointer-events:none; animation:rappel-texte 5s both }
 #rappel-aide b { display:inline-grid; place-items:center; width:1.4em; height:1.4em; margin-right:.3em; border-radius:50%; background:var(--saumon) }
 #b-aide.rappel { animation:rappel 1s 3 }
