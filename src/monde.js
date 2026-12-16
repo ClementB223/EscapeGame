@@ -81,17 +81,21 @@ export function creerHomard(z, prof, x, pied, echelle = 1) {
 // « place » = [x, y des pieds, taille]. Taille 0 : absent. Il entre et sort en fondu, à sa place,
 // au lieu de grandir depuis rien. Quand il s'éloigne (ou si « dos » est vrai), on le voit de dos.
 export function creerChef(z, prof, place) {
-  const p = figure('chef', prof, z, 'chef'), c = { place, vite: 0.12, dos: false }
-  let el, dos
-  if (p.el) { el = p.el.parentNode; dos = image(p.el, '/img/perso/chef_dos.webp', [46, 0, 155.5, 431]); dos.style.zIndex = 1 } else p.ajouter('dos', '/img/perso/chef_dos.webp', [46, 0, 155.5, 431])
-  let s = place.slice(), vis = place[2] > 0 ? 1 : 0, pas = 0, deDos = false
+  const p = figure('chef', prof, z, 'chef'), c = { place, vite: 0.12, dos: false, marche: false, leve: 0, cache: false, ou: place } // leve : il tend un bras vers le haut
+  // Deux poses de marche, de face (corps, pas) et de dos : l'une a la jambe gauche devant, l'autre la droite.
+  let el
+  const dos = ['/img/perso/chef_dos.webp', '/img/perso/chef_dos_pas.webp'].map((src, i) => {
+    if (p.el) { el = p.el.parentNode; const e = image(p.el, src, [46, 0, 155.5, 431]); e.style.zIndex = 1; return (oui) => voir(e, oui) }
+    p.ajouter('dos' + i, src, [46, 0, 155.5, 431]); return (oui) => p.montrer('dos' + i, oui)
+  })
+  let s = place.slice(), vis = place[2] > 0 ? 1 : 0, pas = 0, deDos = false, leve = 0
   ancres.set(CHEF, () => vis > 0.5 ? { x: s[0], y: s[1] - p.h * s[2] - 10 } : null)
   chaqueImage((t, dt) => {
     const cible = c.place, la = cible[2] > 0
     if (la && vis === 0) s = cible.slice()
     if (la) s = s.map((a, i) => a + (cible[i] - a) * c.vite)
     vis = Math.max(0, Math.min(1, vis + (la ? dt / 0.6 : -dt / 0.5)))
-    const avance = la && (Math.abs(cible[2] - s[2]) > 0.04 || Math.abs(cible[0] - s[0]) > 12)
+    const avance = la && (c.marche || Math.abs(cible[2] - s[2]) > 0.04 || Math.abs(cible[0] - s[0]) > 12)
     const marche = avance || (vis > 0 && vis < 1)
     if (avance) deDos = cible[2] < s[2] - 0.02
     if (marche) pas += dt
@@ -100,9 +104,11 @@ export function creerChef(z, prof, place) {
     const appui = Math.sin(pas * 6.5), saut = marche ? Math.abs(appui) * 9 * s[2] : 0
     p.poser(s[0], s[1] - p.h * s[2] / 2 - saut, marche ? appui * 2.4 : Math.sin(t * 0.8) * 0.4, 1, s[2])
     const b = marche ? 11 : 2, w = marche ? 6.5 : 1, ph = marche ? pas : t
-    p.tourner('bras_g', Math.sin(ph * w) * b); p.tourner('bras_d', -Math.sin(ph * w) * b)
-    p.montrer('corps', !vu)
-    if (el) { voir(dos, vu); el.style.opacity = Math.round(vis * 6) / 6; voir(el, vis > 0) } else { p.montrer('dos', vu); p.opacite(Math.round(vis * 6) / 6); p.voir(vis > 0) }
+    p.tourner('bras_g', Math.sin(ph * w) * b); leve += (c.leve - leve) * 0.35; p.tourner('bras_d', -Math.sin(ph * w) * b * (1 - leve) - 165 * leve)
+    // On change de jambe en l'air, entre deux appuis.
+    const j = marche ? Math.floor(pas * 6.5 / Math.PI + 0.5) % 2 : 0
+    p.montrer('corps', !vu && !j); p.montrer('pas', !vu && !!j); dos.forEach((f, i) => f(vu && i === j)); c.ou = s
+    if (el) { el.style.opacity = Math.round(vis * 6) / 6; voir(el, vis > 0 && !c.cache) } else { p.opacite(Math.round(vis * 6) / 6); p.voir(vis > 0 && !c.cache) }
   })
   return c
 }
