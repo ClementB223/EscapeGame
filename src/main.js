@@ -16,7 +16,7 @@ import { graisse } from './graisse.js'
 import { salle5 } from './salle5.js'
 import { salle6 } from './salle6.js'
 import { mer, assiette } from './fin.js'
-import { imagesPretes } from './monde.js'
+import { imagesPretes, aide } from './monde.js'
 import { vider, cinema } from './scene.js'
 import { seSouvenir } from './memoire.js'
 import { demarrer, arreter, suspendre } from './chrono.js'
@@ -69,9 +69,9 @@ if (import.meta.env.DEV) { // en développement : /?salle=3 pour aller droit à 
   const n = +new URLSearchParams(location.search).get('salle')
   if (n) { etat.salle = n; etat.crans = etat.sel = 0; etat.ticket = false }
 }
-let salle
+let salle, calme = Date.now(), dernierRappel = 0 // calme : depuis quand on n'a pas demandé d'aide (pour le rappel du homard)
 async function ouvrir(n) {
-  arreter3d(); vider()
+  arreter3d(); vider(); calme = Date.now() // une nouvelle salle : le rappel du homard attend un peu
   if ($('#b-plan')) $('#b-plan').hidden = true // le plan des conduits : seulement dans leur salle
   salle = await SALLES[n](() => passer(n + 1), assiette)
   preparer3d()
@@ -126,7 +126,34 @@ $('#jouer').addEventListener('click', () => {
 })
 $('#reprendre').addEventListener('click', lancer)
 if (session.lire('go')) { session.oter('go'); pret.then(lancer, () => {}) }
-$('#b-aide').addEventListener('click', () => salle.aider())
+// Le homard : un petit menu. Un nouveau conseil coûte 15 secondes ; revoir le dernier est gratuit.
+const bAide = $('#b-aide'), menuAide = document.createElement('div')
+menuAide.id = 'menu-aide'; menuAide.hidden = true
+menuAide.innerHTML = '<button type="button" data-revoir="">Un nouveau conseil <b>−15 s</b></button><button type="button" data-revoir="1">Revoir le dernier <b>gratuit</b></button>'
+$('#outils').append(menuAide); bAide.setAttribute('aria-expanded', 'false'); bAide.setAttribute('aria-controls', 'menu-aide')
+const fermerAide = () => { menuAide.hidden = true; bAide.setAttribute('aria-expanded', 'false') }
+bAide.addEventListener('click', () => {
+  calme = Date.now(); rappel.hidden = true; bAide.classList.remove('rappel')
+  menuAide.hidden = !menuAide.hidden; bAide.setAttribute('aria-expanded', String(!menuAide.hidden))
+  if (!menuAide.hidden) menuAide.querySelector('button').focus()
+})
+menuAide.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return
+  fermerAide(); aide.revoir = !!b.dataset.revoir; bAide.focus()
+  try { salle.aider() } finally { aide.revoir = false }
+})
+addEventListener('pointerdown', (e) => { if (!menuAide.hidden && !e.target.closest('#menu-aide,#b-aide')) fermerAide() }, true)
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menuAide.hidden) { fermerAide(); bAide.focus() } })
+// De temps en temps, s'il y a longtemps qu'on n'a rien demandé, le bouton saute avec un « ! » : on peut demander.
+const rappel = document.createElement('span'); rappel.id = 'rappel-aide'; rappel.hidden = true; rappel.setAttribute('aria-hidden', 'true')
+rappel.innerHTML = '<b>!</b> Bloqué ? Le homard aide (−15 s)'; $('#outils').append(rappel)
+
+setInterval(() => {
+  const libre = !$('#outils').hidden && !document.body.classList.contains('cinema') && menuAide.hidden && !document.querySelector('dialog[open]') && $('#parole').hidden
+  if (!libre || Date.now() - calme < 100000 || Date.now() - dernierRappel < 120000) return
+  dernierRappel = Date.now(); rappel.hidden = false; bAide.classList.remove('rappel'); void bAide.offsetWidth; bAide.classList.add('rappel')
+  setTimeout(() => { rappel.hidden = true; bAide.classList.remove('rappel') }, 5000)
+}, 3000)
 
 // Le temps est écoulé : la table 7 est servie.
 function servi() {

@@ -6,6 +6,7 @@ import { chaqueImage } from './temps.js'
 import { parleEnCours } from './parole.js'
 import { etat, sauver, marquer } from './etat.js'
 import { parler } from './parole.js'
+import { penalite } from './chrono.js'
 export const HOMARD = 'Le homard', VOUS = 'Vous', CHEF = 'Le chef', CREVETTE = 'La crevette'
 export const voir = (el, oui) => { el.style.visibility = oui ? 'visible' : 'hidden' }
 export const touche = (e) => e.key === ' ' || e.key === 'Enter'
@@ -115,10 +116,17 @@ export function creerChef(z, prof, place) {
   return c
 }
 
-// Trois paliers d'indice par salle, le dernier donne la solution.
+// Trois paliers d'indice par salle, le dernier donne la solution. Un nouveau conseil coûte 15 secondes ;
+// revoir le dernier, ou redemander quand le homard n'a plus rien à dire, est gratuit.
+// etat.indices[cle] : combien de conseils de cette liste on a déjà eus.
+export const aide = { revoir: false, PRIX: 15 }
 export function indices(cle, liste) {
-  const n = etat.indices[cle] || 0
-  etat.indices[cle] = Math.min(liste.length - 1, n + 1); etat.demandes++; sauver()
+  const n = Math.min(etat.indices[cle] || 0, liste.length)
+  if (aide.revoir || n >= liste.length) {
+    if (!n) return parler([HOMARD, "Je ne t'ai encore rien dit, gamin. Demande d'abord."])
+    return parler(...liste[n - 1])
+  }
+  etat.indices[cle] = n + 1; etat.demandes++; sauver(); penalite(aide.PRIX)
   return parler(...liste[n])
 }
 

@@ -85,6 +85,17 @@ body:not(.titre) #accueil { translate:0 -100%; opacity:0 }
 #outils button:hover { background:var(--blanc); color:var(--noir) }
 #outils .icone { width:48px; padding:0; display:grid; place-items:center }
 #outils .icone { position:relative }
+#menu-aide { position:absolute; top:calc(100% + 8px); left:0; display:flex; flex-direction:column; gap:.4em }
+#menu-aide[hidden],#rappel-aide[hidden] { display:none }
+#outils #menu-aide button { white-space:nowrap; text-align:left; background:var(--noir); color:var(--blanc) }
+#outils #menu-aide button b { color:var(--saumon); margin-left:.4em }
+#outils #menu-aide button:hover b { color:var(--noir) }
+#rappel-aide { position:absolute; top:calc(100% + 10px); left:0; padding:.3em .7em; white-space:nowrap; background:var(--blanc); color:var(--noir); font:400 1.05em/1.2 var(--titre); pointer-events:none; animation:rappel-texte 5s both }
+#rappel-aide b { display:inline-grid; place-items:center; width:1.4em; height:1.4em; margin-right:.3em; border-radius:50%; background:var(--saumon) }
+#b-aide.rappel { animation:rappel 1s 3 }
+@keyframes rappel { 0%,100% { translate:0 0 } 20% { translate:0 -14px } 40% { translate:0 0 } 55% { translate:0 -6px } 70% { translate:0 0 } }
+@keyframes rappel-texte { from { opacity:0; translate:0 -6px } 8%,85% { opacity:1; translate:0 0 } to { opacity:0 } }
+@media (prefers-reduced-motion: reduce) { #b-aide.rappel { animation:none } }
 #outils .portrait { width:42px; aspect-ratio:240/224; background:url(/img/perso/portraits.webp) calc(var(--face,0) * 100% / 3) 0/400% 200% no-repeat }
 #outils .icone .souvenir-bulles { position:absolute; inset:0; width:100%; height:100%; stroke-width:1.6 }
 #outils .icone svg { width:30px; height:30px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
