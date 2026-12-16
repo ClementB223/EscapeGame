@@ -270,9 +270,16 @@ export async function diorama(n, reglages = {}) {
       if (x.emissiveMap) x.emissiveIntensity = oui ? av.i * 1.35 + 0.06 : av.i
     }
   })
+  // Pendant qu'on appuie, la surbrillance s'efface : on voit l'objet réagir tel qu'il est (le tuyau qui gonfle et rosit).
+  let eteint = false
+  const presser = (oui) => {
+    if (oui === eteint || !allume) return
+    eteint = oui; eclairer(allume, !oui); for (const c of liseres) c.visible = !oui
+  }
   const survoler = (zoneEl) => {
     if (zoneEl === zoneVisee) return
-    if (allume) eclairer(allume, false)
+    if (allume && !eteint) eclairer(allume, false)
+    eteint = false
     for (const c of liseres) c.removeFromParent()
     zoneVisee?.classList.remove('vise')
     allume = null; liseres = []; flaque.intensity = 0; zoneVisee = zoneEl; scene.style.cursor = zoneEl ? 'pointer' : ''
@@ -305,14 +312,17 @@ export async function diorama(n, reglages = {}) {
   // Hors du rectangle, appuyer sur l'objet visé vaut appuyer sur sa zone : on lui passe l'appui et on lui confie le pointeur,
   // pour que maintenir (mordre le tuyau) et glisser (tirer le levier) marchent aussi, et que le clic qui suit tombe sur elle.
   const appuyer = (e) => {
+    presser(true)
     if (!zoneVisee || e.target.closest?.('.zone,button,dialog')) return
     const { clientX, clientY, pointerId, pointerType, button, buttons, isPrimary } = e
     zoneVisee.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX, clientY, pointerId, pointerType, button, buttons, isPrimary }))
     try { zoneVisee.setPointerCapture(pointerId) } catch { /* pointeur déjà relâché */ }
   }
   const cliquer = (e) => { if (zoneVisee && !e.target.closest?.('.zone,button,dialog')) zoneVisee.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: e.clientX, clientY: e.clientY })) }
+  const relacher = () => presser(false)
   const surFocus = (e) => survoler(e.target.closest?.('.zone') || null)
-  addEventListener('pointermove', bouger); scene.addEventListener('pointerdown', appuyer); scene.addEventListener('click', cliquer); scene.addEventListener('focusin', surFocus)
+  addEventListener('pointermove', bouger); scene.addEventListener('pointerdown', appuyer, true); scene.addEventListener('click', cliquer); scene.addEventListener('focusin', surFocus)
+  addEventListener('pointerup', relacher); addEventListener('pointercancel', relacher)
   const oublier = () => { liens.clear(); zoneVisee = null } // la salle a bougé : on relie de nouveau
   addEventListener('resize', oublier)
 
@@ -443,7 +453,7 @@ export async function diorama(n, reglages = {}) {
     detruire() {
       enCours = false
       removeEventListener('pointermove', suivre); removeEventListener('resize', recadrer); scene.style.overflow = ''
-      removeEventListener('pointermove', bouger); scene.removeEventListener('pointerdown', appuyer); scene.removeEventListener('click', cliquer); scene.removeEventListener('focusin', surFocus); removeEventListener('resize', oublier)
+      removeEventListener('pointermove', bouger); scene.removeEventListener('pointerdown', appuyer, true); removeEventListener('pointerup', relacher); removeEventListener('pointercancel', relacher); scene.removeEventListener('click', cliquer); scene.removeEventListener('focusin', surFocus); removeEventListener('resize', oublier)
       delete ancres.get
       for (const k in profAncre) delete profAncre[k]
       renderer.dispose()

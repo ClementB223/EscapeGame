@@ -76,7 +76,25 @@ export async function decor1(d) {
   const chemin = new THREE.CatmullRomCurve3([[1597, -80], [1604, 160], [1609, 380], [1604, 600], [1592, 750], [1560, 850], [1500, 896], [1428, 903]].map(([x, y]) => new THREE.Vector3(X(x, PT), Y(y, PT), PT)), false, 'centripetal')
   const tuyau = (r, m, nom) => ajoute(new THREE.Mesh(new THREE.TubeGeometry(chemin, 120, r, 18), m), nom)
   tuyau(0.125, new THREE.MeshStandardMaterial({ map: tRayures, roughness: 0.8 }), 'tuyau')
-  tuyau(0.25, new THREE.MeshStandardMaterial({ map: tRayures, color: '#FFB3A0', roughness: 0.6, transparent: true }), 'tuyau_gonfle').castShadow = false
+  // Le tuyau mordu : une poche d'air enfle dans le coude (comme sur le dessin d'origine), et le caoutchouc rosit.
+  const gonfle = tuyau(0.125, new THREE.MeshStandardMaterial({ map: tRayures, roughness: 0.45 }), 'tuyau_gonfle')
+  gonfle.castShadow = false; gonfle.visible = false
+  {
+    const pos = gonfle.geometry.attributes.position, S = 120, R = 19, base = pos.array.slice(), centres = []
+    for (let i = 0; i <= S; i++) centres.push(chemin.getPointAt(i / S))
+    const creme = new THREE.Color('#FFFFFF'), rose = new THREE.Color('#FF8F78')
+    gonfle.userData.gonfler = (k) => {
+      for (let i = 0; i <= S; i++) {
+        const u = i / S, c = centres[i], f = 1.05 + k * (0.35 + 2.6 * Math.exp(-(((u - 0.875) / 0.055) ** 2)) + 0.5 * Math.exp(-(((u - 0.6) / 0.25) ** 2)))
+        for (let j = 0; j < R; j++) {
+          const v = (i * R + j) * 3
+          pos.array[v] = c.x + (base[v] - c.x) * f; pos.array[v + 1] = c.y + (base[v + 1] - c.y) * f; pos.array[v + 2] = c.z + (base[v + 2] - c.z) * f
+        }
+      }
+      pos.needsUpdate = true; gonfle.geometry.computeVertexNormals(); gonfle.geometry.computeBoundingSphere()
+      gonfle.material.color.copy(creme).lerp(rose, Math.min(1, k * 1.2))
+    }
+  }
 
   // --- Le couvercle, la trappe et la cuisine qu'on devine dessus ---
   const bois = mat(C.noir), z0 = -0.45
@@ -114,7 +132,7 @@ export async function decor1(d) {
   tour(mat(C.noir), new THREE.SphereGeometry(0.15, 20, 14), 0, 0.3, 0.12); tour(mat(C.saumon), new THREE.SphereGeometry(0.1, 18, 12), 0, 0.3, 0.2); tour(mat('#F5E6CF'), new THREE.SphereGeometry(0.035, 10, 8), 0.0, 0.31, 0.29)
   ajoute(cloche, 'coupelle')
   for (let i = 0; i < 3; i++) { // les trois crans de papier, sur la vitre
-    const c = boite(1196, 96 + i * 32, 1226, 118 + i * 32, 0.1, 0.05, mat(C.encre)), bord = boite(1193, 93 + i * 32, 1229, 121 + i * 32, 0.07, 0.04, mat(C.creme))
+    const c = boite(1191, 95 + i * 32, 1231, 120 + i * 32, 0.12, 0.06, mat(C.encre)), bord = boite(1187, 92 + i * 32, 1235, 123 + i * 32, 0.07, 0.04, mat(C.creme))
     c.rotation.z = bord.rotation.z = [0, -0.05, 0.035][i]; ajoute(bord); ajoute(c, 'cran_' + (i + 1))
   }
 

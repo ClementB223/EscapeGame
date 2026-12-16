@@ -33,7 +33,9 @@ export async function salle1(finir) {
   const touches = plan('touches', 0, 20) // fixe : en 3D, c'est la caméra qui bouge
   // Les trois crans gravés sur le couvercle : ils rougissent un à un.
   const marques = [1, 2, 3].map((i) => n['cran_' + i])
-  const ROUGE = new THREE.Color('#E9705C')
+  // Un éclair à chaque cran gagné (la lampe existe dès le chargement, éteinte : l'ajouter en cours de jeu ferait geler l'image).
+  const eclair = new THREE.PointLight('#FFB060', 0, 3.2, 0); marques[0].parent.add(eclair)
+  const ROUGE = new THREE.Color('#FFC27A'), BRAISE = new THREE.Color('#FF7A1F'), NOIR = new THREE.Color(0)
 
   const jeu = { crans: etat.crans, k: 0, pince: false, occupe: false, parti: false, secousse: 0, rates: 0 }
 
@@ -47,9 +49,9 @@ export async function salle1(finir) {
     b.debit = jeu.pince || jeu.crans === 3 || jeu.coupe ? 0 : 1
     // Tant qu'on n'y a pas touché, le tuyau respire au rythme des bulles : l'air vient de là.
     const souffle = !jeu.mordu && !jeu.pince && jeu.crans < 3 && t % 1.8 < 0.34 ? 0.4 : 0
-    const gonfle = jeu.k < 0.08 ? souffle : Math.round(jeu.k * 5) / 5
+    const gonfle = jeu.k < 0.08 ? souffle * 0.3 : jeu.k
     n.tuyau_gonfle.visible = gonfle > 0
-    Object.assign(n.tuyau_gonfle.material, { transparent: true, opacity: gonfle })
+    if (gonfle !== jeu.gonfle) { jeu.gonfle = gonfle; if (gonfle > 0) n.tuyau_gonfle.userData.gonfler(gonfle) }
     const tr = jeu.k > 0.7 && !etat.reglages.calme ? (Math.random() - 0.5) * 0.09 : 0
     for (const o of [n.tuyau, n.tuyau_gonfle]) { const p0 = o.userData.base.position; o.position.set(p0.x + tr, p0.y + tr / 2, p0.z) }
     tuyau.style.setProperty('--k', jeu.k); tuyau.classList.toggle('pret', jeu.k > SEUIL)
@@ -57,11 +59,22 @@ export async function salle1(finir) {
     n.loquet.position.x += (jeu.crans * 0.16 + jeu.secousse * 0.004 - n.loquet.position.x) * 0.4 // la crémaillère recule d'une dent
     n.coupelle.position.y = n.coupelle.userData.base.position.y + jeu.secousse * 0.004
     n.trappe.rotation.x += ((jeu.crans === 3 ? -1.1 : 0) - n.trappe.rotation.x) * 0.25
+    // Les crans gagnés brûlent comme des braises ; le dernier gagné saute en avant puis se pose.
+    marques.forEach((m, i) => {
+      const pop = m.userData.pop = (m.userData.pop || 0) * Math.pow(0.04, dt)
+      m.scale.setScalar(1 + pop * 0.9)
+      m.position.z = m.userData.base.position.z + pop * 0.25
+      m.material.emissiveIntensity = i < jeu.crans ? 1 + pop * 2.5 + (etat.reglages.calme ? 0 : Math.sin(t * 4 + i) * 0.25) : 0
+      if (pop > 0.01 && i === jeu.crans - 1) { eclair.position.copy(m.position).z += 0.6; eclair.intensity = pop * 14 } else if (i === jeu.crans - 1) eclair.intensity = 0
+    })
   })
 
   function montrerCrans() {
     const ouvert = jeu.crans === 3
-    marques.forEach((m, i) => m.material.color.set(i < jeu.crans ? ROUGE : m.userData.couleur ??= m.material.color.clone()))
+    marques.forEach((m, i) => {
+      m.userData.couleur ??= m.material.color.clone()
+      m.material.color.copy(i < jeu.crans ? ROUGE : m.userData.couleur); m.material.emissive.copy(i < jeu.crans ? BRAISE : NOIR)
+    })
     trappe.setAttribute('aria-label', ouvert ? 'La trappe est ouverte : sauter' : 'La trappe du couvercle, fermée')
     trappe.dataset.nom = ouvert ? 'Sauter' : 'La trappe'
     trappe.classList.toggle('sortie', ouvert)
@@ -135,7 +148,7 @@ export async function salle1(finir) {
     const bulle = await b.grosse(62, 225)
     sons.cran(); bruitage('[CLAC]'); b.eclater(bulle.x, 200); jeu.secousse = 26
     const clavier = tuyau.matches(':focus-visible')
-    jeu.crans++; etat.crans = jeu.crans; sauver(); montrerCrans(); chef.place = PLACES[jeu.crans]
+    jeu.crans++; etat.crans = jeu.crans; sauver(); montrerCrans(); marques[jeu.crans - 1].userData.pop = 1; chef.place = PLACES[jeu.crans]
     jeu.occupe = false
     if (jeu.crans === 3) return ouvrir(clavier)
     sons.pas()
