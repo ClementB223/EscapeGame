@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { plan, zone, cinema, L, H as HT } from './scene.js'
-import { charger, creerHeros, creerHomard, creerChef, indices, touche, piste, HOMARD as H, VOUS as P } from './monde.js'
+import { charger, creerHeros, creerHomard, creerChef, indices, dire, touche, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
 import { chaqueImage, plusTard, anime, pause, entree } from './temps.js'
 import { etat, sauver, marquer, vu } from './etat.js'
@@ -172,7 +172,7 @@ export async function salle1(finir) {
   }, [P, 'Du gravier. Toujours du gravier. Le décorateur manquait d\'ambition.'])
 
   // --- Ce qui agit ---
-  zone(touches, 'homard', 'Le homard', [560, 660, 640, 230], () => aider())
+  zone(touches, 'homard', 'Le homard', [560, 660, 640, 230], () => document.querySelector('#b-aide').click())
   const zLoquet = zone(touches, 'loquet', 'Le loquet', [1285, 78, 170, 140], () => parler([P, jeu.crans
     ? `Il reste ${3 - jeu.crans} cran${jeu.crans === 2 ? '' : 's'}.`
     : "Un loquet à trois crans, avec une coupelle retournée. Les petites bulles s'y cognent sans rien bouger."]))
@@ -266,7 +266,7 @@ export async function salle1(finir) {
     finir()
   }
   function aider() {
-    if (jeu.crans === 3) return parler([H, "La trappe est ouverte. Tu attends un carton d'invitation ?"])
+    if (jeu.crans === 3) return dire([H, "La trappe est ouverte. Tu attends un carton d'invitation ?"])
     return indices('s1', INDICES)
   }
 

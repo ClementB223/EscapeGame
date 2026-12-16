@@ -144,12 +144,15 @@ if (session.lire('go')) { session.oter('go'); pret.then(lancer, () => {}) }
 const bAide = $('#b-aide'), menuAide = document.createElement('div')
 menuAide.id = 'menu-aide'; menuAide.hidden = true
 // Ouvrir le menu ne coûte rien : c'est « Un nouveau conseil » qui coûte 15 secondes.
-const CHOIX = '<button type="button" data-choix="nouveau">Un nouveau conseil <b>−15 s</b></button><button type="button" data-choix="revoir">Revoir le dernier <b>gratuit</b></button>'
+// Plus de nouveau conseil : on ne propose que de revoir le conseil actuel.
+const NOUVEAU = '<button type="button" data-choix="nouveau">Un nouveau conseil <b>−15 s</b></button>'
+const REVOIR = (seul) => `<button type="button" data-choix="revoir">${seul ? 'Revoir le conseil' : 'Revoir le dernier'} <b>gratuit</b></button>`
+const resteUn = () => { aide.sonder = true; aide.nouveau = false; try { salle?.aider() } catch { aide.nouveau = false } finally { aide.sonder = false } return aide.nouveau }
 $('#outils').append(menuAide); bAide.setAttribute('aria-expanded', 'false'); bAide.setAttribute('aria-controls', 'menu-aide')
 const fermerAide = () => { menuAide.hidden = true; bAide.setAttribute('aria-expanded', 'false') }
 bAide.addEventListener('click', (e) => {
   calme = Date.now(); rappel.hidden = true; bAide.classList.remove('rappel')
-  menuAide.innerHTML = CHOIX; menuAide.hidden = !menuAide.hidden; bAide.setAttribute('aria-expanded', String(!menuAide.hidden))
+  const neuf = resteUn(); menuAide.innerHTML = neuf ? NOUVEAU + REVOIR(false) : REVOIR(true); menuAide.hidden = !menuAide.hidden; bAide.setAttribute('aria-expanded', String(!menuAide.hidden))
   if (!menuAide.hidden && e.detail === 0) menuAide.querySelector('[data-choix=revoir]').focus() // au clavier seulement, et sur le choix gratuit
 })
 const conseil = (revoir) => { aide.revoir = revoir; try { salle.aider() } finally { aide.revoir = false } }

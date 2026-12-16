@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { zone, souris, plan } from './scene.js'
-import { charger, creerHeros, creerHomard, indices, piste, HOMARD as H, VOUS as P } from './monde.js'
+import { charger, creerHeros, creerHomard, indices, dire, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
 import { particules } from './liquide.js'
 import { chaqueImage, plusTard, anime, pause, entree, rebond } from './temps.js'
@@ -86,7 +86,7 @@ export async function salle2(finir) {
 
   zone(touches, 'horloge', "L'horloge des marées", [1400, 100, 240, 240], () => zoomer('horloge')).dataset.z = 'fond'
   zone(touches, 'verres', 'Deux verres, deux olives', [775, 325, 380, 225], () => zoomer('verres')).dataset.z = -3.2
-  zone(touches, 'homard', "L'aquarium, au loin", [50, 200, 340, 280], () => aider()).dataset.z = 'fond'
+  zone(touches, 'homard', "L'aquarium, au loin", [50, 200, 340, 280], () => document.querySelector('#b-aide').click()).dataset.z = 'fond'
   // L'éponge et le parasol : un gag la première fois, puis des cachettes quand l'épuisette passe.
   const cachette = (id, nom, r, place, lignes) => {
     let vu = false
@@ -229,7 +229,7 @@ export async function salle2(finir) {
     heros.pantin.voir?.(false); if (heros.el) heros.el.style.visibility = 'hidden'
     finir()
   }
-  const aider = () => jeu.monte === 1 ? parler([H, "L'évacuation est ouverte. Plonge, avant que je change d'avis pour toi."]) : indices('s2', INDICES)
+  const aider = () => jeu.monte === 1 ? dire([H, "L'évacuation est ouverte. Plonge, avant que je change d'avis pour toi."]) : indices('s2', INDICES)
   montrer()
   return { aider, debut: () => jeu.sel ? null : parler([P, "De l'eau du robinet. Fade. Zéro étoile."], [H, "Le bac du bar. L'évacuation au fond mène à la cuisine. Enfin, sous le bouchon."], [P, 'La cuisine ? Mais c\'est là que...'], [H, "La mer est derrière la cuisine, gamin. Je n'ai pas dessiné les plans."]) }
 }

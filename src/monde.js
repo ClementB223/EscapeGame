@@ -119,9 +119,13 @@ export function creerChef(z, prof, place) {
 // Trois paliers d'indice par salle, le dernier donne la solution. Un nouveau conseil coûte 15 secondes ;
 // revoir le dernier, ou redemander quand le homard n'a plus rien à dire, est gratuit.
 // etat.indices[cle] : combien de conseils de cette liste on a déjà eus.
-export const aide = { revoir: false, PRIX: 15 }
+// sonder : on demande seulement s'il reste un nouveau conseil (réponse dans aide.nouveau), sans rien dire.
+export const aide = { revoir: false, sonder: false, nouveau: false, PRIX: 15 }
+// Une réplique de circonstance à la place d'un conseil (gratuite, et pas un « nouveau conseil »).
+export const dire = (...l) => aide.sonder ? (aide.nouveau = false) : parler(...l)
 export function indices(cle, liste) {
   const n = Math.min(etat.indices[cle] || 0, liste.length)
+  if (aide.sonder) { aide.nouveau = n < liste.length; return }
   if (aide.revoir || n >= liste.length) {
     if (!n) return parler([HOMARD, "Je ne t'ai encore rien dit, gamin. Demande d'abord."])
     return parler(...liste[n - 1])

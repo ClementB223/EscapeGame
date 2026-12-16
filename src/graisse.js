@@ -5,7 +5,7 @@ import { diorama, profondeur } from './trois.js'
 import { relief } from './relief.js'
 import { decorg, REGLAGES } from './decorg.js'
 import { grain } from './decor1.js'
-import { charger, creerHeros, indices, piste, HOMARD as H, VOUS as P } from './monde.js'
+import { charger, creerHeros, indices, dire, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
 import { particules } from './liquide.js'
 import { chaqueImage, plusTard, anime, pause, entree, sortie } from './temps.js'
@@ -352,7 +352,7 @@ export async function graisse(finir) {
     return c
   }
   return {
-    aider: () => jeu.ouvert ? parler([H, 'La sortie, à droite. Tu attends que ça refige ?']) : ['bonde', 'libre'].includes(fourchette.ou) ? indices('g', INDICES_BONDE) : indices('g2', INDICES_ROBINETS),
+    aider: () => jeu.ouvert ? dire([H, 'La sortie, à droite. Tu attends que ça refige ?']) : ['bonde', 'libre'].includes(fourchette.ou) ? indices('g', INDICES_BONDE) : indices('g2', INDICES_ROBINETS),
     async debut() {
       sons.plouf(); b.eclater(ARRIVEE[0] + 60, 600, 16)
       await pause(0.3)

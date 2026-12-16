@@ -151,7 +151,7 @@ export async function salle4(finir) {
     ampoule.material.emissiveIntensity = jeu.noir ? 0 : 1.2; ampouleLueur.intensity = jeu.noir ? 0 : 2.5
     if (jeu.noir && !jeu.vuLampe) { jeu.vuLampe = 1; parler([P, "Une deuxième chaînette ! C'est peut-être celle-là, la bonne…"], [P, "… Ah. C'était la lumière du placard."], [H, 'Rallume. Je ne vois plus mes pinces, et elles sont grosses.']) }
   }, () => parler([P, 'Une chaînette, sous l\'évier. Il faut tirer vers le bas.']))
-  zone(touches, 'homard', 'Le homard', [930, 440, 290, 180], () => aider())
+  zone(touches, 'homard', 'Le homard', [930, 440, 290, 180], () => document.querySelector('#b-aide').click())
   piste(touches, 'tropplein', 'Un petit trou en haut de l\'évier', [1190, 250, 85, 80], () => parler(
     [P, "Un petit trou, en haut de l'évier. Une sortie secrète ?"],
     [P, "Le trop-plein. Il se jette dans le même tuyau, juste après la bonde. Et je n'y passe même pas la tête."]

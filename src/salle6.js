@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { plan, zone, ancres } from './scene.js'
 import { diorama } from './trois.js'
 import { decor6, REGLAGES } from './decor6.js'
-import { charger, creerHeros, indices, tirer, piste, HOMARD as H, VOUS as P, CREVETTE as K } from './monde.js'
+import { charger, creerHeros, indices, dire, tirer, piste, HOMARD as H, VOUS as P, CREVETTE as K } from './monde.js'
 import { bulles } from './eau.js'
 import { chaqueImage, pause, anime, rebond, entree } from './temps.js'
 import { sons } from './son.js'
@@ -140,7 +140,7 @@ export async function salle6(finir, perdre) {
     // Elle avait juré « chaude »… Elle se rattrape, une fois.
     if (k.libre && pos.temp === 0 && !k.avoue) { k.avoue = true; await parler([K, "Bon. La fumée, c'était peut-être la cuisine. Je suis une crevette, pas un thermomètre."]) }
   }
-  return { aider: () => k.aide ? indices('s6', INDICES) : parler(SEUL), debut: () => parler([P, 'La dernière vanne. Trois roues, et pas une étiquette. Merci les plombiers.'], [P, 'Un mauvais réglage, et je remonte en cuisine. Trente secondes de perdues, au bas mot.'], [P, "J'ai déjà vu ces signes quelque part. Dans les salles d'avant."], [K, 'Psst...']) }
+  return { aider: () => k.aide ? indices('s6', INDICES) : dire(SEUL), debut: () => parler([P, 'La dernière vanne. Trois roues, et pas une étiquette. Merci les plombiers.'], [P, 'Un mauvais réglage, et je remonte en cuisine. Trente secondes de perdues, au bas mot.'], [P, "J'ai déjà vu ces signes quelque part. Dans les salles d'avant."], [K, 'Psst...']) }
 }
 
 // La marque à la craie de Gérard, sous la roue de la marée.

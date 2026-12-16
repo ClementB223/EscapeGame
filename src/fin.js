@@ -1,5 +1,5 @@
 import { plan, ancres, retirerPlan, marges } from './scene.js'
-import { charger, creerHeros, creerHomard, HOMARD as H, VOUS as P } from './monde.js'
+import { charger, creerHeros, creerHomard, dire, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
 import { anime, pause, sortie, chaqueImage } from './temps.js'
 import { diorama } from './trois.js'
@@ -53,7 +53,7 @@ export async function mer() {
     b.debit = 0
   }
   return {
-    aider: () => parler([H, "Tu n'as plus besoin de moi. C'est vexant."]),
+    aider: () => dire([H, "Tu n'as plus besoin de moi. C'est vexant."]),
     async debut() {
       sons.plouf(); bruitage('[PLOUF]'); b.eclater(380, 700, 24); heros.vigueur = 1
       await anime(1.3, (k) => { heros.x = 200 + 900 * k; heros.y = 700 - Math.sin(k * 3.1) * 90; heros.rot = -8 + 14 * k })

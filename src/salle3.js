@@ -1,7 +1,7 @@
 import { plan, zone, souris } from './scene.js'
 import { diorama } from './trois.js'
 import { decor3, REGLAGES } from './decor3.js'
-import { charger, creerHeros, creerHomard, creerChef, indices, piste, HOMARD as H, VOUS as P, CHEF as C } from './monde.js'
+import { charger, creerHeros, creerHomard, creerChef, indices, dire, piste, HOMARD as H, VOUS as P, CHEF as C } from './monde.js'
 import { bulles } from './eau.js'
 import { particules } from './liquide.js'
 import { chaqueImage, plusTard, anime, pause, entree } from './temps.js'
@@ -75,7 +75,7 @@ export async function salle3(finir) {
   zone(touches, 'noir', 'Un ticket tout noir', [895, 300, 118, 185], () => parler([P, "Illisible. Il a pris la vapeur de la casserole."], [P, "Pourtant, il n'est pas juste au-dessus. La vapeur part vers la droite."]))
   zone(touches, 't7', 'Le ticket à la pince rouge', [1260, 300, 120, 200], () => parler(jeu.fini ? [P, 'Tout noir. Comme l\'avenir de la table 7.'] : [P, '« Table 7, un plat du jour ». Tant qu\'il peut lire ça, il reste planté là.']))
   const zChef = zone(touches, 'chef', 'Le chef', [1520, 250, 230, 440], () => parler([C, 'Sept... sept... le plat du jour pour la sept.'], [P, 'Il relit le même ticket depuis cinq minutes.']))
-  zone(touches, 'homard', 'Le homard, dans l\'évier', [1540, 775, 320, 125], () => aider())
+  zone(touches, 'homard', 'Le homard, dans l\'évier', [1540, 775, 320, 125], () => document.querySelector('#b-aide').click())
   const gag = (id, nom, r, lignes) => { const z = zone(touches, id, nom, r, () => { marquer('?' + id); sons.papier(); z.hidden = true; parler(...lignes) }) }
   gag('citron', 'Un demi-citron', [555, 575, 100, 80], [[P, "Je n'aime pas la façon dont il me regarde."]])
   gag('gants', 'Des maniques', [1495, 325, 70, 150], [[P, 'Des mains de rechange. Pour des gens qui en ont déjà deux.']])
@@ -142,7 +142,7 @@ export async function salle3(finir) {
     await anime(0.35, (k) => { heros.x = 1540 + 120 * k; heros.y = 935 + 250 * k; heros.rot = 60 * k })
     finir()
   }
-  const aider = () => jeu.libre ? parler([H, "La voie est libre. La rigole, gamin. C'est le truc qui descend."]) : indices('s3', INDICES)
+  const aider = () => jeu.libre ? dire([H, "La voie est libre. La rigole, gamin. C'est le truc qui descend."]) : indices('s3', INDICES)
   montrer()
   return { aider, debut: () => jeu.fini ? null : parler([P, "Une cuisine. Des couteaux. Du citron. Je n'aime pas cette recette."], [C, 'Table 7, plat du jour... Où est passée mon épuisette ?'], [P, "L'évier est de l'autre côté. Il faut qu'il s'en aille."]) }
 }
