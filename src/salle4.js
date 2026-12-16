@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { plan, zone, souris } from './scene.js'
+import { plan, zone } from './scene.js'
 import { diorama } from './trois.js'
 import { decor4, REGLAGES } from './decor4.js'
 import { charger, creerHeros, creerHomard, indices, tirer, touche, piste, HOMARD as H, VOUS as P } from './monde.js'
@@ -67,7 +67,7 @@ export async function salle4(finir) {
   const touches = plan('touches', 0, 20)
 
   // L'évier est plein de mousse dès l'arrivée : le plongeur a eu la main lourde.
-  const jeu = { ouvert: false, occupe: false, parti: false, file: 0, tire: 0, plein: false, eponge: false, ep: 'haut', gonfle: 0, mousse: 1, verse: false, noir: false, libre: false, pince: false, glisse: 0, bloque: 0, secoue: 0, ditFlacon: 0, ditPrendre: 0, ditEl: 0 }
+  const jeu = { ouvert: false, occupe: false, parti: false, file: 0, tire: 0, plein: false, eponge: false, ep: 'haut', gonfle: 0, mousse: 1, verse: false, noir: false, libre: false, pince: false, glisse: 0, bloque: 0, secoue: 0, ditEl: 0 }
 
   // --- Le flacon de vinaigre blanc, au bord de l'évier : il décape le calcaire du robinet ---
   const verre = new THREE.MeshStandardMaterial({ color: '#E4E0C6', roughness: 0.15, emissive: '#4A4630', emissiveIntensity: 0.3, transparent: true, opacity: 0.88 })
@@ -147,6 +147,13 @@ export async function salle4(finir) {
 
   // Longueur d'eau dans le tuyau quand elle s'arrête dans la montée, à la hauteur y.
   const jusque = (y) => 754 + (900 - y)
+  // Un objet tenu dans la bouche : av (unités 3D) plus loin devant, à l'échelle ech, tourné de rz.
+  const porter = (obj, av, ech, rz) => {
+    const a = heros.rot * Math.PI / 180, sn = heros.sens, [x, y] = devant(0)
+    obj.position.copy(d.versMonde(x, y, (heros.pantin.profondeur?.() ?? 0.3) + 0.05))
+    obj.position.x += sn * av * Math.cos(a); obj.position.y -= sn * av * Math.sin(a)
+    obj.rotation.set(0, sn > 0 ? 0 : Math.PI, -a * sn + rz); obj.scale.setScalar(ech)
+  }
   chaqueImage((t, dt) => {
     const plafondEau = jeu.eponge ? EPONGE_NIV : TROP_PLEIN
     if (jeu.ouvert && niveau[1] > plafondEau) niveau[1] = Math.max(plafondEau, niveau[1] - 46 * dt)
@@ -175,12 +182,8 @@ export async function salle4(finir) {
       if (k < 0.02) { b.m.scale.setScalar(0.0001); continue }
       b.m.position.copy(d.versMonde(b.x + Math.sin(t * 0.6 + b.ph) * 10, niveau[1] - 6, b.z)); b.m.scale.set(b.r * k * 1.3, b.r * k, b.r * k * (1 + 0.08 * Math.sin(t * 2 + b.ph)))
     }
-    if (eco.ou === 'bouche') { // le manche dans la bouche, la lame devant
-      const a = heros.rot * Math.PI / 180, sn = heros.sens, bx = 104 * sn, by = 18
-      econome.position.copy(d.versMonde(heros.x + bx * Math.cos(a) - by * Math.sin(a), heros.y + bx * Math.sin(a) + by * Math.cos(a), (heros.pantin.profondeur?.() ?? 0.3) + 0.05))
-      econome.position.x += sn * 0.6 * Math.cos(a); econome.position.y -= sn * 0.6 * Math.sin(a)
-      econome.rotation.set(0, sn > 0 ? 0 : Math.PI, -a * sn); econome.scale.setScalar(1.1)
-    }
+    if (eco.ou === 'bouche') porter(econome, 0.6, 1.1, 0) // le manche dans la bouche, la lame devant
+    if (fl.ou === 'bouche') porter(flacon, -0.3, 0.7, -Math.PI / 2) // couché, tenu par le ventre, le bec devant
     maillons.position.y = maillons.userData.y - (jeu.tireLampe || 0) / 100
     niveau[3] = 619 - niveau[1]; source.plafond = niveau[1] + 15; bornes[1] = Math.min(575, niveau[1] + 70)
     if (jeu.ouvert) {
@@ -214,7 +217,7 @@ export async function salle4(finir) {
       }, undefined, true)
       sons.plouf(); bruitage('[splotch]'); pa.gerbe(EP_BAS[0] + 80, niveau[1], 14, 380); b.eclater(EP_BAS[0] + 80, niveau[1] + 30, 10); o.agite = 1
       const s0 = e.position.clone()
-      await anime(1.1, (k) => {
+      await anime(1.4, (k) => {
         e.position.lerpVectors(s0, epBonde, k); e.position.x += Math.sin(k * Math.PI * 3) * 0.12 * (1 - k)
         e.rotation.z = Math.sin(k * Math.PI * 3) * 0.25 * (1 - k)
         if (Math.random() < 0.25) b.souffler(EP_BAS[0] + 60 + Math.random() * 40, EP_BAS[1] + 30)
@@ -245,59 +248,77 @@ export async function salle4(finir) {
     if (jeu.ep === 'bonde' && !jeu.vuEp) { jeu.vuEp = 1; await parler([P, "L'éponge par-dessus le bouchon : l'eau va monter deux fois plus vite !"]) }
     if (jeu.ep === 'haut' && !jeu.vuHaut) { jeu.vuHaut = 1; await parler([P, "Dehors, l'éponge ! Elle laissait tout filer."]) }
   }
-  // --- Le vinaigre : on attrape le flacon, on le glisse au-dessus du levier, et on le verse soi-même. ---
-  const PRES = 150 // à moins de 150 px du levier, le flacon se verse dessus
-  const zFlacon = zone(touches, 'flacon', 'Un flacon de vinaigre blanc. Le glisser sur le robinet', [FLACON[0] - 50, FLACON[1] - 135, 110, 140])
+  // --- Le vinaigre : le poisson saute le chercher sur le plan de travail, le garde dans la bouche,
+  // puis bondit jusqu'au levier et l'asperge. Comme la fourchette du bac à graisse. ---
+  const zFlacon = zone(touches, 'flacon', 'Un flacon de vinaigre blanc. Sauter le prendre', [FLACON[0] - 50, FLACON[1] - 135, 110, 140])
   zFlacon.dataset.nom = 'Un flacon de vinaigre blanc'
-  const flaconLa = (x, y) => d.versMonde(x + 30, y + 70, 0.95) // le flacon pend sous le doigt
-  async function verser() {
-    jeu.verse = true; jeu.occupe = true; zFlacon.hidden = true
-    const de = flacon.position.clone(), r0 = flacon.rotation.z, vers = d.versMonde(610, 130, 0.95)
-    await anime(0.35, (k) => { flacon.position.lerpVectors(de, vers, k); flacon.rotation.z = r0 * (1 - k) }, undefined, true)
-    await anime(0.45, (k) => { flacon.rotation.z = k * 1.75 }, undefined, true)
-    sons.clapot(); bruitage('[glouglou]')
-    await anime(1.2, () => { for (let i = 0; i < 2; i++) pa.un({ x: 430 + (Math.random() - 0.5) * 8, y: 150, vx: -20, vy: 120, g: 700, vie: 0.5, r: 7, bas: 330, c: '#F3EDC8' }) }, (x) => x, true)
+  const fl = { ou: 'plan' } // plan, bouche, vide
+  const BEC = 95 // du coin de la bouche au bec du flacon tenu, en px
+  // Un point devant la bouche (av px plus loin), pour une pose donnée du poisson.
+  const devant = (av, x = heros.x, y = heros.y, rot = heros.rot, sn = heros.sens) => {
+    const a = rot * Math.PI / 180, bx = (104 + av) * sn, by = 18
+    return [x + bx * Math.cos(a) - by * Math.sin(a), y + bx * Math.sin(a) + by * Math.cos(a)]
+  }
+  // Un saut en cloche jusqu'à (x, y) ; ça éclabousse chaque fois qu'il passe la surface.
+  async function bond(x, y, rot, duree, haut) {
+    const x0 = heros.x, y0 = heros.y, r0 = heros.rot
+    let dehors = false
+    await anime(duree, (k) => {
+      heros.x = x0 + (x - x0) * k; heros.y = y0 + (y - y0) * k - Math.sin(k * Math.PI) * haut; heros.rot = r0 + (rot - r0) * k
+      if ((heros.y > niveau[1]) === dehors) { dehors = !dehors; sons.plouf(); pa.gerbe(heros.x, niveau[1], 10, 320); b.eclater(heros.x, niveau[1] + 20, 8); o.agite = 1 }
+    }, (t) => t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2, true)
+  }
+  zFlacon.addEventListener('click', async () => {
+    if (jeu.parti || jeu.occupe || fl.ou !== 'plan') return
+    jeu.occupe = true; zFlacon.hidden = true
+    Object.assign(heros, { fixe: true, sens: 1, cible: null })
+    // Il prend son élan, jaillit, et happe le flacon au sommet du saut.
+    await bond(FLACON[0] - 175, FLACON[1] - 95, -15, 0.65, 140)
+    fl.ou = 'bouche'; corps.position.x = 0; sons.tinte(); bruitage('[hop !]')
+    await bond(900, 560, 10, 0.6, 50)
+    heros.fixe = false; jeu.occupe = false
+    parler([P, "Fe le tiens ! Du vinaigre : fa décape, il paraît."])
+  })
+  // Le flacon dans la bouche, sur le robinet : il bondit, se suspend au-dessus du levier, et l'asperge.
+  // Le jet : un filet de gouttes en 3D, du bec du flacon jusqu'à la croûte.
+  const matJet = new THREE.MeshStandardMaterial({ color: '#F2EFE2', roughness: 0.1, emissive: '#77735E', emissiveIntensity: 0.45 })
+  const geoJet = new THREE.SphereGeometry(0.085, 10, 8), bout = new THREE.Vector3(), surCroute = d.versMonde(PIVOT[0] + 15, PIVOT[1] + 8, -0.3)
+  const gouttes = Array.from({ length: 34 }, () => { const m = new THREE.Mesh(geoJet, matJet); m.visible = false; d.ajouter(m); return m })
+  async function asperger() {
+    if (jeu.occupe) return
+    jeu.occupe = true
+    Object.assign(heros, { fixe: true, sens: 1, cible: null })
+    const ROT = 28, [ox, oy] = devant(BEC, 0, 0, ROT, 1) // le nez piqué vers le levier
+    const fx = PIVOT[0] - ox, fy = PIVOT[1] - 35 - oy
+    await bond(fx, fy, ROT, 0.75, 110)
+    sons.clapot(); bruitage('[pschht !]')
+    await anime(1.4, (k) => {
+      heros.y = fy - Math.sin(k * Math.PI) * 8
+      bec.getWorldPosition(bout)
+      gouttes.forEach((g, i) => {
+        const q = (k * 1.4 * 2.2 + i / gouttes.length) % 1
+        g.visible = k < 0.97; g.frustumCulled = false; g.position.lerpVectors(bout, surCroute, q); g.position.y += Math.sin(q * Math.PI) * 0.06
+        g.scale.setScalar((0.8 + 0.5 * Math.random()) * (1 - 0.4 * q))
+      })
+      if (Math.random() < 0.5) pa.un({ x: PIVOT[0] + (Math.random() - 0.5) * 70, y: PIVOT[1] + 20, vx: (Math.random() - 0.5) * 220, vy: -120 - Math.random() * 80, g: 700, vie: 0.4, r: 3, c: '#F3EDC8' }) // ça rebondit sur le levier
+      for (const m of tartre) m.scale.copy(m.userData.s).multiplyScalar(1 - 0.35 * k)
+    }, (x) => x, true)
+    // Vide : le flacon lui échappe et coule au fond de l'évier ; le poisson retombe dans l'eau.
+    fl.ou = 'vide'
+    const de = flacon.position.clone(), r0 = flacon.rotation.z, fond = d.versMonde(470, 598, 0.6)
+    const chute = anime(0.9, (k) => { flacon.position.lerpVectors(de, fond, k * k); flacon.rotation.z = r0 + (Math.PI / 2 - r0) * k }, undefined, true)
+    const retour = bond(680, 560, 0, 0.7, 30)
     bruitage('[pschhhhh…]'); sons.bulle(); setTimeout(() => sons.bulle(1.3), 250); setTimeout(() => sons.bulle(0.8), 600)
-    const retour = anime(0.9, (k) => { flacon.position.lerpVectors(vers, flaconPos, k); flacon.position.y += Math.sin(k * Math.PI) * 0.5; flacon.rotation.z = 1.75 * (1 - k) }, undefined, true)
     await anime(1.6, (k) => {
-      for (const m of tartre) m.scale.copy(m.userData.s).multiplyScalar(Math.max(0.0001, 1 - k))
+      for (const m of tartre) m.scale.copy(m.userData.s).multiplyScalar(Math.max(0.0001, 0.65 * (1 - k)))
       if (Math.random() < 0.6) pa.un({ x: PIVOT[0] + (Math.random() - 0.5) * 120, y: PIVOT[1] + (Math.random() - 0.3) * 70, vx: (Math.random() - 0.5) * 40, vy: -90, g: -30, vie: 0.7, r: 3 + Math.random() * 5, c: '#FFFFFF' })
     }, (x) => x, true)
-    await retour
+    await Promise.all([chute, retour])
+    b.eclater(470, 590, 6)
     for (const m of tartre) m.visible = false
-    jeu.libre = true; jeu.occupe = false
+    heros.fixe = false; jeu.libre = true; jeu.verse = true; jeu.occupe = false
     await parler([P, 'Ça grésille… La croûte fond !'])
   }
-  let traine = null // le flacon suit le doigt tant qu'on le tient
-  zFlacon.addEventListener('pointerdown', (e) => {
-    if (e.button || etat.reglages.simple || jeu.parti || jeu.occupe || jeu.verse) return
-    zFlacon.setPointerCapture(e.pointerId); traine = { bouge: false }; sons.tinte()
-  })
-  zFlacon.addEventListener('pointermove', () => {
-    if (!traine) return
-    traine.bouge = true
-    const p = flaconLa(souris.x, souris.y), proche = Math.hypot(souris.x - PIVOT[0], souris.y - PIVOT[1]) < PRES
-    flacon.position.lerp(p, 0.5); flacon.rotation.z += ((proche ? 0.5 : 0.15) - flacon.rotation.z) * 0.3 // au-dessus du levier, il penche déjà
-  })
-  const lacher = async () => {
-    if (!traine) return
-    const t = traine; traine = null
-    if (!t.bouge) return
-    if (Math.hypot(souris.x - PIVOT[0], souris.y - PIVOT[1]) < PRES) return verser()
-    // Lâché ailleurs : il retourne sur le plan de travail.
-    jeu.occupe = true; const de = flacon.position.clone(), r0 = flacon.rotation.z
-    await anime(0.5, (k) => { flacon.position.lerpVectors(de, flaconPos, k); flacon.position.y += Math.sin(k * Math.PI) * 0.3; flacon.rotation.z = r0 * (1 - k) }, undefined, true)
-    jeu.occupe = false
-    if (!jeu.ditFlacon++) parler([P, "Du vinaigre blanc. Ça décape, paraît-il. Mais quoi ?"])
-  }
-  zFlacon.addEventListener('pointerup', lacher); zFlacon.addEventListener('pointercancel', lacher)
-  // Au clavier, ou en gestes simples : un clic suffit, le flacon va se verser tout seul.
-  zFlacon.addEventListener('click', (e) => {
-    if (jeu.parti || jeu.occupe) return
-    if (jeu.verse) return parler([P, 'Vide. Le robinet a tout bu.'])
-    if (etat.reglages.simple || e.detail === 0) return verser()
-    if (!traine && !jeu.ditPrendre++) parler([P, 'Du vinaigre blanc. Il faut le prendre et le porter là où il sert.'])
-  })
   // --- Le gant : cinq doigts, et le poisson n'en a aucun. Fausse piste. ---
   piste(touches, 'gant', 'Un gant de vaisselle, pendu à un clou', [GANT[0] - 55, GANT[1] - 5, 110, 140], () => {
     anime(0.8, (k) => { gant.rotation.z = Math.sin(k * Math.PI * 4) * 0.25 * (1 - k) }, undefined, true)
@@ -307,6 +328,7 @@ export async function salle4(finir) {
   // --- L'épluche-légumes : le poisson le prend dans la bouche (comme la fourchette), puis on scie l'élastique soi-même. ---
   const zEco = zone(touches, 'econome', "Un épluche-légumes, au fond de l'évier. Le prendre", [ECONOME[0] - 80, ECONOME[1] - 40, 170, 70], async () => {
     if (jeu.parti || jeu.occupe || eco.ou !== 'fond') return
+    if (!jeu.glisse) return parler([P, "Un épluche-légumes. Je n'ai rien à éplucher. Pour l'instant."])
     jeu.occupe = true; zEco.hidden = true
     heros.cible = [ECONOME[0] - 100, ECONOME[1] - 25, 20]; await pause(0.45)
     eco.ou = 'bouche'; sons.tinte(); await pause(0.15)
@@ -390,7 +412,7 @@ export async function salle4(finir) {
   for (const [id, z] of [['eponge', -0.6], ['homard', -0.84], ['tropplein', -1.25], ['bidon', 'fond'], ['seau', 'fond'], ['robinet', -0.6]]) document.querySelector('#z-' + id).dataset.z = z
   const couler = (oui) => {
     if (jeu.parti || jeu.ouvert === oui) return
-    if (oui && !jeu.libre) return coince()
+    if (oui && !jeu.libre) return fl.ou === 'bouche' ? asperger() : coince()
     jeu.ouvert = oui; sons.vanne()
     if (oui) { sons.clapot(); bruitage("[l'eau coule]") } else if (niveau[1] <= COUDE - 15 && !jeu.dit) { jeu.dit = 1; parler([P, "L'eau est plus haute que la bosse, maintenant."]) }
   }
