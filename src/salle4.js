@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { plan, zone } from './scene.js'
 import { diorama } from './trois.js'
 import { decor4, REGLAGES } from './decor4.js'
-import { charger, creerHeros, creerHomard, indices, tirer, touche, piste, HOMARD as H, VOUS as P } from './monde.js'
+import { charger, creerHeros, creerHomard, indices, dire, tirer, touche, piste, HOMARD as H, VOUS as P } from './monde.js'
 import { bulles } from './eau.js'
 import { relief } from './relief.js'
 import { creerFilet } from './filet.js'
@@ -109,7 +109,7 @@ export async function salle4(finir) {
   econome.add(manche, trou, virole, lame); econome.rotation.set(0.3, 0.15, -0.1); econome.scale.setScalar(1.4)
   const economePos = d.versMonde(ECONOME[0], ECONOME[1], 0.55); econome.position.copy(economePos)
   econome.traverse((m) => { if (m.isMesh) m.castShadow = true }); d.ajouter(econome)
-  const eco = { ou: 'fond', coups: 0 } // fond, bouche (le poisson le tient), fini
+  const eco = { ou: 'fond' } // fond, bouche (le poisson le tient), fini
   function fer0() { return new THREE.MeshStandardMaterial({ color: '#8E9896', metalness: 0.6, roughness: 0.4 }) }
   // --- Le bac à glaçons, sur le plan de travail ---
   const bac = new THREE.Group(), cuve = relief(papiers.bac_glacons, 136, 40, { pas: 2, rayon: 6, haut: 5, epaisseur: 0.45, couches: 7, tranche: '#2F6473' })
@@ -372,7 +372,7 @@ export async function salle4(finir) {
     parler([P, "Fe le tiens ! Fa coupe, fes trucs-là."], [P, "Et quelqu'un ici a un élastique en trop."])
   })
   zEco.dataset.nom = "L'épluche-légumes"; zEco.dataset.z = 0.55
-  // L'élastique de la pince du homard : à chaque clic, un coup de lame. Au quatrième, il saute.
+  // L'élastique de la pince du homard : un clic, et le poisson le scie d'un seul élan.
   const ELAST = [985, 548]
   const zEl = zone(touches, 'elastique', "L'élastique sur la pince du homard", [ELAST[0] - 75, ELAST[1] - 55, 150, 110], async () => {
     if (jeu.parti || jeu.occupe || jeu.pince) return
@@ -380,16 +380,11 @@ export async function salle4(finir) {
     jeu.occupe = true
     const x0 = ELAST[0] - 175, y0 = ELAST[1] - 18
     heros.cible = [x0, y0, -8]; await pause(0.3)
-    // Un aller-retour de lame : le poisson avance, recule.
-    sons.cran(); bruitage('[cric]')
-    await anime(0.45, (k) => { heros.cible = [x0 + Math.sin(k * Math.PI) * 32, y0 + Math.sin(k * Math.PI * 2) * 4, -8 + Math.sin(k * Math.PI) * 6] }, (x) => x, true)
-    b.eclater(ELAST[0], ELAST[1], 2)
-    const n = ++eco.coups
-    if (n < 4) {
-      jeu.occupe = false
-      if (n === 1) parler([P, 'Fa mord ! Encore.'])
-      else if (n === 3) parler([H, 'Plus vite, gamin. Ça chatouille.'])
-      return
+    // Il scie d'un seul élan : quatre allers-retours de lame, le poisson avance, recule.
+    for (let n = 0; n < 4; n++) {
+      sons.cran(); bruitage(n % 2 ? '[crac]' : '[cric]')
+      await anime(0.32, (k) => { heros.cible = [x0 + Math.sin(k * Math.PI) * 32, y0 + Math.sin(k * Math.PI * 2) * 4, -8 + Math.sin(k * Math.PI) * 6] }, (x) => x, true)
+      b.eclater(ELAST[0], ELAST[1], 2)
     }
     // L'élastique saute : la pince est libre. L'épluche-légumes retombe au fond, il a servi.
     homard.libre = true; jeu.pince = true; zEl.hidden = true; sons.bouchon(); bruitage('[TCHAK]'); b.eclater(ELAST[0], ELAST[1], 12)
@@ -533,6 +528,14 @@ export async function salle4(finir) {
     }, entree)
     finir()
   }
-  const aider = () => indices('s4', INDICES)
+  // Le conseil dépend de l'étape : on ne reparle pas du vinaigre une fois le robinet décapé.
+  const aider = () => {
+    if (jeu.parti) return dire([H, 'Laisse-toi aspirer, gamin. Je te suis.'])
+    if (!jeu.libre) return indices('s4v', [INDICES[0]])
+    if (eco.ou === 'bouche' && !jeu.pince) return dire([H, "Tu as de quoi couper dans la bouche. Viens scier mon élastique, gamin."])
+    if (niveau[1] > COUDE - 15) return indices('s4e', [INDICES[1]])
+    if (!jeu.pince) return indices('s4p', [INDICES[2]])
+    return dire([H, "J'ai une pince, tu as une chaînette. Tire, je m'occupe du reste."])
+  }
   return { aider, debut: () => parler([H, "Bienvenue dans l'évier. C'est comme l'aquarium, avec moins de gravier et plus de spaghettis."], [P, 'Et la mer ?'], [H, "Au bout du tuyau. Mais il fait une bosse, regarde. Sans élan, l'eau ne passe pas."]) }
 }

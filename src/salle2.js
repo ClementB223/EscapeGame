@@ -183,7 +183,7 @@ export async function salle2(finir) {
     else bruitage("[l'épuisette revient : cache-toi !]")
     // L'ombre grandit là où est le poisson, pendant qu'on a le temps de filer.
     const delai = (etat.reglages.simple ? 5 : 3) + (premier ? 1.5 : 0), vise = { x: heros.x }
-    await anime(delai, (k) => { if (!jeu.cache) vise.x = heros.x; ombre.position.x = (vise.x - 960) / 100; ombre.material.opacity = (Math.round(k * 5) / 6 + 0.1) * 0.7; ombre.scale.set(0.5 + k * 0.5, 0.45 * (0.5 + k * 0.5), 1) }, (t) => t, true)
+    await anime(delai, (k) => { if (!jeu.cache) vise.x = heros.x; ombre.position.copy(d.versMonde(vise.x, 626, PH + 0.15)); ombre.material.opacity = (Math.round(k * 5) / 6 + 0.1) * 0.7; ombre.scale.set(0.5 + k * 0.5, 0.45 * (0.5 + k * 0.5), 1) }, (t) => t, true)
     jeu.joue = true // l'épuisette plonge : c'est joué, caché ou pas
     const x = jeu.cache ? (heros.x < 900 ? 1250 : 560) : vise.x, fond = 760
     if (premier && document.querySelector('#dit').textContent.startsWith("L'épuisette")) suite()
