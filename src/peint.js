@@ -14,7 +14,7 @@ export const reglages = (mur, calques) => ({
 // pente : sous l'image, de combien le sol continue d'avancer par mètre. echelle : agrandit tout le dessin (pour qu'un décor
 // sans bords répétables, comme la mer, couvre la vue sans montrer son reflet). bordG : à gauche, le reflet ne reprend
 // que les bordG premiers px, en accordéon (pour ne pas refléter un objet proche du bord, comme les volants du bac à graisse).
-export function murPeint(d, map, { mur, ampleur, pente = 0, lumiere = 0.55, echelle = 1, bordG = 0 }, peindre) {
+export function murPeint(d, map, { mur, ampleur, pente = 0, lumiere = 0.55, echelle = 1, bordG = 0, bordD = 0 }, peindre) {
   const gris = (z) => Math.round(64 + (z - mur) / ampleur * 191), zDe = (v) => mur + (v - 64) / 191 * ampleur
   const NX = 256, NY = 144, c = document.createElement('canvas'); c.width = NX + 1; c.height = NY + 1
   const g = c.getContext('2d', { willReadFrequently: true }); g.scale((NX + 1) / 1920, (NY + 1) / 1080)
@@ -26,7 +26,9 @@ export function murPeint(d, map, { mur, ampleur, pente = 0, lumiere = 0.55, eche
   rect(mur, 0, 0, 1920, 1080)
   peindre({ rect, poly, rond, degrade })
   const L = bordG / 1920, plier = (q) => { const m = -q % (2 * L); return m <= L ? m : 2 * L - m }
-  const MARGE = 1.9, dans = (q) => q < 0 && L ? plier(q) : Math.abs(q > 1 ? 2 - q : q)
+  // bordD : comme bordG, à droite. Au-delà du cadre, on ne répète que cette bande (un montant), pas tout le dessin.
+  const R = bordD / 1920, plierD = (q) => { const m = (q - 1) % (2 * R); return 1 - (m <= R ? m : 2 * R - m) }
+  const MARGE = 1.9, dans = (q) => q < 0 && L ? plier(q) : q > 1 && R ? plierD(q) : Math.abs(q > 1 ? 2 - q : q)
   const doux = document.createElement('canvas'); doux.width = NX + 1; doux.height = NY + 1
   const gd = doux.getContext('2d', { willReadFrequently: true }); gd.filter = 'blur(1.6px)'; gd.drawImage(c, 0, 0)
   const px = gd.getImageData(0, 0, NX + 1, NY + 1).data
@@ -39,7 +41,7 @@ export function murPeint(d, map, { mur, ampleur, pente = 0, lumiere = 0.55, eche
     p.setXYZ(i, p.getX(i) * echelle, p.getY(i) * echelle, z)
   }
   const uv = geo.attributes.uv
-  for (let i = 0; i < uv.count; i++) { const u = (uv.getX(i) - 0.5) * MARGE + 0.5; uv.setXY(i, u < 0 && L ? plier(u) : u, (uv.getY(i) - 0.5) * MARGE + 0.5) }
+  for (let i = 0; i < uv.count; i++) { const u = (uv.getX(i) - 0.5) * MARGE + 0.5; uv.setXY(i, u < 0 && L ? plier(u) : u > 1 && R ? plierD(u) : u, (uv.getY(i) - 0.5) * MARGE + 0.5) }
   geo.computeVertexNormals()
   map.wrapS = map.wrapT = THREE.MirroredRepeatWrapping
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, roughness: 0.95, emissive: '#FFFFFF', emissiveMap: map, emissiveIntensity: lumiere }))

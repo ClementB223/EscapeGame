@@ -14,7 +14,7 @@ const COUDE = 430, TROP_PLEIN = 312
 // Fausses pistes : l'éponge sur la bonde (elle boit l'eau : jamais au-dessus de EPONGE_NIV, sous la bosse),
 // le flacon de produit (la mousse rend la chaînette glissante, il faut rincer), la chaînette de la lampe.
 const EPONGE_NIV = 482, EP_HAUT = [195, 145, 160, 85], EP_BAS = [712, 560, 160, 80]
-const FLACON = [1330, 252], LAMPE = [680, 676]
+const FLACON = [1295, 238], LAMPE = [205, 294] // le flacon debout sur le plan de travail ; la lampe vissée dessous
 const INDICES = [
   [[H, "Sous l'évier, le tuyau fait une bosse. L'eau, c'est comme moi : elle ne monte pas une bosse sans raison."]],
   [[H, "L'eau se met au même niveau des deux côtés. Si l'évier est plus haut que la bosse, ça passe."]],
@@ -52,7 +52,7 @@ export async function salle4(finir) {
   const bec = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.16, 12), new THREE.MeshStandardMaterial({ color: '#E9705C', roughness: 0.5 })); bec.position.y = 1.12
   const etiquette = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.232, 0.34, 20, 1, true, -0.9, 1.8), new THREE.MeshStandardMaterial({ color: '#F2EAD3', roughness: 0.8 })); etiquette.position.y = 0.42
   corps.add(fut, col, bec, etiquette); corps.position.x = -0.22 // il bascule autour de son coin bas gauche
-  flacon.add(corps); flacon.scale.setScalar(1.15); flacon.position.copy(d.versMonde(FLACON[0] + 30, FLACON[1], 1.2))
+  flacon.add(corps); flacon.scale.setScalar(0.95); flacon.position.copy(d.versMonde(FLACON[0] + 30, FLACON[1], 0.95))
   flacon.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true }); d.ajouter(flacon)
   // La mousse : des boules blanches qui flottent sur l'eau, autour de la bonde.
   const savon = new THREE.MeshStandardMaterial({ color: '#F6F3EA', roughness: 0.55, emissive: '#B9C8C4', emissiveIntensity: 0.35 })
@@ -70,9 +70,9 @@ export async function salle4(finir) {
   const maillons = new THREE.Group()
   for (let i = 0; i < 15; i++) { const m = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.011, 6, 10), fer); m.position.set(0.13, -0.08 - i * 0.075, 0); m.rotation.y = i % 2 ? Math.PI / 2 : 0; maillons.add(m) }
   const perle = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshStandardMaterial({ color: '#E9705C', roughness: 0.5 })); perle.position.set(0.13, -1.22, 0); maillons.add(perle)
-  lampe.add(maillons); lampe.scale.setScalar(1.3); lampe.position.copy(d.versMonde(LAMPE[0], LAMPE[1], 1.15)); maillons.userData.y = maillons.position.y
+  lampe.add(maillons); lampe.scale.setScalar(1.3); lampe.position.copy(d.versMonde(LAMPE[0], LAMPE[1], 0.85)); maillons.userData.y = maillons.position.y
   lampe.traverse((m) => { if (m.isMesh) m.castShadow = true }); d.ajouter(lampe)
-  const ampouleLueur = d.lueur('#FFD88A', 2.5, 3); ampouleLueur.placer(LAMPE[0], LAMPE[1] + 40, 1.3)
+  const ampouleLueur = d.lueur('#FFD88A', 2.5, 3); ampouleLueur.placer(LAMPE[0], LAMPE[1] + 45, 1.1)
   const lum = d.lumieres, jour = { hemi: lum.hemi.intensity, lampe: lum.lampe.intensity }
 
   // Longueur d'eau dans le tuyau quand elle s'arrête dans la montée, à la hauteur y.
@@ -141,10 +141,10 @@ export async function salle4(finir) {
     jeu.occupe = false
     await parler([P, 'Ça mousse ! Ça mousse… beaucoup.'], [H, "Bravo. Le chef va croire que l'évier prend un bain moussant."])
   })
-  zFlacon.dataset.z = 1.2
+  zFlacon.dataset.z = 0.95
   // --- La chaînette de la lampe : on tire, la lumière s'éteint. On retire, elle se rallume. ---
   const zLampe = zone(touches, 'lampe', 'Une chaînette, sous l\'évier. Tirer vers le bas', [LAMPE[0] - 30, LAMPE[1] - 10, 100, 220])
-  zLampe.dataset.nom = 'Une chaînette'; zLampe.dataset.z = 1.15
+  zLampe.dataset.nom = 'Une chaînette'; zLampe.dataset.z = 0.85
   tirer(zLampe, 1, (v) => { jeu.tireLampe = v * 0.4 }, () => {
     jeu.tireLampe = 0; jeu.noir = !jeu.noir; sons.tinte(); bruitage('[clic]')
     lum.hemi.intensity = jour.hemi * (jeu.noir ? 0.3 : 1); lum.lampe.intensity = jour.lampe * (jeu.noir ? 0.3 : 1)
@@ -211,7 +211,7 @@ export async function salle4(finir) {
     await d
     const { x, y } = heros
     await anime(0.5, (k) => { heros.x = x + (800 - x) * k; heros.y = y + (520 - y) * k; heros.rot = 85 * k })
-    heros.pantin.prof(0) // dans le tuyau
+    heros.pantin.prof(0.3) // dans le tuyau : devant l'eau du tube (rayon 0,27), derrière le contour peint (0,34)
     sons.plouf()
     await anime(1.9, (k) => {
       const l = k * long, p = chemin.getPointAtLength(l), q = chemin.getPointAtLength(Math.min(long, l + 12))

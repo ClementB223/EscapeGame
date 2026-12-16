@@ -3,7 +3,7 @@
 // en coupe, et les objets (robinet, levier, bonde, éponge, tuyau) sont les découpes du jeu 2D.
 import * as THREE from 'three'
 import { relief } from './relief.js'
-import { murPeint, reglages, X, Y } from './peint.js'
+import { murPeint, reglages, decoupe, X, Y } from './peint.js'
 
 const MUR = -2.6, AMPLEUR = 3.9, PLACARD = -1.7, AVANT = 1.1
 const BAC = { x0: 322, x1: 1283, y0: 232, y1: 662, z0: -1.25, z1: 1.05 }
@@ -18,7 +18,8 @@ export async function decor4(d) {
   const pose = (o, [x, y, w, hh], z) => { o.position.set(X(x + w / 2), Y(y + hh / 2), z); return ajoute(o) }
   const base = (o) => { o.userData.base = { position: o.position.clone(), rotation: o.rotation.clone() }; return o }
 
-  murPeint(d, fond, { mur: MUR, ampleur: AMPLEUR }, ({ rect, degrade }) => {
+  // Sur un écran plus large, les côtés prolongent les montants du placard (pas un second seau, de seconds bidons).
+  murPeint(d, fond, { mur: MUR, ampleur: AMPLEUR, bordG: 145, bordD: 98 }, ({ rect, degrade }) => {
     rect(PLACARD, 60, 292, 1860, 985) // le fond du placard
     rect(-0.75, 150, 722, 596, 1012) // le seau
     rect(-0.95, 1588, 636, 1822, 1016) // les bidons
@@ -27,6 +28,12 @@ export async function decor4(d) {
     rect(BAC.z0, BAC.x0, BAC.y0, BAC.x1, BAC.y1) // l'évier, vu en coupe
   })
   evier(d)
+  // Le seau et les bidons : découpés dans le dessin et gonflés, comme l'éponge et le robinet.
+  const seau = (g) => { g.moveTo(24, 8); g.lineTo(450, 4); g.lineTo(448, 32); g.lineTo(396, 296); g.lineTo(78, 296); g.lineTo(56, 222); g.lineTo(0, 210); g.lineTo(10, 40); g.closePath() }
+  pose(relief(decoupe(fond, [148, 718, 450, 300], seau), 450, 300, { pas: 4, rayon: 34, haut: 40, epaisseur: 0.3, couches: 5, tranche: '#1C2B2E' }), [148, 718, 450, 300], -0.72)
+  const bidon = (cap) => (g, w, h) => { g.roundRect(0, cap, w, h - cap, 16); g.rect(w * 0.08, 0, w * 0.42, cap) }
+  pose(relief(decoupe(fond, [1678, 636, 142, 378], bidon(28)), 142, 378, { pas: 4, rayon: 26, haut: 30, epaisseur: 0.3, couches: 5, tranche: '#2E2C2A' }), [1678, 636, 142, 378], -0.95)
+  pose(relief(decoupe(fond, [1592, 744, 140, 270], bidon(28)), 140, 270, { pas: 4, rayon: 26, haut: 30, epaisseur: 0.3, couches: 5, tranche: '#4A4038' }), [1592, 744, 140, 270], -0.7)
   pose(relief(tuyau, 815, 689, { pas: 3, rayon: 5, haut: 6, epaisseur: 0.1, couches: 2, tranche: '#5E6F70' }), [761, 391, 815, 689], 0.34)
   pose(relief(robinet, 268, 302, { pas: 3, rayon: 30, haut: 34, epaisseur: 0.3, couches: 6, tranche: '#4C5859' }), [367, 39, 268, 302], -0.6)
   n.eponge = base(pose(relief(eponge, 160, 88, { pas: 3, rayon: 16, haut: 22, epaisseur: 0.5, couches: 8, tranche: '#7C6A55' }), [193, 148, 160, 88], -0.45))
