@@ -51,14 +51,15 @@ function appliquer() {
   $('#b-son').setAttribute('aria-pressed', r.son)
   const nom = r.son ? 'Couper le son' : 'Remettre le son'
   $('#b-son').setAttribute('aria-label', nom); $('#b-son').title = nom
+  $('#a-son').setAttribute('aria-pressed', r.son); $('#a-son').textContent = r.son ? 'Son : activé' : 'Son : coupé'
   couper(!r.son); sauver()
 }
 for (const k of ['simple', 'calme', 'reperes']) {
   const c = $('#r-' + k)
   c.checked = r[k]; c.addEventListener('change', () => { r[k] = c.checked; appliquer() })
 }
-$('#b-son').addEventListener('click', () => { r.son = !r.son; appliquer() })
-$('#b-reglages').addEventListener('click', () => $('#reglages').showModal())
+for (const id of ['#b-son', '#a-son']) $(id).addEventListener('click', () => { r.son = !r.son; appliquer() })
+for (const id of ['#b-reglages', '#a-reglages']) $(id).addEventListener('click', () => $('#reglages').showModal())
 $('#r-zero').addEventListener('click', () => { remettreAZero(); location.reload() })
 appliquer()
 

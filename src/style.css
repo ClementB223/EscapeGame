@@ -68,6 +68,8 @@ body:not(.titre) #accueil { translate:0 -100%; opacity:0 }
 .bon { justify-self:start; max-width:25em; padding:2em 2em 2.6em; background:var(--blanc); color:var(--noir); rotate:2deg; clip-path:polygon(0 0,100% 0,100% 98%,95% 100%,90% 98%,85% 100%,80% 98%,75% 100%,70% 98%,65% 100%,60% 98%,55% 100%,50% 98%,45% 100%,40% 98%,35% 100%,30% 98%,25% 100%,20% 98%,15% 100%,10% 98%,5% 100%,0 98%) }
 .bon-tete { border-bottom:3px dashed var(--noir); padding-bottom:.5em; margin-bottom:.6em }
 .bon-table { font:900 3.4em/1 var(--titre) }
+.bon-options { display:flex; gap:1.4em; margin-top:1.3em; padding-top:.2em; border-top:3px dashed var(--noir) }
+.bon-options .lien { margin-left:0; padding:.6em 0 0; font-size:.92em }
 .bon-plat { font:400 1.7em/1.2 var(--titre); margin-bottom:.5em; color:var(--brique) }
 .bouton { display:inline-block; margin-top:.8em; padding:.35em 1em .4em; min-height:48px; background:var(--noir); color:var(--blanc); font:400 1.6em/1.2 var(--titre); clip-path:polygon(0 5%,98% 0,100% 94%,2% 100%) }
 .bouton:hover { background:var(--brique) }
