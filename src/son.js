@@ -43,7 +43,8 @@ export const sons = {
   clapot: () => bruit(0.25, 2.2, 700),
   bouchon: () => { note('sine', 120, 520, 0.16, 0.5, 0); bruit(0.7, 2, 500, 0.1) },
   vapeur: () => { bruit(1.3, 4, 5200); bruit(0.8, 2, 2500) },
-  parle: () => note('triangle', 150 + Math.random() * 60, 110, 0.07, 0.07)
+  // Chacun sa voix : le poisson couine, le homard bougonne, le chef gronde.
+  parle: (nom) => { const f = { Vous: 430, 'Le homard': 170, 'Le chef': 85, 'La crevette': 640 }[nom] ?? 200; note('square', f * (0.95 + Math.random() * 0.1), f * 0.9, 0.05, 0.035) }
 }
 let tension
 export function tendre(k) {
