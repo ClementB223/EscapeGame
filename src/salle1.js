@@ -106,7 +106,7 @@ export async function salle1(finir) {
       main.poser(1230 + (x0 - 1230) * k, -200 + 430 * k, 0, frisson += 0.08)
       if (!mouille && main.y > 40) { mouille = true; if (premiere) sons.plouf(); else sons.clapot(0.4); b.eclater(main.x, 190, 18); jeu.secousse = 12 }
     })
-    if (premiere && silence() && !jeu.parti) parler(jeu.crans === 3 ? [H, 'La trappe, gamin ! Saute !'] : [H, 'Sa main ! Reste en bas, il a le bras trop court pour le gravier. Et dépêche-toi !'])
+    if (premiere && silence() && !jeu.parti) parler(jeu.crans === 3 ? [H, 'La trappe, gamin ! Saute !'] : [H, 'Sa main ! Reste en bas, il a le bras trop court pour le gravier. Dépêche-toi !'])
     // Elle cherche le poisson, puis elle frappe.
     await bouger(1.3, () => { const [x, y] = borne(); main.poser(main.x + (x - main.x) * 0.2, main.y + (y - 150 - main.y) * 0.2, 0, frisson += 0.08) })
     const [vx, vy] = borne(), ax = main.x, ay = main.y
@@ -117,7 +117,7 @@ export async function salle1(finir) {
       // Touché : il glisse entre les doigts et file.
       if (!heros.cible && Math.hypot(heros.x - vx, heros.y - vy) < 110) {
         Object.assign(heros, { vx: (heros.x < vx ? -1 : 1) * 1100, vy: 420 }); sons.bulle(0.6)
-        if (!jeu.touche && silence()) { jeu.touche = true; parler([P, "Il m'a touché ! Heureusement que je suis gluant."]) }
+        if (!jeu.touche && silence()) { jeu.touche = true; parler([P, "Il m'a touché ! Heureusement que j'ai esquivé."]) }
       }
     }
     if (!jeu.parti) await pause(0.35)
@@ -145,7 +145,7 @@ export async function salle1(finir) {
     marquer('ardoise')
     parler([P, '« Plat du jour, table 7 ». Et dessous ?'], [H, 'Dessous ? Rien. Le prix. Tu ne veux pas connaître ton prix.'])
   })
-  zone(touches, 'dos', 'Une ardoise, vue de dos', [880, 410, 170, 250], () => parler([P, "L'ardoise du menu. D'ici, je ne vois que le dos."], [H, "Le dos d'une ardoise. Passionnant. Tu veux aussi voir le dos du chef ?"]))
+  zone(touches, 'dos', 'Une ardoise, vue de dos', [880, 410, 170, 250], () => parler([P, "L'ardoise du menu. D'ici, je ne vois que le dos."]))
   zone(touches, 'carte', 'Une carte postale', [235, 215, 180, 140], () => zoomer('carte')).dataset.z = 'fond'
   document.querySelector('#z-reflet').dataset.z = 'fond'
   document.querySelector('#z-dos').dataset.z = 'fond' // dans le restaurant
@@ -154,8 +154,8 @@ export async function salle1(finir) {
   const gag = (id, nom, r, lignes, effet) => {
     const z = zone(touches, id, nom, r, () => { marquer('?' + id); effet(); parler(...lignes); z.hidden = true })
   }
-  gag('ruine', 'Une ruine antique', [100, 510, 350, 330], [[P, 'Un passage secret ?'], [H, "Du plâtre. Fabriqué près d'un parking. Comme nous tous."]], () => b.eclater(280, 640, 9))
-  gag('plante', 'Une plante', [1640, 150, 240, 560], [[P, 'Elle a un goût de bouchon.'], [H, "Elle est en plastique. C'est la plus ancienne ici. On la respecte."]], () => { sons.papier(); b.eclater(1740, 420, 7) })
+  gag('ruine', 'Une ruine antique', [100, 510, 350, 330], [[P, 'Un passage secret ?'], [H, "Du plâtre. C'est juste une déco…"]], () => b.eclater(280, 640, 9))
+  gag('plante', 'Une plante', [1640, 150, 240, 560], [[P, 'Elle a un goût de bouchon.'], [H, "Elle est en plastique. C'est la plus ancienne ici. On la respecte. COMPRIS !!!"]], () => { sons.papier(); b.eclater(1740, 420, 7) })
 
   zoneEn(-1.9, document.querySelector('#z-ruine')); zoneEn(-0.9, document.querySelector('#z-plante'))
 
