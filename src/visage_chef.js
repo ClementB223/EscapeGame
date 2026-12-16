@@ -41,7 +41,8 @@ export async function creerVisage(d) {
   return {
     la: () => !!de,
     // « depuis » : la place du pantin [x, y des pieds, taille] au moment où le gros plan prend le relais.
-    entrer(depuis) { de = [depuis[0], depuis[1] - (431 - YEUX[1]) * depuis[2], depuis[2]]; av = 0; racine.visible = true },
+    // Il ne devient visible qu'une fois placé (dans vivre) : sinon, une image durant, il s'affiche à sa taille brute devant la caméra.
+    entrer(depuis) { de = [depuis[0], depuis[1] - (431 - YEUX[1]) * depuis[2], depuis[2]]; av = 0 },
     arrive: () => av >= 1,
     vivre(t, dt, poisson, brasLeve, calme) {
       if (!de) return
@@ -52,7 +53,7 @@ export async function creerVisage(d) {
       rx += (vx - rx) * 0.22; ry += (vy - ry) * 0.22
       const [x, y, s] = PRES.map((v, i) => de[i] + (v - de[i]) * q)
       p.copy(d.versMonde(x + rx * 45 * q, y - pas * 22 * q + (calme ? 0 : Math.sin(t * 1.1) * 3), 'fond'))
-      const a = (Z - p.z) / (oeil.z - p.z); racine.position.copy(p.lerp(oeil, a)); racine.scale.setScalar(s * k / 100 * (1 - a))
+      const a = (Z - p.z) / (oeil.z - p.z); racine.position.copy(p.lerp(oeil, a)); racine.scale.setScalar(s * k / 100 * (1 - a)); racine.visible = true
       racine.rotation.z = av < 1 && !calme ? Math.sin(av * Math.PI * 3) * 0.025 : 0
       tete.position.y = -(COU[1] - YEUX[1]) - (1.5 + ry * 2.5) * q; tete.position.x = COU[0] - YEUX[0] + rx * 4 * q
       tete.rotation.z = (-rx * 0.1 + (calme ? 0 : Math.sin(t * 0.7) * 0.015)) * q
