@@ -13,18 +13,18 @@ import { parler, bruitage } from './parole.js'
 
 const COUDE = 430, TROP_PLEIN = 312
 // L'énigme : le robinet est pris dans le calcaire (le vinaigre le débloque), l'eau doit passer au-dessus
-// de la bosse, et la chaînette, savonneuse, ne se tient qu'avec le gant de vaisselle.
-// Fausses pistes : l'éponge sur la bonde (elle boit l'eau : jamais au-dessus de EPONGE_NIV, sous la bosse),
-// les glaçons (l'eau monte d'un poil), la chaînette de la lampe.
-const EPONGE_NIV = 482, EP_HAUT = [195, 145, 160, 85], EP_BAS = [712, 560, 160, 80], EP_COTE = [380, 572, 160, 80]
+// de la bosse, et la chaînette, savonneuse, glisse des nageoires : l'épluche-légumes libère une pince du homard, qui la tire.
+// Fausses pistes : l'éponge sur la bonde (elle ne bouche rien : l'eau fuit à travers, jamais au-dessus de EPONGE_NIV, sous la bosse),
+// les glaçons (l'eau monte d'un poil), le gant de vaisselle (trop grand pour une nageoire), la chaînette de la lampe.
+const EPONGE_NIV = 482, EP_HAUT = [195, 145, 160, 85], EP_BAS = [712, 560, 160, 80]
 const FLACON = [1295, 238], LAMPE = [205, 294] // le vinaigre debout sur le plan de travail ; la lampe vissée dessous
-const GANT = [1765, 318], GLACE = [1440, 236], PIVOT = [412, 171] // le gant pendu à un clou ; le bac à glaçons ; le levier
+const GANT = [1765, 318], GLACE = [1440, 236], PIVOT = [412, 171], ECONOME = [560, 634], PINCE = 955 // l'économe au fond de l'évier ; le homard s'avance jusque-là // le gant pendu à un clou ; le bac à glaçons ; le levier
 const INDICES = [
   [[H, "Ton robinet est tout blanc autour du levier. Du calcaire, gamin. Sur le plan de travail, il y a de quoi décaper."]],
   [[H, "Sous l'évier, le tuyau fait une bosse. L'eau se met au même niveau des deux côtés : remplis l'évier plus haut que la bosse."]],
-  [[H, "La chaînette est pleine de savon. Il te faut quelque chose qui accroche. Regarde sous l'évier, du côté des bidons."]]
+  [[H, "La chaînette est savonneuse, tes nageoires aussi. Moi, j'ai des pinces. Enfin, sans cet élastique… Au fond de l'évier, il y a de quoi couper."]]
 ]
-// Le gant de vaisselle, dessiné doigts vers la gauche : pendu au clou (tourné), puis sur la nageoire du poisson.
+// Le gant de vaisselle, dessiné doigts vers la gauche, puis pendu au clou (tourné).
 function dessinGant() {
   const c = document.createElement('canvas'); c.width = 400; c.height = 300
   const g = c.getContext('2d'); g.scale(2, 2); g.lineCap = g.lineJoin = 'round'
@@ -67,7 +67,7 @@ export async function salle4(finir) {
   const touches = plan('touches', 0, 20)
 
   // L'évier est plein de mousse dès l'arrivée : le plongeur a eu la main lourde.
-  const jeu = { ouvert: false, occupe: false, parti: false, file: 0, tire: 0, plein: false, eponge: false, ep: 'haut', gonfle: 0, mousse: 1, verse: false, noir: false, libre: false, gant: false, glisse: 0, bloque: 0, secoue: 0 }
+  const jeu = { ouvert: false, occupe: false, parti: false, file: 0, tire: 0, plein: false, eponge: false, ep: 'haut', gonfle: 0, mousse: 1, verse: false, noir: false, libre: false, pince: false, glisse: 0, bloque: 0, secoue: 0 }
 
   // --- Le flacon de vinaigre blanc, au bord de l'évier : il décape le calcaire du robinet ---
   const verre = new THREE.MeshStandardMaterial({ color: '#E4E0C6', roughness: 0.15, emissive: '#4A4630', emissiveIntensity: 0.3, transparent: true, opacity: 0.88 })
@@ -98,6 +98,14 @@ export async function salle4(finir) {
   gantForme.rotation.z = Math.PI / 2; gantForme.position.y = -0.5; gant.add(gantForme) // doigts vers le bas, le poignet au clou
   const gantPos = d.versMonde(GANT[0], GANT[1], -1.05); gant.position.copy(gantPos); d.ajouter(gant)
   const clou = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.25, 8), fer0()); clou.rotation.x = Math.PI / 2; clou.position.copy(d.versMonde(GANT[0], GANT[1] - 4, -1.0)); d.ajouter(clou)
+  // --- L'épluche-légumes, au fond de l'évier : un manche, une lame fendue ---
+  const econome = new THREE.Group()
+  const manche = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.6, 12), new THREE.MeshStandardMaterial({ color: '#E9705C', roughness: 0.5 })); manche.rotation.z = Math.PI / 2; manche.position.x = -0.3
+  const lame = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.1, 0.03), new THREE.MeshStandardMaterial({ color: '#D8DEDC', metalness: 0.7, roughness: 0.25 })); lame.position.x = 0.27
+  const fente = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.025, 0.04), new THREE.MeshStandardMaterial({ color: '#30383A' })); fente.position.x = 0.29
+  econome.add(manche, lame, fente); econome.rotation.set(0.9, 0.3, -0.12); econome.scale.setScalar(1.5)
+  const economePos = d.versMonde(ECONOME[0], ECONOME[1], 0.55); econome.position.copy(economePos)
+  econome.traverse((m) => { if (m.isMesh) m.castShadow = true }); d.ajouter(econome)
   function fer0() { return new THREE.MeshStandardMaterial({ color: '#8E9896', metalness: 0.6, roughness: 0.4 }) }
   // --- Le bac à glaçons, sur le plan de travail ---
   const glace = new THREE.MeshStandardMaterial({ color: '#DDF2F8', roughness: 0.08, emissive: '#6FA3B2', emissiveIntensity: 0.35, transparent: true, opacity: 0.85 })
@@ -131,15 +139,17 @@ export async function salle4(finir) {
 
   // Longueur d'eau dans le tuyau quand elle s'arrête dans la montée, à la hauteur y.
   const jusque = (y) => 754 + (900 - y)
-  const epCote = d.versMonde(EP_COTE[0] + 80, EP_COTE[1] + 40, 0.15) // l'éponge repoussée dans le coin de l'évier
   chaqueImage((t, dt) => {
     const plafondEau = jeu.eponge ? EPONGE_NIV : TROP_PLEIN
     if (jeu.ouvert && niveau[1] > plafondEau) niveau[1] = Math.max(plafondEau, niveau[1] - 46 * dt)
-    // L'éponge boit : l'eau redescend jusqu'à son niveau, et elle gonfle tant que le robinet coule.
+    // L'éponge sur la bonde ne bouche rien : l'eau passe à travers ses trous et file dans le tuyau.
     if (jeu.eponge && niveau[1] < EPONGE_NIV) niveau[1] = Math.min(EPONGE_NIV, niveau[1] + 40 * dt)
-    if (jeu.eponge && jeu.ouvert) jeu.gonfle = Math.min(1, jeu.gonfle + dt * 0.25)
+    if (jeu.eponge && !jeu.bougeEp && niveau[1] < 600) {
+      if (Math.random() < 0.5) pa.un({ x: 800 + (Math.random() - 0.5) * 30, y: 668, vy: 260, g: 700, vie: 0.5, r: 6 + Math.random() * 4, bas: 860, c: '#3B7480' })
+      if (Math.random() < (jeu.ouvert ? 0.35 : 0.12)) b.souffler(770 + Math.random() * 60, niveau[1] + 40)
+      jeu.file = Math.max(jeu.file, Math.min(jusque(Math.max(niveau[1], COUDE + 70)), jeu.file + 120 * dt)) // le tuyau se remplit, jusqu'avant la bosse
+    }
     if (!jeu.bougeEp) n.eponge.scale.set(1 + jeu.gonfle * 0.18, 1 + jeu.gonfle * 0.3, 1)
-    if (jeu.ep === 'cote' && !jeu.bougeEp) { n.eponge.position.copy(epCote); n.eponge.position.y += Math.sin(t * 1.3) * 0.015; n.eponge.rotation.z = 0.08 + Math.sin(t * 0.9) * 0.03 }
     // Les glaçons flottent, tanguent, et fondent doucement.
     for (const c of glacons) {
       if (!c.flotte) continue
@@ -148,7 +158,7 @@ export async function salle4(finir) {
       c.m.rotation.set(Math.sin(t + c.ph) * 0.2, c.ph + t * 0.1, Math.sin(t * 1.3 + c.ph) * 0.15); c.m.scale.setScalar(Math.max(0.0001, c.fonte))
     }
     if (jeu.eponge && jeu.ouvert && niveau[1] >= EPONGE_NIV - 1 && !jeu.ditEponge && !jeu.occupe) {
-      jeu.ditEponge = 1; parler([P, "L'eau ne monte plus ! Elle coule, et elle disparaît."], [H, "C'est une éponge, gamin. Ça éponge. C'est écrit dans le nom."])
+      jeu.ditEponge = 1; parler([P, "L'eau ne monte plus ! Elle passe à travers l'éponge et file dans le tuyau."], [H, "Une éponge, gamin, c'est plein de trous. Comme ton plan."])
     }
     // La mousse : l'eau du robinet la rince ; sans eau, elle retombe toute seule, très lentement.
     jeu.mousse = Math.max(0, jeu.mousse - dt * (jeu.ouvert ? 0.13 : 0.008))
@@ -197,29 +207,29 @@ export async function salle4(finir) {
       }, (x) => 1 - (1 - x) * (1 - x), true)
       sons.clapot(); await anime(0.3, (k) => rebond(k), undefined, true)
       jeu.ep = 'bonde'; jeu.eponge = true
-    } else if (jeu.ep === 'bonde') {
-      // Elle se décolle de la bonde, recrache des bulles, et roule jusqu'au coin de l'évier. Elle y reste.
+    } else {
+      // On l'a vue tout laisser filer : elle se décolle, saute hors de l'eau, s'essore et retourne sur le plan de travail.
       await anime(0.25, (k) => { e.position.y = epBonde.y + 0.12 * Math.sin(k * Math.PI / 2); ecraser(1 - 0.15 * k, 1 + 0.1 * k) }, undefined, true)
       b.eclater(EP_BAS[0] + 80, EP_BAS[1] + 30, 12); sons.bulle()
-      const s0 = e.position.clone()
-      await anime(1, (k) => {
-        e.position.lerpVectors(s0, epCote, k); e.position.y += Math.abs(Math.sin(k * Math.PI * 2)) * 0.12 * (1 - k)
-        e.rotation.z = Math.sin(k * Math.PI * 2) * 0.3 * (1 - k) + 0.08 * k; ecraser(1, 1)
-      }, (x) => 1 - (1 - x) ** 3, true)
-      sons.clapot(); await anime(0.25, (k) => rebond(k, 0.7), undefined, true)
-      jeu.ep = 'cote'; jeu.eponge = false
-    } else {
-      // Du coin de l'évier, retour sur la bonde.
-      const s0 = e.position.clone()
-      await anime(0.9, (k) => { e.position.lerpVectors(s0, epBonde, k); e.position.y += Math.sin(k * Math.PI) * 0.25; e.rotation.z = 0.08 * (1 - k) }, undefined, true)
-      sons.clapot(); await anime(0.25, (k) => rebond(k, 0.7), undefined, true)
-      jeu.ep = 'bonde'; jeu.eponge = true
+      const s0 = e.position.clone(), haut = e.userData.base.position, r1 = e.userData.base.rotation.z
+      await anime(0.8, (k) => {
+        e.position.lerpVectors(s0, haut, k); e.position.y += Math.sin(k * Math.PI) * 1.1
+        e.rotation.z = r1 * k - Math.sin(k * Math.PI) * 0.8; ecraser(1, 1)
+        if (Math.random() < 0.5) pa.un({ x: EP_BAS[0] + 80 + (EP_HAUT[0] - EP_BAS[0]) * k + (Math.random() - 0.5) * 50, y: EP_BAS[1] + (EP_HAUT[1] - EP_BAS[1]) * k + 40, vy: 120, g: 900, vie: 0.6, r: 6, bas: niveau[1], c: '#3B7480' })
+      }, undefined, true)
+      sons.plouf(); pa.gerbe(EP_BAS[0] + 80, niveau[1], 8, 260)
+      // Essorée : elle se tord, l'eau coule du plan de travail dans l'évier.
+      await anime(0.6, (k) => {
+        ecraser(1 - 0.3 * Math.sin(k * Math.PI), 1 + 0.12 * Math.sin(k * Math.PI)); e.rotation.z = r1 + Math.sin(k * Math.PI * 3) * 0.12
+        if (Math.random() < 0.7) pa.un({ x: EP_HAUT[0] + 40 + Math.random() * 90, y: EP_HAUT[1] + 80, vy: 80, g: 900, vie: 0.7, r: 5, bas: niveau[1], c: '#3B7480' })
+      }, undefined, true)
+      e.rotation.z = r1; jeu.ep = 'haut'; jeu.eponge = false
     }
-    const [r, nom] = jeu.ep === 'bonde' ? [EP_BAS, "L'éponge, sur la bonde. La pousser dans le coin"] : [EP_COTE, "L'éponge, dans le coin de l'évier. La remettre sur la bonde"]
-    deplacer(ep, r, 0.15); ep.dataset.nom = "L'éponge"; ep.setAttribute('aria-label', nom)
+    const [r, prof, nom] = jeu.ep === 'bonde' ? [EP_BAS, 0.15, "L'éponge, sur la bonde. La retirer"] : [EP_HAUT, -0.6, 'Une vieille éponge']
+    deplacer(ep, r, prof); ep.dataset.nom = jeu.ep === 'bonde' ? "L'éponge" : 'Une vieille éponge'; ep.setAttribute('aria-label', nom)
     jeu.bougeEp = false
-    if (jeu.ep === 'bonde' && !jeu.vuEp) { jeu.vuEp = 1; await parler([P, "L'éponge sur la bonde : l'eau va monter deux fois plus vite !"]) }
-    if (jeu.ep === 'cote' && !jeu.vuCote) { jeu.vuCote = 1; await parler([P, "Hop, dans le coin, l'éponge !"]) }
+    if (jeu.ep === 'bonde' && !jeu.vuEp) { jeu.vuEp = 1; await parler([P, "L'éponge sur la bonde, comme un bouchon : l'eau va monter deux fois plus vite !"]) }
+    if (jeu.ep === 'haut' && !jeu.vuHaut) { jeu.vuHaut = 1; await parler([P, "Dehors, l'éponge ! Elle laissait tout filer."]) }
   }
   // --- Le vinaigre : on le verse sur le levier, le calcaire grésille et fond. ---
   const zFlacon = zone(touches, 'flacon', 'Un flacon de vinaigre blanc', [FLACON[0] - 50, FLACON[1] - 135, 110, 140], async () => {
@@ -242,22 +252,33 @@ export async function salle4(finir) {
     jeu.libre = true; jeu.occupe = false
     await parler([P, 'Ça grésille… La croûte fond !'])
   })
-  // --- Le gant : le poisson l'enfile sur sa nageoire. La chaînette savonneuse ne lui échappe plus. ---
-  const zGant = zone(touches, 'gant', 'Un gant de vaisselle, pendu à un clou', [GANT[0] - 55, GANT[1] - 5, 110, 140], async () => {
-    if (jeu.parti || jeu.occupe || jeu.gant) return
-    jeu.gant = true; jeu.occupe = true; zGant.hidden = true; sons.tinte()
-    const dit = parler([P, "Un gant de vaisselle ! Cinq doigts. J'en ai zéro, mais ça accroche."])
-    const a = gant.position.clone()
-    await anime(1, (k) => {
-      const v = d.versMonde(heros.x + 20, heros.y + 10, 0.3)
-      gant.position.lerpVectors(a, v, k); gant.position.y += Math.sin(k * Math.PI) * 1.2
-      gant.rotation.z = k * Math.PI * 3; gant.scale.setScalar(1 - 0.6 * k)
-    }, (x) => x * x * (3 - 2 * x), true)
-    gant.visible = false; sons.bouchon(); bruitage('[shlop]')
-    heros.pantin.ajouter?.('gant', toile.toDataURL(), [110, 48, 76, 57], 46, 'nageoire')
-    jeu.occupe = false; await dit
+  // --- Le gant : cinq doigts, et le poisson n'en a aucun. Fausse piste. ---
+  piste(touches, 'gant', 'Un gant de vaisselle, pendu à un clou', [GANT[0] - 55, GANT[1] - 5, 110, 140], () => {
+    anime(0.8, (k) => { gant.rotation.z = Math.sin(k * Math.PI * 4) * 0.25 * (1 - k) }, undefined, true)
+    return parler([P, "Un gant de vaisselle ! … Cinq doigts. Moi, zéro. Il me tomberait de la nageoire."])
+  }, [P, 'Le gant. Pas fait pour les nageoires.'])
+  document.querySelector('#z-gant').dataset.z = -1.05
+  // --- L'épluche-légumes : poussé jusqu'au homard, il scie l'élastique d'une pince. ---
+  const zEco = zone(touches, 'econome', "Un épluche-légumes, au fond de l'évier", [ECONOME[0] - 70, ECONOME[1] - 35, 150, 60], async () => {
+    if (jeu.parti || jeu.occupe || jeu.pince) return
+    jeu.occupe = true; zEco.hidden = true
+    await parler([P, "Un épluche-légumes ! Ça coupe, ces trucs-là. Et quelqu'un ici a un élastique en trop."])
+    // Le poisson le pousse du nez jusqu'aux pinces du homard.
+    const vers = d.versMonde(PINCE - 40, 612, 0.4)
+    heros.cible = [ECONOME[0] - 110, ECONOME[1] - 20, 0]; await pause(0.4)
+    await anime(1.1, (k) => {
+      econome.position.lerpVectors(economePos, vers, k); econome.rotation.z = -0.12 + k * 0.5
+      heros.cible = [ECONOME[0] - 110 + (PINCE - 150 - ECONOME[0]) * k, ECONOME[1] - 20 - 10 * k, 0]
+    }, undefined, true)
+    heros.cible = null
+    // Le homard scie l'élastique.
+    bruitage('[cric cric cric]')
+    await anime(1.4, (k) => { econome.position.x = vers.x + Math.sin(k * Math.PI * 9) * 0.12; homard.rot = Math.sin(k * Math.PI * 9) * 3; if (Math.random() < 0.15) sons.cran() }, (x) => x, true)
+    homard.rot = 0; homard.libre = true; sons.bouchon(); bruitage('[TCHAK]'); b.eclater(PINCE - 20, 560, 10)
+    econome.visible = false; jeu.pince = true; jeu.occupe = false
+    await parler([H, "Une pince de libre ! Trois services que j'attendais ça."], [H, 'Si tu as quelque chose à attraper, gamin, je suis là.'])
   })
-  zGant.dataset.z = -1.05
+  zEco.dataset.z = 0.55
   // --- Les glaçons : « ça va faire monter l'eau ». D'un poil. Puis ils fondent. ---
   const zGlace = zone(touches, 'glacons', 'Un bac à glaçons', [GLACE[0] - 10, GLACE[1] - 50, 150, 70], async () => {
     if (jeu.parti || jeu.occupe) return
@@ -333,19 +354,25 @@ export async function salle4(finir) {
   async function vider() {
     if (jeu.occupe || jeu.parti) return
     if (jeu.eponge) { jeu.tire = 0; sons.cran(); return parler([P, "La bonde ne se soulève pas : l'éponge est assise dessus."]) }
-    if (!jeu.gant) { // la chaînette est savonneuse : sans quelque chose qui accroche, elle file entre les nageoires
+    if (!jeu.pince) { // la chaînette est savonneuse : elle file entre les nageoires. Il faudrait une vraie pince.
       jeu.tire = 0; sons.cran(); bruitage('[la chaînette glisse]')
       if (!jeu.glisse++) return parler([P, 'La chaînette glisse ! Pleine de savon, impossible de la tenir.'])
-      if (jeu.mousse < 0.15 && !jeu.ditRince) { jeu.ditRince = 1; return parler([P, 'Même rincée, elle glisse. Il me faut quelque chose qui accroche.']) }
+      if (jeu.mousse < 0.15 && !jeu.ditRince) { jeu.ditRince = 1; return parler([P, 'Même rincée, elle glisse. Il faudrait une vraie pince.']) }
       return parler([P, 'Elle glisse encore.'])
     }
     const clavier = zBonde.matches(':focus-visible')
-    jeu.occupe = true; jeu.ouvert = false; jeu.tire = 95; sons.bouchon(); bruitage('[POP]')
+    // Le homard s'avance, attrape la chaînette de sa pince libre, et tire.
+    jeu.occupe = true; jeu.tire = 0; jeu.ouvert = false
+    const hx = homard.x
+    await anime(0.6, (k) => { homard.x = hx + (PINCE - hx) * k })
+    await anime(0.4, (k) => { jeu.tire = 95 * k; homard.rot = -6 * k })
+    sons.bouchon(); bruitage('[POP]')
     if (niveau[1] > COUDE - 15) {
       const de = jeu.file, a = jusque(Math.max(niveau[1], COUDE + 70))
       await anime(1.3, (k) => { jeu.file = Math.max(de, a * k) })
       sons.clapot(); await pause(0.4)
-      await anime(0.3, (k) => { jeu.tire = 95 * (1 - k) }); sons.cran()
+      await anime(0.3, (k) => { jeu.tire = 95 * (1 - k); homard.rot = -6 * (1 - k) }); sons.cran()
+      await anime(0.6, (k) => { homard.x = PINCE + (1080 - PINCE) * k })
       jeu.occupe = false
       return parler([P, "L'eau monte dans le tuyau… et s'arrête avant la bosse. Pile à la hauteur de l'évier."])
     }

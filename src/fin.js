@@ -66,7 +66,7 @@ export async function mer() {
       // Sorti à reculons, il se retourne vers le poisson (et vers le large).
       await anime(0.35, (k) => { homard.sens = Math.cos(k * Math.PI) })
       homard.sens = -1
-      await parler([H, 'Pas mal. Un peu humide.'], [P, 'Vous ! Mais vos pinces ?'], [H, "J'ai scié l'élastique sur la grille que tu as si gentiment choisie."], [P, 'Vous auriez pu me dire que vous veniez.'], [H, "Tu n'as jamais lu la dernière ligne de l'ardoise, hein ?"])
+      await parler([H, 'Pas mal. Un peu humide.'], [P, 'Vous ! Et votre autre pince ?'], [H, "J'ai scié le deuxième élastique sur la grille que tu as si gentiment choisie."], [P, 'Vous auriez pu me dire que vous veniez.'], [H, "Tu n'as jamais lu la dernière ligne de l'ardoise, hein ?"])
       // L'ardoise couvre la scène : pendant qu'elle est affichée, on parle dans la boîte du bas,
       // pour qu'aucune bulle ne cache « Poisson et homard grillés ».
       const cachees = new Map(ancres); ancres.clear()
