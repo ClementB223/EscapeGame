@@ -16,7 +16,7 @@ function afficher() {
   el.classList.toggle('presse', s <= 180); el.classList.toggle('urgent', s <= 60)
   el.classList.remove('tic'); void el.offsetWidth; if (s <= 60) el.classList.add('tic')
   if (s <= 10 && s > 0) sons.tinte()
-  if (s <= 180 && s > 0) musique('tension') // les trois dernières minutes
+  if (s <= 180 && s > 0 && etat.salle < 7) musique('tension') // les trois dernières minutes ; pas à la vanne (retour de test)
   if (s % 5 === 0) sauver()
 }
 setInterval(() => {
