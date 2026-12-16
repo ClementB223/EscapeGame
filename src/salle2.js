@@ -50,15 +50,33 @@ export async function salle2(finir) {
     jeu.elan = Math.max(0, jeu.elan - 0.05)
     ;[n.verre_doux, n.verre_sale].forEach((v, i) => { v.rotation.z = v.userData.base.rotation.z + o.agite * Math.sin(t * 20 + i) * 0.02 })
   })
-  const montrer = () => {
-    // La soucoupe glisse vers le bord à chaque vague, puis bascule son sel dans l'eau.
-    const etape = Math.min(3, jeu.sel), p0 = n.soucoupe.userData.base.position
-    n.soucoupe.position.x = p0.x + [0, 0.12, 0.4, 0.4][etape]
-    n.soucoupe.position.y = p0.y + [0, 0, 0.05, 0.38][etape] // vidée, elle finit retournée
-    n.soucoupe.rotation.z = n.soucoupe.userData.base.rotation.z + [0, -0.08, -0.3, Math.PI][etape]
-    n.sel_tas.position.x = n.sel_tas.userData.base.position.x + [0, 0.12, 0.45, 0][etape]
-    n.sel_tas.rotation.z = n.sel_tas.userData.base.rotation.z + [0, -0.08, -0.3, 0][etape]
-    n.sel_tas.visible = etape < 3
+  // La soucoupe glisse vers le bord à chaque vague, puis bascule son sel dans l'eau. anime : on la voit bouger.
+  let geste = 0
+  const placer = (anim) => {
+    const etape = Math.min(3, jeu.sel), s0 = n.soucoupe, t0 = n.sel_tas, p0 = s0.userData.base.position, q0 = t0.userData.base.position
+    const cible = { x: p0.x + [0, 0.12, 0.4, 0.4][etape], y: p0.y + [0, 0, 0.05, 0.38][etape], r: s0.userData.base.rotation.z + [0, -0.08, -0.3, Math.PI][etape], // vidée, elle finit retournée
+      tx: q0.x + [0, 0.12, 0.45, 0.45][etape], tr: t0.userData.base.rotation.z + [0, -0.08, -0.3, -0.3][etape] }
+    const poser = (x, y, r, tx, tr) => { s0.position.x = x; s0.position.y = y; s0.rotation.z = r; t0.position.x = tx; t0.rotation.z = tr }
+    const id = ++geste
+    if (!anim) { poser(cible.x, cible.y, cible.r, cible.tx, cible.tr); t0.visible = etape < 3; return }
+    const d = { x: s0.position.x, y: s0.position.y, r: s0.rotation.z, tx: t0.position.x, tr: t0.rotation.z }, m = (u, v, k) => u + (v - u) * k
+    t0.visible = true
+    if (etape === 3) // Elle se soulève au bord, pivote cul par-dessus tête, et retombe retournée avec un petit rebond.
+      return anime(0.9, (k) => {
+        if (id !== geste) return
+        const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2, saut = Math.sin(k * Math.PI) * 0.3 + (k > 0.85 ? Math.sin((k - 0.85) / 0.15 * Math.PI) * 0.03 : 0)
+        poser(m(d.x, cible.x, e), m(d.y, cible.y, e) + saut, m(d.r, cible.r, e), m(d.tx, cible.tx + 0.15, k), m(d.tr, cible.tr - 0.6, k))
+        t0.visible = k < 0.4 // le sel tombe dès qu'elle penche
+      }, (k) => k, true)
+    // Une glissade sur la vague : elle file vers le bord en tanguant, puis se pose.
+    return anime(0.55, (k) => {
+      if (id !== geste) return
+      const e = 1 - (1 - k) ** 3, tangue = Math.sin(k * Math.PI * 2) * 0.05 * (1 - k)
+      poser(m(d.x, cible.x, e), m(d.y, cible.y, e) + Math.sin(k * Math.PI) * 0.03, m(d.r, cible.r, e) + tangue, m(d.tx, cible.tx, e), m(d.tr, cible.tr, e) + tangue)
+    }, (k) => k, true)
+  }
+  const montrer = (anim = false) => {
+    placer(anim)
     const libre = jeu.monte === 1
     zSel.hidden = jeu.sel >= 3
     zBouchon.classList.toggle('sortie', libre)
@@ -141,7 +159,7 @@ export async function salle2(finir) {
     jeu.occupe = true; jeu.elan = 0; o.agite = 1
     sons.plouf(); pa.gerbe(510, 620, 22, 560)
     await pause(0.25)
-    jeu.sel++; montrer(); sons.tinte(); bruitage(jeu.sel < 3 ? '[la soucoupe glisse]' : '[le sel tombe]')
+    jeu.sel++; montrer(true); sons.tinte(); bruitage(jeu.sel < 3 ? '[la soucoupe glisse]' : '[le sel tombe]')
     // La vague n'est sauvegardée qu'une fois l'épuisette passée : recharger la page ne permet pas d'y échapper.
     if (jeu.sel < 3) { await pause(0.7); await epuisette(); etat.sel = jeu.sel; sauver(); jeu.occupe = false; return }
     etat.sel = jeu.sel; sauver()
@@ -186,7 +204,7 @@ export async function salle2(finir) {
       heros.cible = null; heros.tremble = 0; heros.vy = 500; sons.plouf(); bruitage('[PLOC]'); pa.gerbe(x, 630, 14)
       await anime(0.5, (k) => poserNet(x, fond - 380 - 600 * k, 6), entree)
       voirNet(false)
-      jeu.sel = Math.max(0, jeu.sel - 1); montrer(); sons.tinte(); bruitage('[la soucoupe recule]')
+      jeu.sel = Math.max(0, jeu.sel - 1); montrer(true); sons.tinte(); bruitage('[la soucoupe recule]')
       parler([P, 'Les mailles ! Trop larges pour moi. Ouf.'], [H, "Et la soucoupe a reculé avec tes vagues. La prochaine fois, cache-toi."])
     }
     jeu.peche = jeu.joue = false
