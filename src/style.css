@@ -84,6 +84,9 @@ body:not(.titre) #accueil { translate:0 -100%; opacity:0 }
 #outils button:first-child { background:var(--saumon); color:var(--noir) }
 #outils button:hover { background:var(--blanc); color:var(--noir) }
 #outils .icone { width:48px; padding:0; display:grid; place-items:center }
+#outils .icone { position:relative }
+#outils .portrait { width:42px; aspect-ratio:240/224; background:url(/img/perso/portraits.webp) calc(var(--face,0) * 100% / 3) 0/400% 200% no-repeat }
+#outils .icone .souvenir-bulles { position:absolute; inset:0; width:100%; height:100%; stroke-width:1.6 }
 #outils .icone svg { width:30px; height:30px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
 :is(#b-son,#a-son)[aria-pressed='true'] .muet, :is(#b-son,#a-son)[aria-pressed='false'] .ondes { display:none }
 #bruit { position:fixed; right:calc(var(--cote) + 2vw); bottom:calc(var(--bas) + 3vh); z-index:4; padding:.1em .6em; background:var(--noir); opacity:0 }
