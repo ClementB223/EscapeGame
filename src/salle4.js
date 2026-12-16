@@ -239,10 +239,10 @@ export async function salle4(finir) {
       }, undefined, true)
       e.rotation.z = r1; jeu.ep = 'haut'; jeu.eponge = false
     }
-    const [r, prof, nom] = jeu.ep === 'bonde' ? [EP_BAS, 0.15, "L'éponge, sur la bonde. La retirer"] : [EP_HAUT, -0.6, 'Une vieille éponge']
+    const [r, prof, nom] = jeu.ep === 'bonde' ? [EP_BAS, 0.15, "L'éponge, sur le bouchon. La retirer"] : [EP_HAUT, -0.6, 'Une vieille éponge']
     deplacer(ep, r, prof); ep.dataset.nom = jeu.ep === 'bonde' ? "L'éponge" : 'Une vieille éponge'; ep.setAttribute('aria-label', nom)
     jeu.bougeEp = false
-    if (jeu.ep === 'bonde' && !jeu.vuEp) { jeu.vuEp = 1; await parler([P, "L'éponge sur la bonde, comme un bouchon : l'eau va monter deux fois plus vite !"]) }
+    if (jeu.ep === 'bonde' && !jeu.vuEp) { jeu.vuEp = 1; await parler([P, "L'éponge par-dessus le bouchon : l'eau va monter deux fois plus vite !"]) }
     if (jeu.ep === 'haut' && !jeu.vuHaut) { jeu.vuHaut = 1; await parler([P, "Dehors, l'éponge ! Elle laissait tout filer."]) }
   }
   // --- Le vinaigre : on attrape le flacon, on le glisse au-dessus du levier, et on le verse soi-même. ---
@@ -411,13 +411,13 @@ export async function salle4(finir) {
   zRob.addEventListener('keyup', (e) => { if (touche(e)) { e.preventDefault(); if (!simple()) couler(false) } })
   zRob.addEventListener('click', (e) => { if (simple() || e.detail === 0) couler(!jeu.ouvert) })
 
-  const zBonde = zone(touches, 'bonde', 'La chaînette de la bonde. Tirer vers le haut', [735, 275, 130, 130])
+  const zBonde = zone(touches, 'bonde', 'La chaînette du bouchon. Tirer vers le haut', [735, 275, 130, 130])
   zBonde.dataset.nom = 'La chaînette'
   tirer(zBonde, -1, (d) => { if (!jeu.occupe) jeu.tire = d }, vider, () => parler([P, 'Il faut tirer dessus, vers le haut. Avec des nageoires. Facile.']))
 
   async function vider() {
     if (jeu.occupe || jeu.parti) return
-    if (jeu.eponge) { jeu.tire = 0; sons.cran(); return parler([P, "La bonde ne se soulève pas : l'éponge est assise dessus."]) }
+    if (jeu.eponge) { jeu.tire = 0; sons.cran(); return parler([P, "Le bouchon ne se soulève pas : l'éponge est assise dessus."]) }
     if (!jeu.pince) { // la chaînette est savonneuse : elle file entre les nageoires. Il faudrait une vraie pince.
       jeu.tire = 0; sons.cran(); bruitage('[la chaînette glisse]')
       if (!jeu.glisse++) return parler([P, 'La chaînette glisse ! Pleine de savon, impossible de la tenir.'])

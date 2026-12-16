@@ -27,7 +27,7 @@ const N = 34
 const INDICES_BONDE = [
   [[H, "Une croûte de graisse. Les cuisiniers versent tout dans l'évier, et voilà ce que ça donne."]],
   [[H, "Les robinets sont grippés. Avec des nageoires, tu n'y arriveras pas. Il te faut un levier."], [H, "Cherche là où tout finit par tomber."]],
-  [[H, "La bonde, au fond du bac. Chaque anneau que tu pousses entraîne le suivant, à l'envers. Et le dernier entraîne le premier."]],
+  [[H, "L'évacuation, au fond du bac. Chaque anneau que tu pousses entraîne le suivant, à l'envers. Et le dernier entraîne le premier."]],
   [[H, "Mets les quatre encoches là où ça brille : en bas à droite. Cale le grand anneau, puis ne pousse que les autres, du plus grand vers le plus petit."]]
 ]
 const INDICES_ROBINETS = [
@@ -279,7 +279,7 @@ export async function graisse(finir) {
     parler([P, "« Jamais d'eau chaude… sur la porcelaine du chef. » Rien sur la graisse."])
   }).dataset.z = 1.12
   // La bonde : on regarde dedans (bonde.js). Quelque chose est coincé derrière quatre anneaux.
-  zone(touches, 'bonde', 'La bonde, au fond du bac. Regarder dedans', [BONDE[0] - 66, BONDE[1] - 138, 132, 132], async () => {
+  zone(touches, 'bonde', "L'évacuation, au fond du bac. Regarder dedans", [BONDE[0] - 66, BONDE[1] - 138, 132, 132], async () => {
     if (jeu.occupe || jeu.creuse || jeu.parti) return
     marquer('?bonde')
     if (fourchette.ou !== 'bonde') return parler([P, "Plus rien ne brille, là-dedans. Et ça reste trop étroit pour moi."])
@@ -290,7 +290,7 @@ export async function graisse(finir) {
     if (partie.finie) return
     if (libre) return jaillir()
     if (jeu.regards++ === 0) parler([P, "Des anneaux qui s'entraînent les uns les autres. Et derrière, quelque chose qui brille."], [H, "Ce qui brille au fond d'un égout, en général, on l'y laisse."])
-  }).dataset.nom = 'La bonde'
+  }).dataset.nom = "L'évacuation"
   async function jaillir() {
     jeu.occupe = true; marquer('fourchette')
     const x0 = BONDE[0], y0 = BONDE[1] - 72
