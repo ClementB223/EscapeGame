@@ -36,7 +36,7 @@ function jouer(nom, { vol = 1, vitesse = 1, duree } = {}) {
 // nom : la musique du moment où l'on reprend (l'ambiance, la tension, ou la fin).
 export function allumer(nom = 'base') {
   preparer(); ctx.resume()
-  if (lance) return
+  if (lance) return musique(nom) // déjà allumé à l'accueil : on passe juste à la bonne musique
   lance = true
   musique(nom)
 }

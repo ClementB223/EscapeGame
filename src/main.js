@@ -117,6 +117,9 @@ async function lancer() {
   if (!partie.finie) cinema.entrer(salle.debut)
 }
 if (partieEnCours()) { $('#reprendre').hidden = false; $('#jouer').textContent = 'Nouvelle partie' }
+// L'accueil a sa musique : l'ambiance, dès le premier geste (le navigateur refuse le son avant).
+const eveil = () => { removeEventListener('pointerdown', eveil, true); removeEventListener('keydown', eveil, true); if (!$('#accueil').hidden) allumer('base') }
+addEventListener('pointerdown', eveil, true); addEventListener('keydown', eveil, true)
 $('#jouer').addEventListener('click', () => {
   if (!partieEnCours()) return lancer()
   remettreAZero(); session.ecrire('go', 1); location.reload()
