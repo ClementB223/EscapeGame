@@ -41,6 +41,8 @@ const profAncre = {}
 let actif = null
 export const rendu3d = () => actif
 export function arreter3d() { actif?.detruire(); actif = null }
+// À appeler quand la salle est entièrement construite : tout est préparé pour la carte graphique avant qu'on joue.
+export function preparer3d() { try { actif?.precompiler() } catch (e) { console.warn(e) } }
 
 function ombres(o) { o.castShadow = o.receiveShadow = true }
 function papier(map) {
@@ -305,7 +307,23 @@ export async function diorama(n, reglages = {}) {
   }
   // Ce que la souris vise : d'abord l'objet 3D sous elle (s'il appartient à une zone), sinon la zone sous elle.
   const zones = () => [...scene.querySelectorAll('.zone')].filter((z) => !z.hidden && !z.closest('[hidden],[inert]'))
-  const zoneDeObjet = (o) => { for (const z of zones()) { const c = lier(z); if (c) for (let p = o; p && p !== monde; p = p.parent) if (p === c) return z } return null }
+  // Relier une zone coûte une dizaine de rayons sur des décors lourds : on ne relie à la volée que les zones proches
+  // de l'objet visé (leur rectangle touche le sien à l'écran). Les autres l'ont été à l'avance (prelier, plus bas).
+  const zoneDeObjet = (o) => {
+    let haut = o; while (haut.parent && haut.parent !== monde) haut = haut.parent
+    const r = ecranDe(haut)
+    for (const z of zones()) {
+      if (!liens.has(z) && r) {
+        const l = parseFloat(z.style.left), t = parseFloat(z.style.top), w = parseFloat(z.style.width), h = parseFloat(z.style.height)
+        if (l > r[2] || l + w < r[0] || t > r[3] || t + h < r[1]) continue
+      }
+      const c = lier(z); if (c) for (let p = o; p && p !== monde; p = p.parent) if (p === c) return z
+    }
+    return null
+  }
+  // Pendant l'écran titre et les cinématiques (rien à survoler), on relie les zones à l'avance, une par image :
+  // c'était le gel d'une seconde au premier mouvement de souris, quand tout se calculait d'un coup.
+  const prelier = () => { for (const z of scene.querySelectorAll('.zone')) if (!z.hidden && !liens.has(z)) { lier(z); return } }
   let pointeur = null, aViser = false
   const bouger = (e) => { pointeur = e; aViser = true }
   const viserSouris = () => {
@@ -360,6 +378,16 @@ export async function diorama(n, reglages = {}) {
       if (a) return tete.copy(versMonde(a.x, a.y, profAncre[nom] ?? 0))
     }
   }
+  // Tous les matériaux de la salle sont compilés d'un coup, juste après sa construction (pendant l'écran titre ou le
+  // rideau), même ceux des objets encore cachés : sinon chacun fige l'image la première fois qu'il apparaît.
+  const precompiler = () => {
+    const caches = [], textures = new Set()
+    monde.traverse((o) => {
+      if (!o.visible) { caches.push(o); o.visible = true }
+      for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isTexture && v.image) textures.add(v)
+    })
+    try { renderer.compile(monde, camera); for (const t of textures) renderer.initTexture(t) } finally { for (const o of caches) o.visible = false }
+  }
   let derniere = 0
   const rendre = (maintenant) => {
     if (!enCours) return
@@ -385,6 +413,7 @@ export async function diorama(n, reglages = {}) {
     if (flaque.intensity) flaque.intensity = 7 + Math.sin(t * 4) * 1.2
     LISERE_UNIF.gonfle.value = (Math.sin(t * 5) + 1) * 0.012
     if (++tour % 3 === 0) placerZones() // écrire le style des zones à chaque image force la page à tout recalculer
+    else if (tour % 3 === 1) prelier()
     if (tour % (leger ? 4 : 3) === 0) renderer.shadowMap.needsUpdate = true // les ombres bougent peu : une image sur trois suffit
     renderer.render(monde, camera)
     ajusterFinesse()
@@ -394,6 +423,7 @@ export async function diorama(n, reglages = {}) {
   requestAnimationFrame(rendre)
 
   actif = {
+    precompiler,
     camera: CAMERA, // position et cible visées : la caméra les rejoint en douceur (travelling de fin)
     n: n3d, // les objets de la salle, par nom (tuyau, trappe, loquet…)
     // Une toile 2D plein cadre (bulles, texte), posée dans le plan du calque z.

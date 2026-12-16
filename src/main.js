@@ -20,7 +20,7 @@ import { imagesPretes } from './monde.js'
 import { vider, cinema } from './scene.js'
 import { seSouvenir } from './memoire.js'
 import { demarrer, arreter, suspendre } from './chrono.js'
-import { arreter3d } from './trois.js'
+import { arreter3d, preparer3d } from './trois.js'
 const $ = (s) => document.querySelector(s)
 // sessionStorage peut être interdit (navigation très privée) : sans lui, on joue quand même.
 const session = {
@@ -74,6 +74,7 @@ let salle
 async function ouvrir(n) {
   arreter3d(); vider()
   salle = await SALLES[n](() => passer(n + 1), assiette)
+  preparer3d()
   $('#b-memoire').hidden = n < 2 || n >= FIN
   await Promise.race([imagesPretes(), pause(6)])
   document.body.dataset.salle = n
