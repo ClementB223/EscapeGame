@@ -184,11 +184,123 @@ export async function salle5(finir) {
     g.strokeStyle = '#2B4FA0'; g.lineWidth = 3; g.strokeRect(24, 28, 60, 34); g.lineWidth = 5; g.beginPath(); g.moveTo(88, 30); g.lineTo(112, 60); g.moveTo(112, 30); g.lineTo(88, 60); g.stroke()
     const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; return tx
   })()
+  // Dans le noir, un bout de papier ne se voit pas : il faut que la lueur du poisson passe tout près.
   for (const b of BOUTS) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.32), b.faux ? new THREE.MeshStandardMaterial({ map: quadrille, transparent: true, alphaTest: 0.5, roughness: 1, emissive: '#5C6470', emissiveIntensity: 0.35, side: THREE.DoubleSide }) : matPapier.clone()) // chacun le sien : il s'efface seul
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.32), b.faux ? new THREE.MeshStandardMaterial({ map: quadrille, transparent: true, alphaTest: 0.5, roughness: 1, emissive: '#5C6470', emissiveIntensity: 0, side: THREE.DoubleSide }) : matPapier.clone()) // chacun le sien : il s'efface seul
+    m.material.emissiveIntensity = 0; m.material.color.setScalar(0.08)
     m.position.copy(d.versMonde(b.x, b.y, b.z)); m.rotation.set(b.id === 'gravats' ? -0.9 : 0, 0, b.rot)
-    b.m = d.ajouter(m); if (trouves.has(b.id)) m.visible = false
+    b.m = d.ajouter(m); b.vu = trouves.has(b.id); if (trouves.has(b.id)) m.visible = false
   }
+  const eclairer = (t) => {
+    for (const b of BOUTS) {
+      if (trouves.has(b.id)) continue
+      // Éclairé à pleine force à moins de 220 px du poisson, plus du tout au-delà de 420 px.
+      const l = Math.max(0, Math.min(1, (420 - Math.hypot(b.x - heros.x, b.y - heros.y)) / 200)), scint = 0.75 + 0.25 * Math.sin(t * 5 + b.x)
+      b.m.material.color.setScalar(0.08 + 0.92 * l); b.m.material.emissiveIntensity = 0.5 * l * scint
+      if (!b.vu && l > 0.3) { b.vu = true; if (b.zone) b.zone.hidden = false; sons.tinte?.() }
+    }
+  }
+
+  // --- Recoller le plan : chaque bout trouvé doit retrouver sa place sur le carton, où le dessin a déteint ---
+  // Le carton garde la trace du dessin (les cinq conduits), pas les croix : c'est le bout bien placé qui dit lequel est barré.
+  const S = 1 / 3, LP = 640, HP = 360, HB = 190 // plan à l'échelle 1/3 (px de la salle), et le bac à bouts en dessous
+  const dessiner = (g, encre, ep) => {
+    g.strokeStyle = encre; g.lineWidth = ep; g.lineCap = 'round'
+    for (const id of ids) {
+      const c = CONDUITS[id], x = c.bouche[0] * S, y = c.bouche[1] * S
+      if (c.peint) {
+        const ry = c.h / 2 * S, rx = 92 * S
+        g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.stroke()
+        g.beginPath(); g.moveTo(x, y - ry); g.lineTo(LP, y - ry); g.moveTo(x, y + ry); g.lineTo(LP, y + ry); g.stroke()
+      } else {
+        const r = 26, bout = c.dir[1] < 0 ? 0 : HP
+        g.beginPath(); g.ellipse(x, y, r, r * 0.45, 0, 0, Math.PI * 2); g.stroke()
+        g.beginPath(); g.moveTo(x - r, y); g.lineTo(x - r, bout); g.moveTo(x + r, y); g.lineTo(x + r, bout); g.stroke()
+      }
+    }
+    // Deux repères : la petite grille du mur, et la plaque de rouille entre deux conduits.
+    const px = POCHE.x * S, py = POCHE.y * S; g.strokeRect(px - 10, py - 10, 20, 20); g.beginPath(); g.moveTo(px - 3, py - 10); g.lineTo(px - 3, py + 10); g.moveTo(px + 3, py - 10); g.lineTo(px + 3, py + 10); g.stroke()
+    const fx = FISSURE[0] * S, fy = FISSURE[1] * S; for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(fx + i * 5 - 4, fy - 6); g.lineTo(fx + i * 5 + 4, fy + 6); g.stroke() }
+  }
+  const pieces = [] // { id (conduit barré), cv, w, h, x, y, tx, ty, place }
+  const fabriquerPiece = (id) => {
+    const c = CONDUITS[id], w = 200, h = 150
+    const cx = c.bouche[0] * S + (c.peint ? 40 : 0), cy = c.bouche[1] * S + (c.peint ? 0 : -c.dir[1] * 20)
+    const tx = Math.round(Math.max(0, Math.min(LP - w, cx - w / 2))), ty = Math.round(Math.max(0, Math.min(HP - h, cy - h / 2)))
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d')
+    // Un contour déchiré : des dents au hasard tout autour.
+    g.beginPath(); const dents = 26
+    for (let i = 0; i <= dents; i++) {
+      const a = i / dents * Math.PI * 2, r = 0.92 + Math.random() * 0.08
+      const x = w / 2 + Math.cos(a) * w / 2 * r, y = h / 2 + Math.sin(a) * h / 2 * r
+      g[i ? 'lineTo' : 'moveTo'](Math.max(1, Math.min(w - 1, x * 1.18 - w * 0.09)), Math.max(1, Math.min(h - 1, y * 1.18 - h * 0.09)))
+    }
+    g.closePath(); g.fillStyle = '#E2D3A8'; g.fill(); g.save(); g.clip()
+    g.translate(-tx, -ty); dessiner(g, '#2F3E52', 2.4)
+    const x = c.bouche[0] * S, y = c.bouche[1] * S
+    g.strokeStyle = '#A8382A'; g.lineWidth = 6; g.beginPath(); g.moveTo(x - 20, y - 20); g.lineTo(x + 20, y + 20); g.moveTo(x + 20, y - 20); g.lineTo(x - 20, y + 20); g.stroke()
+    g.restore(); g.strokeStyle = '#8C7A50'; g.lineWidth = 1.5; g.stroke()
+    return { id, cv, w, h, x: 0, y: 0, tx, ty, place: false }
+  }
+  let dlg = document.querySelector('#plan-egout')
+  if (!dlg) {
+    dlg = document.createElement('dialog'); dlg.id = 'plan-egout'; dlg.setAttribute('aria-labelledby', 'plan-titre')
+    dlg.innerHTML = '<h2 id="plan-titre">Le plan de l\'égoutier</h2><p id="plan-dit"></p><canvas width="640" height="550" style="position:static;display:block;width:min(640px,86vw,100vh);touch-action:none;cursor:grab"></canvas><button class="bouton" type="button" id="plan-tard">Plus tard</button>'
+    document.body.append(dlg)
+  }
+  dlg.addEventListener('cancel', (e) => e.preventDefault()) // il se ferme par son bouton, pas par Échap au milieu d'un geste
+  const toile = dlg.querySelector('canvas'), gp = toile.getContext('2d'), dit = dlg.querySelector('#plan-dit')
+  let prise = null, choisie = null, rates = 0
+  const peindre = () => {
+    gp.clearRect(0, 0, LP, HP + HB)
+    gp.fillStyle = '#B9A77E'; gp.fillRect(0, 0, LP, HP) // le carton
+    gp.globalAlpha = 0.33; gp.setLineDash([5, 5]); dessiner(gp, '#4A3C24', 2); gp.setLineDash([]); gp.globalAlpha = 1
+    gp.fillStyle = '#16343C'; gp.fillRect(0, HP, LP, HB)
+    gp.fillStyle = '#EADFCB'; gp.font = '600 15px sans-serif'; gp.fillText('Les bouts trouvés : glissez-les à leur place sur le carton.', 12, HP + 22)
+    for (const p of pieces) {
+      if (!p.place && rates >= 3) { gp.strokeStyle = '#F2C14E'; gp.lineWidth = 3; gp.setLineDash([8, 6]); gp.strokeRect(p.tx, p.ty, p.w, p.h); gp.setLineDash([]) }
+      gp.drawImage(p.cv, p.x, p.y)
+      if (p === choisie) { gp.strokeStyle = '#F2C14E'; gp.lineWidth = 3; gp.strokeRect(p.x, p.y, p.w, p.h) }
+    }
+  }
+  const pointe = (e) => { const r = toile.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * LP, (e.clientY - r.top) / r.height * (HP + HB)] }
+  const sous = (x, y) => [...pieces].reverse().find((p) => !p.place && x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h)
+  let fini = null
+  const poser = (p) => {
+    if (Math.hypot(p.x - p.tx, p.y - p.ty) < 30) {
+      Object.assign(p, { x: p.tx, y: p.ty, place: true }); sons.papier(); choisie = null
+      dit.textContent = 'Il se raccorde ! La croix rouge tombe pile sur un conduit.'
+      if (pieces.every((q) => q.place)) setTimeout(() => fini?.(), 900)
+    } else if (p.y < HP - 20) { rates++; sons.cran(); dit.textContent = rates >= 3 ? "Ça ne colle pas. Le homard a entouré la bonne place en jaune : il soupire." : 'Le dessin ne se raccorde pas, ici.' }
+  }
+  toile.addEventListener('pointerdown', (e) => {
+    const [x, y] = pointe(e), p = sous(x, y)
+    if (p) { prise = { p, dx: x - p.x, dy: y - p.y, x0: x, y0: y }; pieces.splice(pieces.indexOf(p), 1); pieces.push(p); toile.setPointerCapture(e.pointerId) }
+    else if (choisie && y < HP) { choisie.x = Math.round(x - choisie.w / 2); choisie.y = Math.round(y - choisie.h / 2); poser(choisie) } // toucher, puis toucher la place
+    peindre()
+  })
+  toile.addEventListener('pointermove', (e) => { if (!prise) return; const [x, y] = pointe(e); prise.p.x = Math.max(-40, Math.min(LP - prise.p.w + 40, x - prise.dx)); prise.p.y = Math.max(-20, Math.min(HP + HB - prise.p.h + 20, y - prise.dy)); peindre() })
+  toile.addEventListener('pointerup', (e) => {
+    if (!prise) return; const [x, y] = pointe(e), { p, x0, y0 } = prise; prise = null
+    // Glissé : on le pose là. Juste touché : il est choisi, et le prochain toucher sur le carton dit où le mettre.
+    if (Math.hypot(x - x0, y - y0) > 6) { choisie = null; poser(p) } else choisie = choisie === p ? null : p
+    peindre()
+  })
+  // Des bouts gardés sur soi, pas encore recollés : un bouton pour rouvrir le plan.
+  let bPlan = document.querySelector('#b-plan')
+  if (!bPlan) { bPlan = document.createElement('button'); bPlan.id = 'b-plan'; bPlan.type = 'button'; bPlan.textContent = 'Le plan'; document.querySelector('#b-memoire').after(bPlan) }
+  const majPlan = () => { bPlan.hidden = parti || !pieces.some((p) => !p.place) }
+  bPlan.onclick = () => { if (!occupe && !parti) recolles() }
+  // Ouvre le plan avec les bouts pas encore placés ; rend la liste des conduits barrés qu'on vient de raccorder.
+  const recoller = () => new Promise((rendre) => {
+    const avant = new Set(pieces.filter((p) => p.place).map((p) => p.id))
+    let i = 0; for (const p of pieces) if (!p.place) { p.x = 14 + (i++) * 210; p.y = HP + 32; p.x0 = p.x; p.y0 = p.y }
+    rates = 0; choisie = null; dit.textContent = 'Déchiré. Mais le carton du plan a gardé la trace du dessin : chaque bout a sa place.'
+    const fermer = () => { fini = null; dlg.close(); rendre(pieces.filter((p) => p.place && !avant.has(p.id)).map((p) => p.id)) }
+    fini = fermer; dlg.querySelector('#plan-tard').onclick = fermer
+    peindre(); dlg.showModal()
+  })
+
   async function ramasser(b, z) {
     if (occupe || parti || trouves.has(b.id)) return
     trouves.add(b.id); z.hidden = true; sons.papier()
@@ -198,12 +310,25 @@ export async function salle5(finir) {
       majZones(); garder()
       return parler([P, `Un bout de plan ! ${CONDUITS[idMer].nom} y est barré d'une grosse croix bleue.`], [P, "Bizarre. Celui-là est sur du papier quadrillé, à l'encre bleue. Les autres bouts étaient jaunes, à l'encre rouge."])
     }
-    const id = barrables.find((x) => !CONDUITS[x].connu), n = BOUTS.filter((x) => !x.faux && trouves.has(x.id)).length
-    const quoi = n === 1 ? "Un bout de papier… le plan des égouts ! Déchiré, évidemment." : n === 2 ? 'Encore un bout du plan.' : 'Le dernier bout du plan.'
-    if (!id) { garder(); return parler([P, quoi], [P, "Il barre un conduit que je connais déjà. Merci du renseignement."]) }
-    reveler(id)
-    await parler([P, quoi], [P, `${CONDUITS[id].nom} y est barré à l'encre rouge : ${NATURES[CONDUITS[id].nature].plan}.`])
-    if (n === BOUTS.filter((x) => !x.faux).length && !CONDUITS[idMer].connu) await parler([P, "Avec les trois bouts, il ne reste que deux conduits possibles. Une onde bien placée, et je saurai."])
+    const id = barrables.find((x) => !CONDUITS[x].connu && !pieces.some((p) => p.id === x)), n = BOUTS.filter((x) => !x.faux && trouves.has(x.id)).length
+    const quoi = n === 1 ? "Un bout de papier… le plan des égouts ! Déchiré, évidemment. Il y a une croix rouge dessus." : n === 2 ? 'Encore un bout du plan.' : 'Le dernier bout du plan.'
+    garder()
+    if (!id) return parler([P, quoi], [P, "Il barre un conduit que je connais déjà. Merci du renseignement."])
+    pieces.push(fabriquerPiece(id))
+    await parler([P, quoi], [P, 'Une croix, oui… mais sur quel conduit ? Il faut le remettre à sa place.'])
+    await recolles()
+  }
+  // Recoller ce qu'on a : chaque bout bien placé barre son conduit.
+  async function recolles() {
+    occupe = true; bPlan.hidden = true
+    const faits = await recoller()
+    occupe = false; majPlan()
+    for (const id of faits) {
+      reveler(id)
+      await parler([P, `${CONDUITS[id].nom} : barré à l'encre rouge, ${NATURES[CONDUITS[id].nature].plan}.`])
+    }
+    if (pieces.some((p) => !p.place)) return parler([P, "Je garde les bouts sur moi. Je les recollerai plus tard."])
+    if (faits.length && pieces.length === BOUTS.filter((x) => !x.faux).length && !CONDUITS[idMer].connu) await parler([P, "Avec les trois bouts, il ne reste que deux conduits possibles. Une onde bien placée, et je saurai."])
   }
 
   // --- La poche d'air : une bulle coincée derrière une grille du mur ; on la récupère ---
@@ -297,6 +422,7 @@ export async function salle5(finir) {
       b.m.scale.setScalar(0.3 + k * 1.4); b.m.material.opacity = 0.7 * (1 - k); b.m.position.y += dt * 0.15
     }
     lueur.placer(heros.x, heros.y, 1.6)
+    eclairer(t)
     bougerGrains(t, dt)
     if (bullePoche.visible && !poche) bullePoche.position.copy(d.versMonde(POCHE.x + Math.sin(t * 1.7) * 6, POCHE.y + Math.sin(t * 2.3) * 5, POCHE.z - 0.12))
     reserve.forEach((g, i) => { if (!g.userData.partie) { g.visible = i < bulles; g.position.copy(d.versMonde(heros.x - 40 + i * 40, heros.y - 85 - Math.sin(t * 2.2 + i * 1.3) * 7, -0.5)) } })
@@ -355,7 +481,7 @@ export async function salle5(finir) {
     await anime(0.7, (k) => { heros.x = x + (mx - x) * k; heros.y = y + (my - y) * k })
     heros.sens = 1; heros.rot = dy * 90 // il pique vers le haut ou vers le bas, ou file droit
     if (c.nature === 'mer') {
-      parti = true
+      parti = true; bPlan.hidden = true
       anime(1.6, (k) => { jour = k * 0.8 })
       await anime(1.6, (k) => { heros.x = mx + dx * 1050 * k; heros.y = my + dy * 1050 * k }, entree)
       return finir()
@@ -406,8 +532,14 @@ export async function salle5(finir) {
   document.querySelector('#z-rouille').dataset.z = -1.45
   for (const b of BOUTS) {
     const z = zone(touches, 'bout-' + b.id, `${b.nom} : un bout de papier`, [b.x - 50, b.y - 45, 100, 90], () => ramasser(b, z))
-    z.dataset.z = b.z; z.hidden = trouves.has(b.id)
+    z.dataset.z = b.z; z.hidden = trouves.has(b.id) || !b.vu; b.zone = z // caché tant que la lueur ne l'a pas trouvé
   }
+  // Reprise de partie : les bouts ramassés mais pas encore recollés sont toujours sur le poisson.
+  if (valide) {
+    let reste = BOUTS.filter((b) => !b.faux && trouves.has(b.id)).length - barrables.filter((id) => CONDUITS[id].connu).length
+    for (const id of barrables) if (reste > 0 && !CONDUITS[id].connu) { pieces.push(fabriquerPiece(id)); reste-- }
+  }
+  majPlan()
   // La flèche « SORTIE » : peinte par les égoutiers, du temps où ce conduit-là menait quelque part.
   const mure = ids.find((id) => CONDUITS[id].nature === 'mur'), vise = CONDUITS[mure].bouche
   await d.image(fleche(Math.atan2(vise[1] - SORTIE[1], vise[0] - SORTIE[0])), [SORTIE[0] - 110, SORTIE[1] - 70, 220, 140], -2.5)
@@ -422,7 +554,7 @@ export async function salle5(finir) {
   const INDICES = [
     [[H, "Deux bulles d'air, gamin, et cinq trous. Fais le compte : avant de souffler, fouille."]],
     [[H, "Regarde les bords des bouches : ce qu'il y a au bout y laisse sa trace. Et ce qui flotte devant sait où va le courant."]],
-    [[H, "Les égoutiers perdent toujours leurs plans. Il y en a des bouts par terre, dans l'échelle… Et une grille dans le mur qui cache de l'air."]],
+    [[H, "Les égoutiers perdent toujours leurs plans. Dans le noir, promène ta lueur au ras du sol, dans l'échelle… Les bouts, recolle-les : la croix dit quel conduit est bouché. Et une grille dans le mur cache de l'air."]],
     [[H, 'Un mur répond TOC. Une grille répond en morceaux. La vase avale tout et ne rend rien. La mer, elle, te renvoie une houle lente.']],
     [[H, "Une bulle, une onde, un seul conduit. Ne souffle pas au hasard : élimine d'abord avec les traces, le courant et le plan. Souffle quand il n'en reste que deux."]],
     [[H, `La mer, c'est ${CONDUITS[idMer].nom.toLowerCase()}. Ne me remercie pas, ça me gêne.`]]

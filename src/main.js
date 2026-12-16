@@ -72,6 +72,7 @@ if (import.meta.env.DEV) { // en développement : /?salle=3 pour aller droit à 
 let salle
 async function ouvrir(n) {
   arreter3d(); vider()
+  if ($('#b-plan')) $('#b-plan').hidden = true // le plan des conduits : seulement dans leur salle
   salle = await SALLES[n](() => passer(n + 1), assiette)
   preparer3d()
   $('#b-memoire').hidden = n < 2 || n >= FIN
