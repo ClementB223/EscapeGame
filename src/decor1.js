@@ -260,6 +260,18 @@ function bac(d, mat) {
   // Le socle en bois sombre sous le bac.
   barre(W + 0.9, 1.1, P + 0.9, cx, y0 - 0.66, cz, mat('#2A1F19', { roughness: 0.9 }))
   barre(W + 1.1, 0.14, P + 1.1, cx, y0 - 0.1, cz, mat('#3A2B22'))
+  // Le meuble sous le socle, jusqu'au sol (hors du cadre) : le chef qui s'approche reste caché derrière.
+  const bois = mat('#241A15', { roughness: 0.9 }), cadre = mat('#33261F', { roughness: 0.85 }), laiton = mat('#B08A55', { roughness: 0.4, metalness: 0.5 })
+  const haut = y0 - 1.21, H = 7, avant = cz + (P + 0.5) / 2
+  barre(W + 0.5, H, P + 0.5, cx, haut - H / 2, cz, bois)
+  barre(W + 0.7, 0.12, P + 0.7, cx, haut - 0.06, cz, cadre) // la ceinture sous le socle
+  // Deux portes : un cadre en relief, une poignée en laiton chacune.
+  for (const s of [-1, 1]) {
+    const px = cx + s * (W + 0.5) / 4, pw = (W + 0.5) / 2 - 0.5
+    barre(pw, 0.1, 0.06, px, haut - 0.45, avant + 0.03, cadre); barre(pw, 0.1, 0.06, px, haut - H + 0.6, avant + 0.03, cadre)
+    barre(0.1, H - 1.05, 0.06, px - pw / 2, haut - H / 2 - 0.08, avant + 0.03, cadre); barre(0.1, H - 1.05, 0.06, px + pw / 2, haut - H / 2 - 0.08, avant + 0.03, cadre)
+    const poignee = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), laiton); poignee.position.set(cx + s * 0.45, haut - 1.4, avant + 0.08); poignee.castShadow = true; d.ajouter(poignee)
+  }
   // Les vitres : un voile bleuté sur les côtés, à peine visible devant, et des reflets.
   const vitre = (opacite) => new THREE.MeshStandardMaterial({ color: '#9FD0DA', transparent: true, opacity: opacite, roughness: 0.05, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide })
   const pan = (w, h, m, x, y, z, ry) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.rotation.y = ry; o.renderOrder = 12; d.ajouter(o); return o }
