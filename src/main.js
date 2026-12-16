@@ -48,10 +48,8 @@ const r = etat.reglages
 function appliquer() {
   document.body.classList.toggle('calme', r.calme)
   document.body.classList.toggle('reperes', r.reperes)
-  $('#b-son').setAttribute('aria-pressed', r.son)
   const nom = r.son ? 'Couper le son' : 'Remettre le son'
-  $('#b-son').setAttribute('aria-label', nom); $('#b-son').title = nom
-  $('#a-son').setAttribute('aria-pressed', r.son); $('#a-son').textContent = r.son ? 'Son : activé' : 'Son : coupé'
+  for (const id of ['#b-son', '#a-son']) { $(id).setAttribute('aria-pressed', r.son); $(id).setAttribute('aria-label', nom); $(id).title = nom }
   couper(!r.son); sauver()
 }
 for (const k of ['simple', 'calme', 'reperes']) {
