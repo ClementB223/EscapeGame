@@ -605,10 +605,13 @@ function pantin3d(monde, donnees, nom, z, echelle = 1) {
   const mats = () => racine.children.map((g) => g.children[0].material)
   return {
     // Une pièce de plus, hors pantins.json (le chef de dos) : rect en px dans le pantin.
-    ajouter(nomPiece, src, [x, y, w, h], zp = 1) {
+    // Accrochée à une autre pièce (dans), elle bouge avec elle : un gant sur la nageoire.
+    ajouter(nomPiece, src, [x, y, w, h], zp = 1, dans) {
       const map = textureSvg(src, w, h), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), papier(map)), g = new THREE.Group()
       g.position.set(x + w / 2 - d.w / 2, -(y + h / 2 - d.h / 2), zp * 0.4)
-      ombreDecoupee(m, map); g.add(m); racine.add(g); pieces[nomPiece] = g
+      const parent = pieces[dans] || racine
+      if (parent !== racine) g.position.sub(parent.position)
+      ombreDecoupee(m, map); g.add(m); parent.add(g); pieces[nomPiece] = g
     },
     opacite(v) { for (const m of mats()) m.opacity = v },
     el: null, w: d.w * echelle, h: d.h * echelle,
