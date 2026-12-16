@@ -72,6 +72,7 @@ curseur.addEventListener('input', () => { r.volume = curseur.value / 100; r.son 
 addEventListener('pointerdown', (e) => { if (!barre.hidden && !e.target.closest('#volume,#b-son,#a-son')) { barre.hidden = true; sous = null; appliquer() } }, true)
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !barre.hidden) fermerVolume() })
 for (const id of ['#b-reglages', '#a-reglages']) $(id).addEventListener('click', () => $('#reglages').showModal())
+$('#a-credits').addEventListener('click', () => $('#credits').showModal())
 $('#r-zero').addEventListener('click', () => { remettreAZero(); location.reload() })
 appliquer()
 
@@ -91,7 +92,7 @@ async function ouvrir(n) {
   preparer3d()
   $('#b-memoire').hidden = n < 2 || n >= FIN
   await Promise.race([imagesPretes(), pause(6)])
-  document.body.dataset.salle = n
+  document.body.dataset.salle = n; signaler()
 }
 // Une salle qui ne se charge pas (réseau, fichier absent, WebGL refusé) : on le dit, et on propose de réessayer.
 // La partie est déjà sauvegardée sur la bonne salle, recharger la page suffit.
@@ -162,6 +163,7 @@ menuAide.addEventListener('click', (e) => {
   fermerAide(); bAide.focus()
   if (c === 'nouveau') conseil(false)
   else if (c === 'revoir') conseil(true)
+  signaler()
 })
 addEventListener('pointerdown', (e) => { if (!menuAide.hidden && !e.target.closest('#menu-aide,#b-aide')) fermerAide() }, true)
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menuAide.hidden) { fermerAide(); bAide.focus() } })
@@ -169,7 +171,16 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menuAide.hidden)
 const rappel = document.createElement('span'); rappel.id = 'rappel-aide'; rappel.hidden = true; rappel.setAttribute('aria-hidden', 'true')
 rappel.innerHTML = '<b>!</b> Bloqué ? Le homard aide (−15 s)'; $('#outils').append(rappel)
 
+// Un petit « ! » sur le homard (un conseil neuf l'attend) et sur la mémoire (une salle de plus à revoir).
+let souvenirsVus = 0
+const souvenirs = () => Math.min(Math.max(etat.salle - 1, 0), 3)
+function signaler() {
+  bAide.querySelector('.pastille').hidden = !salle || !resteUn()
+  $('#b-memoire .pastille').hidden = souvenirs() <= souvenirsVus
+}
+$('#b-memoire').addEventListener('click', () => { souvenirsVus = souvenirs(); signaler() })
 setInterval(() => {
+  signaler()
   const libre = !$('#outils').hidden && !document.body.classList.contains('cinema') && menuAide.hidden && !document.querySelector('dialog[open]') && $('#parole').hidden
   if (!libre || Date.now() - calme < 100000 || Date.now() - dernierRappel < 120000) return
   dernierRappel = Date.now(); rappel.hidden = false; bAide.classList.remove('rappel'); void bAide.offsetWidth; bAide.classList.add('rappel')

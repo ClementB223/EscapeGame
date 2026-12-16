@@ -98,7 +98,6 @@ body:not(.titre) #accueil { translate:0 -100%; opacity:0 }
 @keyframes rappel-texte { from { opacity:0; translate:0 -6px } 8%,85% { opacity:1; translate:0 0 } to { opacity:0 } }
 @media (prefers-reduced-motion: reduce) { #b-aide.rappel { animation:none } }
 #outils .portrait { width:42px; aspect-ratio:240/224; background:url(/img/perso/portraits.webp) calc(var(--face,0) * 100% / 3) 0/400% 200% no-repeat }
-#outils .icone .souvenir-bulles { position:absolute; inset:0; width:100%; height:100%; stroke-width:1.6 }
 #outils .icone svg { width:30px; height:30px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
 :is(#b-son,#a-son)[aria-pressed='true'] .muet, :is(#b-son,#a-son)[aria-pressed='false'] .ondes { display:none }
 #bruit { position:fixed; right:calc(var(--cote) + 2vw); bottom:calc(var(--bas) + 3vh); z-index:4; padding:.1em .6em; background:var(--noir); opacity:0 }
@@ -111,6 +110,19 @@ dialog h2 { font:900 2em/1 var(--titre); margin-bottom:.5em }
 #zoom { width:min(60em,92vw,112vh) }
 #zoom img { display:block; width:100% }
 #reglages { max-width:34em }
+/* Crédits : les cinq noms collés comme les lettres du titre */
+#credits { max-width:34em; text-align:center }
+#credits .cred-tete { border-bottom:3px dashed var(--noir); padding-bottom:.5em; margin-bottom:.8em }
+#credits h2 { font-size:2.6em }
+.brigade { list-style:none; display:flex; flex-wrap:wrap; justify-content:center; gap:.5em .7em; margin:1.1em 0 1.2em; padding:0 }
+.brigade li { padding:.12em .4em .08em; background:var(--noir); color:var(--blanc); font:900 2.1em/1 var(--titre); text-transform:uppercase; animation:pose .34s steps(4) calc(var(--n,0)*90ms) both }
+.brigade .l0 { --n:0; background:var(--saumon); color:var(--noir) } .brigade .l1 { --n:1 } .brigade .l2 { --n:2; background:var(--petrole) } .brigade .l3 { --n:3; background:var(--brique) } .brigade .l4 { --n:4; background:var(--saumon); color:var(--noir) }
+#credits .cred-pied { font-size:.9em; opacity:.75 }
+/* Le « ! » sur le homard et la mémoire : il y a quelque chose à y trouver */
+#outils .pastille { position:absolute; top:3px; right:3px; width:17px; height:17px; box-shadow:0 0 0 2px var(--noir); display:grid; place-items:center; border-radius:50%; background:var(--saumon); color:var(--noir); font:900 13px/1 var(--titre); pointer-events:none; animation:pastille 2.4s ease-in-out infinite }
+#outils .pastille[hidden] { display:none }
+@keyframes pastille { 0%,70%,100% { scale:1 } 80% { scale:1.3 } 90% { scale:.95 } }
+@media (prefers-reduced-motion: reduce) { #outils .pastille { animation:none } }
 #panne { max-width:30em } #panne p { margin-bottom:1.2em }
 #reglages label { display:flex; gap:.8em; padding:.7em 0; border-top:2px solid var(--noir); cursor:pointer }
 #reglages input { width:1.5em; height:1.5em; flex:none; accent-color:var(--brique) }
