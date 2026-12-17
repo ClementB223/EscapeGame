@@ -319,8 +319,10 @@ html:has(.cinema)::before,html:has(.cinema)::after { translate:0 0 }
 #volume[hidden] { display:none }
 #volume input { width:9em; accent-color:var(--saumon); cursor:pointer }
 /* La cinématique d'ouverture : au-dessus de tout, sauf du message « Tourne ton téléphone » (10000). */
-#film { position:fixed; inset:0; z-index:9000; background:#050D10; opacity:0; transition:opacity .6s }
+#film { position:fixed; inset:0; z-index:9000; background:#000; opacity:0; transition:opacity .6s }
 #film[hidden] { display:none }
 #film.la { opacity:1 }
-#film video { display:block; width:100%; height:100%; object-fit:contain }
+/* Écran plus large que le film : il remplit la largeur, rogné surtout par le haut (au plus 20 % de sa hauteur ;
+   les sous-titres, incrustés en bas, restent entiers). Écran plus haut : le film entier, bandes noires en haut et en bas. */
+#film video { position:absolute; left:50%; top:50%; translate:-50% -50%; display:block; width:min(100vw,222.2vh); height:min(100vh,56.25vw); object-fit:cover; object-position:50% 75% }
 #film .bouton { position:absolute; right:calc(var(--cote) + 1.2vw); top:calc(var(--bas) + 1.6vh); margin:0; font-size:1.25em }
