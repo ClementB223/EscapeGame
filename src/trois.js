@@ -379,16 +379,19 @@ export async function diorama(n, reglages = {}) {
     let bx = CAMERA.position.x + ((ecran.x - 960) / 960) * R.bouge[0] * k * (CAMERA.ampleur ?? 1), by = CAMERA.position.y - ((ecran.y - 540) / 540) * R.bouge[1] * k * (CAMERA.ampleur ?? 1), bz = CAMERA.position.z
     if (titre) { bx += Math.sin(t * 0.13) * 2.2 * k; by += Math.sin(t * 0.21) * 0.5 * k; bz += 3.5 }
     but.copy(CAMERA.cible)
+    // Pendant le film d'ouverture, la caméra attend là où il finit : sa dernière image se fond dans la salle.
+    const film = document.body.classList.contains('film')
+    if (film) { bx = CAMERA.position.x + 2.19; by = CAMERA.position.y + 0.29; bz = CAMERA.position.z + 3.5 }
     const p = cinema.actif && k && !titre && parleur()
     if (p) {
       place.copy(CAMERA.position).lerp(p, 0.24); bx = place.x; by = place.y; bz = place.z
       but.lerp(p, 0.55); but.y -= 0.6 // un peu de place en bas pour le carton
     }
-    const v = titre ? 0.02 : 0.05
-    regard.lerp(but, cinema.entree ? 0.04 : 0.06)
+    const v = film ? 1 : titre ? 0.02 : 0.05
+    regard.lerp(but, film ? 1 : cinema.entree ? 0.04 : 0.06)
     camera.position.x += (bx - camera.position.x) * v
     camera.position.y += (by - camera.position.y) * v
-    camera.position.z += (bz - camera.position.z) * (titre ? 0.05 : 0.035)
+    camera.position.z += (bz - camera.position.z) * (film ? 1 : titre ? 0.05 : 0.035)
     camera.lookAt(regard)
     if ((aViser && tour % 2 === 0) || (zoneVisee && (zoneVisee.hidden || !zoneVisee.isConnected || document.body.matches('.cinema,.fige')))) viserSouris() // une fois par image, pas à chaque mouvement
     if (flaque.intensity) flaque.intensity = 7 + Math.sin(t * 4) * 1.2

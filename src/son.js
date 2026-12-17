@@ -41,7 +41,8 @@ export function allumer(nom = 'base') {
   musique(nom)
 }
 // --- Les musiques : une seule à la fois ; on passe de l'une à l'autre en fondu (2,5 s) ---
-const PISTES = { base: ['/son/ambiance.mp3', 0.9], tension: ['/son/tension.mp3', 0.75], fin: ['/son/fin.mp3', 0.7] }
+// [fichier, volume, début] : l'ambiance commence par plusieurs secondes presque muettes, on les saute au premier lancement.
+const PISTES = { base: ['/son/ambiance.mp3', 0.9, 6.5], tension: ['/son/tension.mp3', 0.75], fin: ['/son/fin.mp3', 0.7] }
 const pistes = {}
 let enCours = null
 // Recale une musique à l'instant t (s) du morceau, avec un très court fondu, pour qu'un temps fort tombe pile sur
@@ -53,18 +54,31 @@ export function caler(nom, t) {
   p.el.currentTime = t
   g.cancelScheduledValues(now); g.setValueAtTime(0.0001, now); g.exponentialRampToValueAtTime(PISTES[nom][1], now + 0.15)
 }
-export function musique(nom) {
+// Le navigateur autorise-t-il déjà le son, sans attendre un geste ?
+export const permis = () => ctx?.state === 'running'
+// Pour le film d'ouverture : lancer une musique à l'instant t sans qu'on l'entende, puis la monter en duree secondes.
+export function caleEnSilence(nom, t) {
+  allumer(nom)
+  const p = pistes[nom]; if (!ctx || !p) return
+  p.el.currentTime = t; p.g.gain.cancelScheduledValues(ctx.currentTime); p.g.gain.setValueAtTime(0.0001, ctx.currentTime)
+}
+export function monter(nom, duree) {
+  const p = pistes[nom]; if (!ctx || !p) return
+  const g = p.g.gain, now = ctx.currentTime
+  g.cancelScheduledValues(now); g.setValueAtTime(0.0001, now); g.linearRampToValueAtTime(PISTES[nom][1], now + duree)
+}
+export function musique(nom, duree = 2.5) { // duree : celle du fondu de sortie
   if (!ctx || !lance || nom === enCours) return
   const t = ctx.currentTime, ancien = enCours && pistes[enCours]
   if (ancien) {
-    ancien.g.gain.cancelScheduledValues(t); ancien.g.gain.setValueAtTime(Math.max(0.0001, ancien.g.gain.value), t); ancien.g.gain.exponentialRampToValueAtTime(0.0001, t + 2.5)
-    setTimeout(() => { if (pistes[enCours] !== ancien) ancien.el.pause() }, 2700)
+    ancien.g.gain.cancelScheduledValues(t); ancien.g.gain.setValueAtTime(Math.max(0.0001, ancien.g.gain.value), t); ancien.g.gain.exponentialRampToValueAtTime(0.0001, t + duree)
+    setTimeout(() => { if (pistes[enCours] !== ancien) ancien.el.pause() }, duree * 1000 + 200)
   }
   enCours = nom
   if (!nom) return
   let p = pistes[nom]
   if (!p) {
-    const el = new Audio(PISTES[nom][0]), g = ctx.createGain(); el.loop = true; g.gain.value = 0.0001
+    const el = new Audio(PISTES[nom][0]), g = ctx.createGain(); el.loop = true; el.currentTime = PISTES[nom][2] ?? 0; g.gain.value = 0.0001
     ctx.createMediaElementSource(el).connect(g).connect(maitre) // déjà sous-marines : pas de filtre en plus
     p = pistes[nom] = { el, g }
   }
@@ -72,7 +86,7 @@ export function musique(nom) {
   p.g.gain.cancelScheduledValues(t); p.g.gain.setValueAtTime(Math.max(0.0001, p.g.gain.value), t); p.g.gain.exponentialRampToValueAtTime(PISTES[nom][1], t + 3)
 }
 // Le volume général : le curseur des réglages (0 à 1), à zéro si le son est coupé.
-const niveau = () => etat.reglages.son ? 0.8 * etat.reglages.volume : 0
+export const niveau = () => etat.reglages.son ? 0.8 * etat.reglages.volume : 0
 export function regler() { if (maitre) maitre.gain.setTargetAtTime(niveau(), ctx.currentTime, 0.05) }
 // Hors de l'eau, on entend de nouveau les aigus.
 export function etouffer(hz) { if (filtre) filtre.frequency.exponentialRampToValueAtTime(hz, ctx.currentTime + 1.6) }

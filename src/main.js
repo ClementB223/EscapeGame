@@ -5,7 +5,7 @@ import '@fontsource/atkinson-hyperlegible/latin-700.css'
 import '@fontsource/caveat-brush/latin-400.css'
 import './style.css'
 import { etat, sauver, partieEnCours, remettreAZero, partie } from './etat.js'
-import { allumer, musique, regler, etouffer, sons } from './son.js'
+import { allumer, permis, musique, regler, etouffer, sons } from './son.js'
 import { suite, taire } from './parole.js'
 import { pause, oublier, figer } from './temps.js'
 import { salle1 } from './salle1.js'
@@ -21,6 +21,7 @@ import { vider, cinema } from './scene.js'
 import { seSouvenir } from './memoire.js'
 import { demarrer, arreter, suspendre } from './chrono.js'
 import { arreter3d, preparer3d } from './trois.js'
+import { preparerFilm, jouerFilm, leverVoile } from './intro.js'
 const $ = (s) => document.querySelector(s)
 // sessionStorage peut être interdit (navigation très privée) : sans lui, on joue quand même.
 const session = {
@@ -125,26 +126,33 @@ const pret = ouvrir(etat.salle).then(() => document.body.classList.add('charge')
 pret.catch(panne)
 
 let lance = false // un double clic sur « S'échapper » ne lance pas deux parties
-async function lancer() {
+// film : la cinématique d'ouverture, pour une nouvelle partie. direct : la page vient d'être rechargée, sans fondu depuis l'accueil.
+async function lancer({ film = false, direct = false } = {}) {
   if (lance) return
   lance = true; $('#jouer').disabled = $('#reprendre').disabled = true
+  if (film) await jouerFilm(direct)
   allumer(etat.salle >= FIN ? 'fin' : (etat.temps <= 180 && etat.salle !== FIN - 1) || (etat.salle === 1 && etat.crans >= 1) ? 'tension' : 'base'); await pret
   document.body.classList.remove('titre')
   $('#accueil').inert = true; $('#outils').hidden = false; $('#scene').inert = false
-  await pause(0.7); $('#accueil').hidden = true
+  await (film ? leverVoile() : pause(0.7)); $('#accueil').hidden = true // la caméra ne part qu'une fois le film effacé
   if (etat.salle < FIN) demarrer(servi)
   if (!partie.finie) cinema.entrer(salle.debut)
 }
 if (partieEnCours()) { $('#reprendre').hidden = false; $('#jouer').textContent = 'Nouvelle partie' }
-// L'accueil a sa musique : l'ambiance, dès le premier geste (le navigateur refuse le son avant).
-const eveil = () => { removeEventListener('pointerdown', eveil, true); removeEventListener('keydown', eveil, true); if (!$('#accueil').hidden) allumer('base') }
+// L'accueil a sa musique : l'ambiance, dès le premier geste (la plupart des navigateurs refusent le son avant ; sinon, tout de suite).
+const eveil = () => { removeEventListener('pointerdown', eveil, true); removeEventListener('keydown', eveil, true); if (!$('#accueil').hidden && !document.body.classList.contains('film')) allumer('base') }
 addEventListener('pointerdown', eveil, true); addEventListener('keydown', eveil, true)
+pret.then(() => { if (permis() && document.body.classList.contains('titre')) eveil() }, () => {})
 $('#jouer').addEventListener('click', () => {
-  if (!partieEnCours()) return lancer()
-  remettreAZero(); session.ecrire('go', 1); location.reload()
+  if (!partieEnCours()) return lancer({ film: true })
+  remettreAZero(); session.ecrire('go', 'film'); location.reload()
 })
-$('#reprendre').addEventListener('click', lancer)
-if (session.lire('go')) { session.oter('go'); pret.then(lancer, () => {}) }
+$('#reprendre').addEventListener('click', () => lancer())
+// go : la page a été rechargée pour repartir de zéro. « film » depuis l'accueil (le film couvre le chargement), sinon après une défaite.
+const go = session.lire('go'); session.oter('go')
+if (go === 'film') lancer({ film: true, direct: true }).catch(panne)
+else if (go) pret.then(() => lancer(), () => {})
+else if (!partieEnCours()) preparerFilm(pret)
 // Le homard : un petit menu. Un nouveau conseil coûte 15 secondes ; revoir le dernier est gratuit.
 const bAide = $('#b-aide'), menuAide = document.createElement('div')
 menuAide.id = 'menu-aide'; menuAide.hidden = true
