@@ -117,7 +117,6 @@ dialog h2 { font:900 2em/1 var(--titre); margin-bottom:.5em }
 .brigade { list-style:none; display:flex; flex-wrap:wrap; justify-content:center; gap:.5em .7em; margin:1.1em 0 1.2em; padding:0 }
 .brigade li { padding:.12em .4em .08em; background:var(--noir); color:var(--blanc); font:900 2.1em/1 var(--titre); text-transform:uppercase; animation:pose .34s steps(4) calc(var(--n,0)*90ms) both }
 .brigade .l0 { --n:0; background:var(--saumon); color:var(--noir) } .brigade .l1 { --n:1 } .brigade .l2 { --n:2; background:var(--petrole) } .brigade .l3 { --n:3; background:var(--brique) } .brigade .l4 { --n:4; background:#D9A441; color:var(--noir) }
-#credits .cred-pied { font-size:.9em; opacity:.75 }
 /* Le « ! » sur le homard et la mémoire : il y a quelque chose à y trouver */
 #outils .pastille { position:absolute; top:3px; right:3px; width:17px; height:17px; box-shadow:0 0 0 2px var(--noir); display:grid; place-items:center; border-radius:50%; background:var(--saumon); color:var(--noir); font:900 13px/1 var(--titre); pointer-events:none; animation:pastille 2.4s ease-in-out infinite }
 #outils .pastille[hidden] { display:none }
