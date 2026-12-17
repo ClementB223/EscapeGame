@@ -322,7 +322,8 @@ html:has(.cinema)::before,html:has(.cinema)::after { translate:0 0 }
 #film { position:fixed; inset:0; z-index:9000; background:#000; opacity:0; transition:opacity .6s }
 #film[hidden] { display:none }
 #film.la { opacity:1 }
-/* Écran plus large que le film : il remplit la largeur, rogné surtout par le haut (au plus 20 % de sa hauteur ;
-   les sous-titres, incrustés en bas, restent entiers). Écran plus haut : le film entier, bandes noires en haut et en bas. */
-#film video { position:absolute; left:50%; top:50%; translate:-50% -50%; display:block; width:min(100vw,222.2vh); height:min(100vh,56.25vw); object-fit:cover; object-position:50% 75% }
-#film .bouton { position:absolute; right:calc(var(--cote) + 1.2vw); top:calc(var(--bas) + 1.6vh); margin:0; font-size:1.25em }
+/* Cinéma : toujours deux bandes noires (au moins 7 % de l'écran chacune) et jamais de bande sur les côtés.
+   Entre les bandes, le film remplit la largeur ; s'il faut rogner, c'est surtout le haut : les sous-titres,
+   incrustés en bas de l'image, restent au-dessus de la bande du bas. */
+#film video { position:absolute; left:0; top:50%; translate:0 -50%; display:block; width:100vw; height:min(86vh,56.25vw); object-fit:cover; object-position:50% 88% }
+#film .bouton { position:absolute; right:2vw; top:1.6vh; /* dans la bande du haut */ margin:0; font-size:1.25em }
