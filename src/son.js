@@ -42,7 +42,8 @@ export function allumer(nom = 'base') {
 }
 // --- Les musiques : une seule à la fois ; on passe de l'une à l'autre en fondu (2,5 s) ---
 // [fichier, volume, début] : l'ambiance commence par plusieurs secondes presque muettes, on les saute au premier lancement.
-const PISTES = { base: ['/son/ambiance.mp3', 0.9, 6.5], tension: ['/son/tension.mp3', 0.75], fin: ['/son/fin.mp3', 0.7] }
+// fin.mp3 est mixé ~11,5 dB plus fort que les autres musiques : 0,22 le ramène au niveau de l'ambiance.
+const PISTES = { base: ['/son/ambiance.mp3', 0.9, 6.5], tension: ['/son/tension.mp3', 0.75], fin: ['/son/fin.mp3', 0.22] }
 const pistes = {}
 let enCours = null
 // Recale une musique à l'instant t (s) du morceau, avec un très court fondu, pour qu'un temps fort tombe pile sur
